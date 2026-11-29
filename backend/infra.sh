@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# infra.sh — manage the PMS local stack (Colima → Postgres/Redis → Alembic → app)
+# infra.sh — manage the PMS local stack (Colima → Postgres → Alembic → app)
 # See INFRA.md for the full runbook. Run from anywhere; paths resolve to backend/.
 #
 # Usage:
@@ -48,7 +48,7 @@ colima_up() {
 }
 
 containers_up() {
-  warn "starting containers (Postgres + Redis)…"
+  warn "starting the Postgres container…"
   docker-compose up -d >/dev/null 2>&1
   # wait for postgres health
   for _ in $(seq 1 30); do
@@ -57,7 +57,6 @@ containers_up() {
     fi
     sleep 2
   done
-  [ "$(docker inspect --format '{{.State.Health.Status}}' pms-cache 2>/dev/null)" = "healthy" ] && ok "Redis healthy"
 }
 
 migrate() {
@@ -140,7 +139,7 @@ cmd_clean() {
 
 usage() {
   cat <<'EOF'
-infra.sh — manage the PMS local stack (Colima → Postgres/Redis → Alembic → app)
+infra.sh — manage the PMS local stack (Colima → Postgres → Alembic → app)
 See INFRA.md for the full runbook.
 
 Usage: ./infra.sh <command>

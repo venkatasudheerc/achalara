@@ -31,7 +31,6 @@ class Settings(BaseSettings):
     python_env: str = "development"
     log_level: str = "INFO"
     port: int = 8000
-    redis_url: str = "redis://localhost:6379/0"
     scheduler_enabled: bool = True
     # Comma-separated list of allowed CORS origins. Defaults to localhost dev server.
     # Set to the actual frontend URL(s) in production.
