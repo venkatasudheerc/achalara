@@ -1424,12 +1424,18 @@ paths:
             application/json:
               schema:
                 type: object
+                required: [status, updated, prices]
                 properties:
                   status:
                     type: string
                     example: success
                   updated:
                     type: integer
+                  prices:
+                    type: object
+                    description: Each symbol and the price set for it
+                    additionalProperties:
+                      type: number
         "404":
           $ref: "#/components/responses/NotFound"
 
@@ -1652,6 +1658,7 @@ paths:
             application/json:
               schema:
                 type: object
+                required: [old, new, 'on', accounts_rebuilt]
                 properties:
                   old: {type: string}
                   new: {type: string}
@@ -2627,6 +2634,7 @@ paths:
             application/json:
               schema:
                 type: object
+                required: [status, accounts_rebuilt, rows_written]
                 properties:
                   status:
                     type: string
@@ -6378,13 +6386,13 @@ components:
 
     TradeSummary:
       type: object
-      required: [id, trade_date, symbol, action, quantity, price, commission, notes, security_type]
+      required: [id, sleeve_id, trade_date, symbol, action, quantity, price, commission, notes, security_type]
       properties:
         id:
           type: string
         sleeve_id:
           type: string
-          description: Given in a client's list; left out of one sleeve's own list
+          description: The sleeve the trade belongs to
         trade_date:
           type: string
           format: date

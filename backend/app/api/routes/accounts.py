@@ -26,7 +26,9 @@ from app.api.schemas.performance import (
     LevelPerformance,
     MonthlyReturnsResponse,
     MonthlyReturn,
+    ReturnsSeriesResponse,
 )
+from app.api.schemas.position import AccountPositionsResponse
 
 router = APIRouter()
 
@@ -71,7 +73,7 @@ class AccountUpdate(BaseModel):
     cost_basis_method: Literal["FIFO", "MIN_TAX"]
 
 
-@router.post("/{client_id}/accounts", status_code=201)
+@router.post("/{client_id}/accounts", response_model=AccountResponse, status_code=201)
 def create_account(
     client_id: str, account_data: AccountCreate, db: Session = Depends(get_db)
 ):
@@ -90,7 +92,23 @@ def create_account(
     db.add(account)
     db.commit()
     db.refresh(account)
-    return account
+    return _response(account)
+
+
+def _response(account: Account, shared: bool = False) -> AccountResponse:
+    return AccountResponse(
+        id=account.id,
+        client_id=account.client_id,
+        name=account.name,
+        description=account.description or "",
+        account_number=account.account_number,
+        institution=account.institution,
+        last_four=account.last_four,
+        display_name=account.display_name,
+        cost_basis_method=account.cost_basis_method,
+        shared=shared,
+        owner_name=account.client.name,
+    )
 
 
 @router.get("/{client_id}/accounts", response_model=List[AccountResponse])
@@ -112,26 +130,14 @@ def list_accounts(
     only = AuthService(db).staff_account_ids(user, client_id)
 
     return [
-        AccountResponse(
-            id=account.id,
-            client_id=account.client_id,
-            name=account.name,
-            description=account.description or "",
-            account_number=account.account_number,
-            institution=account.institution,
-            last_four=account.last_four,
-            display_name=account.display_name,
-            cost_basis_method=account.cost_basis_method,
-            shared=shared,
-            owner_name=account.client.name,
-        )
+        _response(account, shared)
         for account, shared in AuthService(db).accounts_for_client(client_id)
         if (include_shared or not shared)
         and (only is None or account.id in only)
     ]
 
 
-@router.get("/{client_id}/accounts/{account_id}")
+@router.get("/{client_id}/accounts/{account_id}", response_model=AccountResponse)
 def get_account(client_id: str, account_id: str, db: Session = Depends(get_db)):
     """Get a specific account"""
     account = (
@@ -142,10 +148,10 @@ def get_account(client_id: str, account_id: str, db: Session = Depends(get_db)):
     if not account:
         raise HTTPException(status_code=404, detail="Account not found")
 
-    return account
+    return _response(account)
 
 
-@router.patch("/{client_id}/accounts/{account_id}")
+@router.patch("/{client_id}/accounts/{account_id}", response_model=AccountResponse)
 def update_account(
     client_id: str,
     account_id: str,
@@ -161,7 +167,7 @@ def update_account(
         for sleeve in account.sleeves:
             calc.persist_all_positions(sleeve.id)
         db.refresh(account)
-    return account
+    return _response(account)
 
 
 def _account_or_404(db: Session, client_id: str, account_id: str) -> Account:
@@ -231,7 +237,10 @@ def get_account_performance(
     }
 
 
-@router.get("/{client_id}/accounts/{account_id}/performance/returns-series")
+@router.get(
+    "/{client_id}/accounts/{account_id}/performance/returns-series",
+    response_model=ReturnsSeriesResponse,
+)
 def get_account_returns_series(
     client_id: str,
     account_id: str,
@@ -293,7 +302,9 @@ def get_account_monthly_returns(
     )
 
 
-@router.get("/{client_id}/accounts/{account_id}/positions")
+@router.get(
+    "/{client_id}/accounts/{account_id}/positions", response_model=AccountPositionsResponse
+)
 def get_account_positions(
     client_id: str, account_id: str, db: Session = Depends(get_db)
 ):

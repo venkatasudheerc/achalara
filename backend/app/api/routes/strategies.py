@@ -20,6 +20,7 @@ from app.api.schemas.performance import (
     LevelPerformance,
     MonthlyReturnsResponse,
     MonthlyReturn,
+    ReturnsSeriesResponse,
 )
 
 router = APIRouter()
@@ -131,7 +132,9 @@ def get_strategy_performance(
     }
 
 
-@router.get("/{strategy_id}/performance/returns-series")
+@router.get(
+    "/{strategy_id}/performance/returns-series", response_model=ReturnsSeriesResponse
+)
 def get_strategy_returns_series(
     strategy_id: str,
     start_date: Optional[date] = Query(None),

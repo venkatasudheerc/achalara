@@ -4,6 +4,40 @@ from typing import List, Optional
 from datetime import date, datetime  # noqa: F401
 
 
+class AggregatedPosition(BaseModel):
+    """An open position merged across sleeves."""
+
+    symbol: str
+    quantity: float
+    cost_basis: float
+    avg_cost: float
+    current_price: Optional[float] = None
+    market_value: Optional[float] = None
+    unrealized_gain: Optional[float] = None
+    unrealized_gain_pct: Optional[float] = None
+    trades_count: int
+
+
+class _PositionsTotals(BaseModel):
+    total_cost_basis: float
+    total_market_value: float
+    total_unrealized_gain: float
+    positions_count: int
+    positions: List[AggregatedPosition]
+
+
+class ClientPositionsResponse(_PositionsTotals):
+    """A client's open positions, merged across its sleeves."""
+
+    client_id: str
+
+
+class AccountPositionsResponse(_PositionsTotals):
+    """An account's open positions, merged across its sleeves."""
+
+    account_id: str
+
+
 class PositionResponse(BaseModel):
     """A single open position"""
 

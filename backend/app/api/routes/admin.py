@@ -48,6 +48,19 @@ class TickerChangeIn(BaseModel):
     on: date
 
 
+class TickerChangeRecorded(BaseModel):
+    old: str
+    new: str
+    on: date
+    accounts_rebuilt: int
+
+
+class RebuildResult(BaseModel):
+    status: str
+    accounts_rebuilt: int
+    rows_written: int
+
+
 @router.get("/ticker-changes", response_model=List[TickerChangeProposal])
 def ticker_change_proposals(db: Session = Depends(get_db)):
     """Likely ticker changes seen in the accounts' own records, waiting for a person."""
@@ -56,7 +69,7 @@ def ticker_change_proposals(db: Session = Depends(get_db)):
     return proposals(db)
 
 
-@router.post("/ticker-changes")
+@router.post("/ticker-changes", response_model=TickerChangeRecorded)
 def confirm_ticker_change(body: TickerChangeIn, db: Session = Depends(get_db)):
     """Record a ticker change (read old trades under the new ticker) and rebuild
     the accounts that traded or held either."""
@@ -87,7 +100,7 @@ logger = logging.getLogger(__name__)
 # ---------------------------------------------------------------------------
 
 
-@router.post("/rebuild-performance")
+@router.post("/rebuild-performance", response_model=RebuildResult)
 def rebuild_performance(
     account_id: str = Query(None, description="Rebuild one account; omit for all"),
     db: Session = Depends(get_db),

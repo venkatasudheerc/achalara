@@ -1,7 +1,7 @@
 """Performance metrics response schemas"""
 from pydantic import BaseModel
 from datetime import date
-from typing import List, Optional, Any
+from typing import Any, List, Literal, Optional
 
 
 class PerformancePoint(BaseModel):
@@ -188,3 +188,19 @@ class StatisticsResponse(BaseModel):
     drawdowns: List[dict] = []
     net_contributions: List[dict] = []
     quality: DataQuality = DataQuality()
+
+
+class WeeklyReturnPoint(BaseModel):
+    """One week of a returns series: cumulative returns from inception."""
+
+    date: date  # Monday of the week
+    twr_cumul: Optional[float] = None
+    mwr_cumul: Optional[float] = None
+
+
+class ReturnsSeriesResponse(BaseModel):
+    """Weekly TWR and MWR for a client, account, sleeve or strategy."""
+
+    level: Literal["client", "account", "sleeve", "strategy"]
+    id: str
+    series: List[WeeklyReturnPoint]

@@ -8,7 +8,7 @@ from pydantic import BaseModel
 from sqlalchemy.orm import Session
 from decimal import Decimal
 from datetime import date
-from typing import Optional
+from typing import Dict, List, Literal, Optional
 import uuid
 
 from app.db.database import get_db
@@ -34,7 +34,9 @@ from app.api.schemas.performance import (
     LevelPerformance,
     MonthlyReturnsResponse,
     MonthlyReturn,
+    ReturnsSeriesResponse,
 )
+from app.api.schemas.trade import SleeveTradesResponse, TradeSummary
 
 router = APIRouter()
 
@@ -61,6 +63,24 @@ class MarketPriceUpdate(BaseModel):
     """Update market prices."""
 
     prices: dict  # {symbol: price}
+
+
+class MarketPricesUpdated(BaseModel):
+    """The prices set by hand for a sleeve's symbols."""
+
+    status: str
+    updated: int
+    prices: Dict[str, float]
+
+
+class FetchMarketPricesResponse(BaseModel):
+    """Prices fetched from Webull for a sleeve's symbols."""
+
+    status: Literal["success", "partial"]
+    fetched: int
+    symbols: List[str]
+    prices: Dict[str, float]
+    failed: List[str]
 
 
 # A closed lot's figures as the brokerage reports them (see ``tax_lots``).
@@ -145,7 +165,9 @@ def create_sleeve(
     )
 
 
-@router.get("/{client_id}/accounts/{account_id}/sleeves")
+@router.get(
+    "/{client_id}/accounts/{account_id}/sleeves", response_model=List[SleeveResponse]
+)
 def list_sleeves(client_id: str, account_id: str, db: Session = Depends(get_db)):
     """List all sleeves in an account."""
     _get_account_or_404(db, client_id, account_id)
@@ -219,6 +241,7 @@ def get_sleeve_performance(
 
 @router.get(
     "/{client_id}/accounts/{account_id}/sleeves/{sleeve_id}/performance/returns-series",
+    response_model=ReturnsSeriesResponse,
 )
 def get_sleeve_returns_series(
     client_id: str,
@@ -374,7 +397,10 @@ def get_sleeve_closed_positions(
     )
 
 
-@router.get("/{client_id}/accounts/{account_id}/sleeves/{sleeve_id}/trades")
+@router.get(
+    "/{client_id}/accounts/{account_id}/sleeves/{sleeve_id}/trades",
+    response_model=SleeveTradesResponse,
+)
 def get_sleeve_trades(
     client_id: str,
     account_id: str,
@@ -398,20 +424,7 @@ def get_sleeve_trades(
     return {
         "sleeve_id": sleeve_id,
         "total": db.query(Trade).filter(Trade.sleeve_id == sleeve_id).count(),
-        "trades": [
-            {
-                "id": t.id,
-                "trade_date": t.trade_date,
-                "symbol": t.symbol,
-                "action": t.action,
-                "quantity": float(t.quantity),
-                "price": float(t.price),
-                "commission": float(t.commission),
-                "notes": t.notes,
-                "security_type": t.security_type,
-            }
-            for t in trades
-        ],
+        "trades": [TradeSummary.of(t) for t in trades],
     }
 
 
@@ -427,7 +440,10 @@ def get_sleeve_cash_activities(
     return CashActivityService(db).list_for_sleeves([sleeve_id])
 
 
-@router.post("/{client_id}/accounts/{account_id}/sleeves/{sleeve_id}/market-prices")
+@router.post(
+    "/{client_id}/accounts/{account_id}/sleeves/{sleeve_id}/market-prices",
+    response_model=MarketPricesUpdated,
+)
 def update_market_prices(
     client_id: str,
     account_id: str,
@@ -455,7 +471,8 @@ def update_market_prices(
 
 
 @router.post(
-    "/{client_id}/accounts/{account_id}/sleeves/{sleeve_id}/fetch-market-prices"
+    "/{client_id}/accounts/{account_id}/sleeves/{sleeve_id}/fetch-market-prices",
+    response_model=FetchMarketPricesResponse,
 )
 def fetch_market_prices_from_webull(
     client_id: str, account_id: str, sleeve_id: str, db: Session = Depends(get_db)
