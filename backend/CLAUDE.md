@@ -390,6 +390,10 @@ performance tables go there, with `__table_args__ = (..., {"schema": "perf"})`. 
   rebuilt only up to its last observed day: the next morning's record says what the days after
   were, and a rebuilt day would value written options from their last trade, far from market.
   An account with no daily report is rebuilt to the last market day.
+  **A market day is one SPY has a close for**; past its last close, a weekday that is not one of
+  the exchange's holidays (`utils/market_calendar.py`, worked out by rule). A holiday is never
+  rebuilt as a day: one between two observed days would be valued from trades and read as a
+  false gain and loss. Its trades and cash count on the next market day, as a weekend's do.
 - **An account opens at what it held before its history** (`services/opening_position.py`).
   A feed's history reaches back only so far (Plaid two years at most), so
   `rebuild_account` first calls `OpeningPositionService.refresh`: each security's shares before
