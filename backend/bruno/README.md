@@ -11,7 +11,7 @@ runs one coherent flow and chains the ids it needs:
 03 Strategies → create a strategy and a sleeve          (strategyId, sleeveId), + reads
 04 Trades     → add BUY/BUY/SELL trades into the sleeve
 05 Prices     → set and fetch market prices for the sleeve
-06 Admin      → rebuild performance, system status, ticker-change proposals
+06 Admin      → rebuild performance, system status, ticker-change proposals, Plaid's own answer for a login (admin only)
 07 Benchmarks → a benchmark's own performance
 07 Plaid (direct)  → Plaid's sandbox itself: a throwaway login, accounts, holdings, transactions
 07 Webull (direct) → Webull's market data, signed in a folder script

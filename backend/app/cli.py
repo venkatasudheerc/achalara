@@ -245,6 +245,34 @@ def plaid_securities(client: Optional[str]) -> int:
         db.close()
 
 
+def plaid_raw(login: Optional[str], client: Optional[str], product: Optional[str], days: int, rows: int) -> int:
+    """Read only: Plaid's own answer for one login, as JSON (full account and routing
+    numbers removed, the access key never printed). Without --product, lists the logins."""
+    import json
+
+    from app.services import plaid_inspector
+
+    db = SessionLocal()
+    try:
+        if not product:
+            for row in plaid_inspector.logins(db):
+                print(f"{row['id']}  {row['institution'] or '?':24} {row['status'] or '?':8} {row['client_name'] or '?'}")
+            return 0
+        if not login:
+            print("Name the login with --login (its id, or part of its institution's name).", file=sys.stderr)
+            return 1
+        try:
+            found = plaid_inspector.find_login(db, login, client)
+            out = plaid_inspector.inspect(db, found, product, days=days, rows=rows)
+        except plaid_inspector.InspectError as error:
+            print(error.detail, file=sys.stderr)
+            return 1
+        print(json.dumps(out, indent=2, default=str))
+        return 0
+    finally:
+        db.close()
+
+
 def compare_feeds(client: str, days: int) -> int:
     """Read only: for a client's new Plaid login, whether its trades match what an
     existing feed of the same account already stored (by id, or by what they were)."""
@@ -846,6 +874,15 @@ def main(argv=None) -> int:
         help="the morning's Plaid refresh, now: every active login, or one client's",
     )
     refresh.add_argument("--client", help="the client's id or name; all clients when left out")
+    raw_cmd = commands.add_parser(
+        "plaid-raw",
+        help="read only: Plaid's own answer for one login as JSON; with no --product, list the logins",
+    )
+    raw_cmd.add_argument("--login", help="a login's id, or part of its institution's name")
+    raw_cmd.add_argument("--client", help="the client's id or name, when two clients have a login there")
+    raw_cmd.add_argument("--product", help="accounts, holdings, investment_transactions, transactions or liabilities")
+    raw_cmd.add_argument("--days", type=int, default=30, help="window for investment_transactions (default 30)")
+    raw_cmd.add_argument("--rows", type=int, default=100, help="newest rows kept of a long list (default 100)")
     compare_cmd = commands.add_parser(
         "compare-feeds",
         help="read only: do a new Plaid login's trades match what another login's feed of the same account stored",
@@ -884,6 +921,8 @@ def main(argv=None) -> int:
         return sector_copy()
     if args.command == "plaid-refresh":
         return plaid_refresh(args.client)
+    if args.command == "plaid-raw":
+        return plaid_raw(args.login, args.client, args.product, args.days, args.rows)
     if args.command == "compare-feeds":
         return compare_feeds(args.client, args.days)
     if args.command == "import-vanguard-report":

@@ -1,0 +1,29 @@
+meta {
+  name: Plaid Raw
+  type: http
+  seq: 11
+}
+
+get {
+  url: {{baseUrl}}/api/v1/admin/plaid/logins/{{plaidConnectionId}}/raw?product=liabilities
+  body: none
+  auth: none
+}
+
+params:query {
+  product: liabilities
+  ~days: 30
+  ~rows: 100
+}
+
+assert {
+  res.status: eq 200
+  res.body.response: isDefined
+}
+
+docs {
+  Plaid's own answer for one login, read now (admin only; nothing is stored or changed). Change
+  `product` to accounts, holdings, investment_transactions or transactions. The access key is never
+  returned and full account and routing numbers are removed. Long lists keep the newest rows;
+  `trimmed` says how many there were.
+}

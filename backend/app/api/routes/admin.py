@@ -2,18 +2,19 @@
 from fastapi import APIRouter, Depends, HTTPException, Query
 
 
-from datetime import date
-from typing import List
+from datetime import date, datetime
+from typing import Any, Dict, List, Optional
 
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 import logging
 
+from app.api.deps import require_admin
 from app.api.schemas.market_data import MarketDataStatusResponse
 from app.api.schemas.status import AlertTestResponse, SystemStatusResponse
 from app.db.database import get_db
 from app.md import read as md_read
-from app.services import alerts
+from app.services import alerts, plaid_inspector
 from app.services.status_service import StatusService
 from app.services.performance_build_service import PerformanceBuildService
 
@@ -126,3 +127,57 @@ def rebuild_performance(
     except Exception as e:
         logger.error(f"Performance rebuild failed: {e}")
         raise HTTPException(status_code=500, detail=f"Rebuild failed: {str(e)}")
+
+
+# ---------------------------------------------------------------------------
+# Plaid's own answers, for an admin reading a login (never an advisor or client)
+# ---------------------------------------------------------------------------
+
+
+class PlaidLoginRow(BaseModel):
+    id: str
+    institution: Optional[str] = None
+    client_id: Optional[str] = None
+    client_name: Optional[str] = None
+    status: Optional[str] = None
+    status_checked_at: Optional[datetime] = None
+
+
+class PlaidRawResponse(BaseModel):
+    connection_id: str
+    institution: Optional[str] = None
+    product: str
+    fetched_at: datetime
+    trimmed: Dict[str, int]
+    response: Dict[str, Any]
+
+
+@router.get(
+    "/plaid/logins",
+    response_model=List[PlaidLoginRow],
+    dependencies=[Depends(require_admin)],
+)
+def plaid_logins(db: Session = Depends(get_db)):
+    """Every Plaid login on file (never its access key), so one can be named."""
+    return plaid_inspector.logins(db)
+
+
+@router.get(
+    "/plaid/logins/{connection_id}/raw",
+    response_model=PlaidRawResponse,
+    dependencies=[Depends(require_admin)],
+)
+def plaid_raw(
+    connection_id: str,
+    product: str = Query(..., description="accounts, holdings, investment_transactions, transactions or liabilities"),
+    days: int = Query(plaid_inspector.DEFAULT_DAYS, description="Window for investment_transactions"),
+    rows: int = Query(plaid_inspector.DEFAULT_ROWS, description="Newest rows kept of a long list"),
+    db: Session = Depends(get_db),
+):
+    """Plaid's own answer for one login, read now: nothing is stored or changed, the
+    access key is never returned, and full account and routing numbers are removed."""
+    try:
+        connection = plaid_inspector.find_login(db, connection_id)
+        return plaid_inspector.inspect(db, connection, product, days=days, rows=rows)
+    except plaid_inspector.InspectError as error:
+        raise HTTPException(status_code=error.status_code, detail=error.detail)

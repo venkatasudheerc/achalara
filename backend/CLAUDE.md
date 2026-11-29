@@ -63,6 +63,9 @@ python -m app.cli repair-feed-twins [--apply]
 # Read only: what Plaid calls each security a login holds, and whether the app reads it (a holding with no ticker is not read)
 python -m app.cli plaid-securities [--client "Pat Example"]
 
+# Read only: Plaid's own answer for one login as JSON (no --product lists the logins; account and routing numbers removed, the key never printed)
+python -m app.cli plaid-raw [--login "Vanguard" --client "Pat Example" --product liabilities] [--days 30] [--rows 100]
+
 # Read only: do a new Plaid login's trades match what another login's feed of the same account stored?
 python -m app.cli compare-feeds --client "Pat Example" [--days 90]
 
@@ -893,6 +896,19 @@ must never change anything. Two independent layers hold this; keep both.
 - **Access:** research is shared reference data (`_SHARED_READ_PREFIXES` in `deps.py`): any
   signed-in user may `GET` it, nothing else. The Market data job page
   (`/api/v1/admin/market-data/status`) stays advisor-only.
+
+## Reading Plaid's own answer
+
+`services/plaid_inspector.py` asks Plaid one read question for a login and returns the answer as
+Plaid sent it, for an admin working out why a figure looks wrong. Two doors, one service:
+`python -m app.cli plaid-raw` (on the server, nothing leaves it but the JSON printed) and, admin only,
+`GET /api/v1/admin/plaid/logins` (the logins, never a key) and `GET /api/v1/admin/plaid/logins/{id}/raw?product=`.
+Rules: only `accounts`, `holdings`, `investment_transactions`, `transactions` (from an empty cursor, never
+saved) and `liabilities`; the access key is never in an answer; `SECRET_KEYS` (full account and routing
+numbers) are removed wherever they appear; a long list keeps the newest rows and says how many there were
+(`trimmed`); the answer is never stored or logged, only which login and which question. The routes are
+`require_admin` on top of the router's own guard: an advisor or a client is refused. A new question goes in
+`PRODUCTS` only if it reads. Tests cannot reach Plaid: they hand the service a fake client.
 
 ## System status
 
