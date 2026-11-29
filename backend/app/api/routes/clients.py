@@ -27,7 +27,10 @@ from app.api.schemas.performance import (
     LevelPerformance,
     MonthlyReturnsResponse,
     MonthlyReturn,
+    ReturnsSeriesResponse,
 )
+from app.api.schemas.position import ClientPositionsResponse
+from app.api.schemas.trade import ClientTradesResponse, TradeSummary
 from app.services.performance_service import PerformanceService
 
 router = APIRouter()
@@ -253,7 +256,9 @@ def get_client_performance(
     }
 
 
-@router.get("/{client_id}/performance/returns-series")
+@router.get(
+    "/{client_id}/performance/returns-series", response_model=ReturnsSeriesResponse
+)
 def get_client_returns_series(
     client_id: str,
     start_date: Optional[date] = Query(None),
@@ -321,7 +326,7 @@ def get_client_monthly_returns(
     )
 
 
-@router.get("/{client_id}/positions")
+@router.get("/{client_id}/positions", response_model=ClientPositionsResponse)
 def get_client_positions(
     client_id: str, user: User = Depends(get_current_user), db: Session = Depends(get_db)
 ):
@@ -336,7 +341,7 @@ def get_client_positions(
     return {"client_id": client_id, **payload}
 
 
-@router.get("/{client_id}/trades")
+@router.get("/{client_id}/trades", response_model=ClientTradesResponse)
 def get_client_trades(
     client_id: str,
     skip: int = Query(0, ge=0),
@@ -368,19 +373,5 @@ def get_client_trades(
         "total": total,
         "skip": skip,
         "limit": limit,
-        "trades": [
-            {
-                "id": t.id,
-                "sleeve_id": t.sleeve_id,
-                "trade_date": t.trade_date,
-                "symbol": t.symbol,
-                "action": t.action,
-                "quantity": float(t.quantity),
-                "price": float(t.price),
-                "commission": float(t.commission),
-                "notes": t.notes,
-                "security_type": t.security_type,
-            }
-            for t in trades
-        ],
+        "trades": [TradeSummary.of(t) for t in trades],
     }
