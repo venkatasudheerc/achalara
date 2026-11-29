@@ -2,17 +2,30 @@
 from datetime import date, timedelta
 from decimal import Decimal
 
+import pytest
+
 from app.models.perf import DailyPrice
 from app.services.price_history_service import CALENDAR_SYMBOL, SOURCE, PriceHistoryService
 from app.utils.market_calendar import is_market_day, market_holidays
 
 
-def test_the_holidays_of_a_year_as_the_exchange_publishes_them():
-    assert market_holidays(2026) == {
-        date(2026, 1, 1), date(2026, 1, 19), date(2026, 2, 16), date(2026, 4, 3),
-        date(2026, 5, 25), date(2026, 6, 19), date(2026, 7, 3), date(2026, 9, 7),
-        date(2026, 11, 26), date(2026, 12, 25),
-    }
+# The NYSE's published holidays (nyse.com/trade/hours-calendars).
+PUBLISHED = {
+    2026: ["01-01", "01-19", "02-16", "04-03", "05-25", "06-19", "07-03", "09-07", "11-26", "12-25"],
+    2027: ["01-01", "01-18", "02-15", "03-26", "05-31", "06-18", "07-05", "09-06", "11-25", "12-24"],
+    # 1 January 2028 is a Saturday: no New Year's Day holiday is taken.
+    2028: ["01-17", "02-21", "04-14", "05-29", "06-19", "07-04", "09-04", "11-23", "12-25"],
+}
+
+
+@pytest.mark.parametrize("year", sorted(PUBLISHED))
+def test_the_holidays_of_a_year_as_the_exchange_publishes_them(year):
+    assert market_holidays(year) == {date.fromisoformat(f"{year}-{d}") for d in PUBLISHED[year]}
+
+
+def test_an_early_close_is_a_market_day():
+    assert is_market_day(date(2026, 11, 27))  # the day after Thanksgiving, 1:00 p.m.
+    assert is_market_day(date(2026, 12, 24))  # Christmas Eve, 1:00 p.m.
 
 
 def test_a_weekend_holiday_moves_to_the_nearest_weekday():
