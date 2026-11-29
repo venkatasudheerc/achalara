@@ -10,13 +10,19 @@ get {
   auth: none
 }
 
+params:query {
+  product: transactions
+  rows: 200
+  ~account_id: 
+}
+
 assert {
   res.status: eq 200
   res.body.response: isDefined
 }
 
 docs {
-  Bank and card transactions from an empty cursor (not saved). For a bank or card login, not an investment one. Admin only; read only, nothing is stored or changed. Account and routing numbers are removed
+  Bank and card transactions from an empty cursor (not saved). For a bank or card login, not an investment one. Tick `account_id` in Params and paste Plaid's id for one account to see only that account. Admin only; read only, nothing is stored or changed. Account and routing numbers are removed
   and the access key is never returned. It asks about the login in `plaidConnectionId` (set by
   Plaid Logins; change it to look at another login).
 }

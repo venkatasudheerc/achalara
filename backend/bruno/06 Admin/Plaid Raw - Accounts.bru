@@ -10,13 +10,18 @@ get {
   auth: none
 }
 
+params:query {
+  product: accounts
+  ~account_id: 
+}
+
 assert {
   res.status: eq 200
   res.body.response: isDefined
 }
 
 docs {
-  Plaid's balances for every account the login shares: current, available, limit, mask, subtype. Admin only; read only, nothing is stored or changed. Account and routing numbers are removed
+  Plaid's balances for every account the login shares: current, available, limit, mask, subtype. Tick `account_id` in Params and paste Plaid's id for one account to see only that account. Admin only; read only, nothing is stored or changed. Account and routing numbers are removed
   and the access key is never returned. It asks about the login in `plaidConnectionId` (set by
   Plaid Logins; change it to look at another login).
 }
