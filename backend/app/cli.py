@@ -245,7 +245,10 @@ def plaid_securities(client: Optional[str]) -> int:
         db.close()
 
 
-def plaid_raw(login: Optional[str], client: Optional[str], product: Optional[str], days: int, rows: int) -> int:
+def plaid_raw(
+    login: Optional[str], client: Optional[str], product: Optional[str], days: int, rows: int,
+    account_id: Optional[str] = None,
+) -> int:
     """Read only: Plaid's own answer for one login, as JSON (full account and routing
     numbers removed, the access key never printed). Without --product, lists the logins."""
     import json
@@ -263,7 +266,7 @@ def plaid_raw(login: Optional[str], client: Optional[str], product: Optional[str
             return 1
         try:
             found = plaid_inspector.find_login(db, login, client)
-            out = plaid_inspector.inspect(db, found, product, days=days, rows=rows)
+            out = plaid_inspector.inspect(db, found, product, days=days, rows=rows, account_id=account_id)
         except plaid_inspector.InspectError as error:
             print(error.detail, file=sys.stderr)
             return 1
@@ -881,6 +884,7 @@ def main(argv=None) -> int:
     raw_cmd.add_argument("--login", help="a login's id, or part of its institution's name")
     raw_cmd.add_argument("--client", help="the client's id or name, when two clients have a login there")
     raw_cmd.add_argument("--product", help="accounts, holdings, investment_transactions, transactions or liabilities")
+    raw_cmd.add_argument("--account", help="Plaid's id for one account, to see only that account")
     raw_cmd.add_argument("--days", type=int, default=30, help="window for investment_transactions (default 30)")
     raw_cmd.add_argument("--rows", type=int, default=100, help="newest rows kept of a long list (default 100)")
     compare_cmd = commands.add_parser(
@@ -922,7 +926,7 @@ def main(argv=None) -> int:
     if args.command == "plaid-refresh":
         return plaid_refresh(args.client)
     if args.command == "plaid-raw":
-        return plaid_raw(args.login, args.client, args.product, args.days, args.rows)
+        return plaid_raw(args.login, args.client, args.product, args.days, args.rows, args.account)
     if args.command == "compare-feeds":
         return compare_feeds(args.client, args.days)
     if args.command == "import-vanguard-report":

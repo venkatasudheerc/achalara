@@ -147,6 +147,7 @@ class PlaidRawResponse(BaseModel):
     connection_id: str
     institution: Optional[str] = None
     product: str
+    account_id: Optional[str] = None
     fetched_at: datetime
     trimmed: Dict[str, int]
     response: Dict[str, Any]
@@ -172,12 +173,15 @@ def plaid_raw(
     product: str = Query(..., description="accounts, holdings, investment_transactions, transactions or liabilities"),
     days: int = Query(plaid_inspector.DEFAULT_DAYS, description="Window for investment_transactions"),
     rows: int = Query(plaid_inspector.DEFAULT_ROWS, description="Newest rows kept of a long list"),
+    account_id: Optional[str] = Query(None, description="Plaid's id for one account, to see only that account"),
     db: Session = Depends(get_db),
 ):
     """Plaid's own answer for one login, read now: nothing is stored or changed, the
     access key is never returned, and full account and routing numbers are removed."""
     try:
         connection = plaid_inspector.find_login(db, connection_id)
-        return plaid_inspector.inspect(db, connection, product, days=days, rows=rows)
+        return plaid_inspector.inspect(
+            db, connection, product, days=days, rows=rows, account_id=account_id
+        )
     except plaid_inspector.InspectError as error:
         raise HTTPException(status_code=error.status_code, detail=error.detail)

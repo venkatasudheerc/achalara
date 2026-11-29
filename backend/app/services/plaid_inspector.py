@@ -55,6 +55,35 @@ def redact(value: Any) -> Any:
     return value
 
 
+def _has_account(rows: List) -> bool:
+    return bool(rows) and all(isinstance(r, dict) and "account_id" in r for r in rows)
+
+
+def only_account(answer: Dict, account_id: str) -> Dict:
+    """The answer cut to one account: every list of rows that names accounts keeps that
+    account's rows, and the securities list keeps only what those rows refer to."""
+
+    def cut(value: Any) -> Any:
+        if isinstance(value, dict):
+            return {k: cut(v) for k, v in value.items()}
+        if isinstance(value, list):
+            if _has_account(value):
+                return [r for r in value if r.get("account_id") == account_id]
+            return [cut(v) for v in value]
+        return value
+
+    out = cut(answer)
+    if isinstance(out.get("securities"), list):
+        used = {
+            r.get("security_id")
+            for name in ("holdings", "investment_transactions")
+            for r in out.get(name) or []
+        }
+        if any(name in out for name in ("holdings", "investment_transactions")):
+            out["securities"] = [r for r in out["securities"] if r.get("security_id") in used]
+    return out
+
+
 def _newest(rows: List[Dict], limit: int) -> List[Dict]:
     return sorted(rows, key=lambda r: str(r.get("date") or r.get("authorized_date") or ""), reverse=True)[:limit]
 
@@ -107,8 +136,10 @@ def inspect(
     days: int = DEFAULT_DAYS,
     rows: int = DEFAULT_ROWS,
     client: Optional[PlaidClient] = None,
+    account_id: Optional[str] = None,
 ) -> Dict:
-    """Plaid's answer to ``product`` for the login, redacted and trimmed."""
+    """Plaid's answer to ``product`` for the login, redacted and trimmed; with
+    ``account_id`` (Plaid's own id for the account) cut to that one account."""
     if product not in PRODUCTS:
         raise InspectError(422, f"product must be one of: {', '.join(PRODUCTS)}.")
     if not 1 <= days <= MAX_DAYS:
@@ -141,6 +172,11 @@ def inspect(
     except Exception as error:
         raise InspectError(502, f"Plaid could not be reached ({type(error).__name__}).")
 
+    if account_id:
+        listed = answer.get("accounts")
+        if isinstance(listed, list) and not any(a.get("account_id") == account_id for a in listed):
+            raise InspectError(404, "This login does not share that account.")
+        answer = only_account(answer, account_id)
     totals: Dict[str, int] = {}
     for name in ROW_LISTS:
         if isinstance(answer.get(name), list) and len(answer[name]) > rows:
@@ -151,6 +187,7 @@ def inspect(
         "connection_id": connection.id,
         "institution": connection.institution,
         "product": product,
+        "account_id": account_id,
         "fetched_at": datetime.now(timezone.utc),
         "trimmed": totals,
         "response": redact(answer),

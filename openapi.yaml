@@ -1662,6 +1662,11 @@ paths:
         required: false
         description: Newest rows kept of a long list (1 to 1000)
         schema: {type: integer, default: 100}
+      - name: account_id
+        in: query
+        required: false
+        description: Plaid's id for one account (from the accounts answer), to see only that account's rows
+        schema: {type: string, nullable: true}
       responses:
         '200':
           description: Plaid's answer, redacted
@@ -1669,11 +1674,12 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [connection_id, institution, product, fetched_at, trimmed, response]
+                required: [connection_id, institution, product, account_id, fetched_at, trimmed, response]
                 properties:
                   connection_id: {type: string}
                   institution: {type: string, nullable: true}
                   product: {type: string}
+                  account_id: {type: string, nullable: true, description: The account the answer was cut to, if one was asked for}
                   fetched_at: {type: string, format: date-time}
                   trimmed:
                     type: object

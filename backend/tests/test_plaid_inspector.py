@@ -41,7 +41,15 @@ class FakePlaid:
 
     def holdings(self, access_token):
         self.token = access_token
-        return self._answer("holdings", {"holdings": [], "securities": []})
+        return self._answer("holdings", {
+            "accounts": [{"account_id": "a1"}, {"account_id": "a2"}],
+            "holdings": [
+                {"account_id": "a1", "security_id": "s-aaa", "quantity": 10},
+                {"account_id": "a2", "security_id": "s-bbb", "quantity": 5},
+            ],
+            "securities": [{"security_id": "s-aaa", "ticker_symbol": "AAA"},
+                           {"security_id": "s-bbb", "ticker_symbol": "BBB"}],
+        })
 
     def investment_transactions(self, access_token, start, end):
         self.token = access_token
@@ -168,3 +176,27 @@ def test_an_advisor_or_a_client_cannot_read_it(client, db, login):
         app.dependency_overrides[get_current_user] = lambda p=person: p
         assert client.get("/api/v1/admin/plaid/logins").status_code == 403
         assert client.get(f"/api/v1/admin/plaid/logins/{login.id}/raw", params={"product": "accounts"}).status_code == 403
+
+
+def test_one_account_can_be_asked_for_and_the_securities_follow_it(db, login):
+    both = plaid_inspector.inspect(db, login, "holdings", client=FakePlaid())["response"]
+    assert len(both["holdings"]) == 2 and len(both["securities"]) == 2
+
+    out = plaid_inspector.inspect(db, login, "holdings", client=FakePlaid(), account_id="a2")
+    assert out["account_id"] == "a2"
+    assert [h["security_id"] for h in out["response"]["holdings"]] == ["s-bbb"]
+    assert [x["ticker_symbol"] for x in out["response"]["securities"]] == ["BBB"]
+    assert out["response"]["accounts"] == [{"account_id": "a2"}]
+
+
+def test_an_account_the_login_does_not_share_is_a_404_not_an_empty_answer(db, login):
+    with pytest.raises(plaid_inspector.InspectError) as nope:
+        plaid_inspector.inspect(db, login, "holdings", client=FakePlaid(), account_id="zzz")
+    assert nope.value.status_code == 404
+
+
+def test_the_route_takes_the_account(client, db, login, monkeypatch):
+    monkeypatch.setattr(plaid_inspector, "PlaidClient", lambda: FakePlaid())
+    body = client.get(f"/api/v1/admin/plaid/logins/{login.id}/raw",
+                      params={"product": "holdings", "account_id": "a1"}).json()
+    assert [h["security_id"] for h in body["response"]["holdings"]] == ["s-aaa"]
