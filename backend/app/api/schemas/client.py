@@ -1,5 +1,5 @@
 """Client schemas"""
-from pydantic import BaseModel, EmailStr, Field
+from pydantic import BaseModel, ConfigDict, EmailStr, Field
 from uuid import UUID  # noqa: F401
 from datetime import datetime
 from typing import Optional
@@ -74,5 +74,4 @@ class ClientResponse(BaseModel):
     created_at: datetime
     updated_at: datetime
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)

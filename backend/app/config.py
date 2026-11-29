@@ -1,7 +1,7 @@
 """Application Configuration"""
 from pathlib import Path
 from pydantic import field_validator
-from pydantic_settings import BaseSettings
+from pydantic_settings import BaseSettings, SettingsConfigDict
 from functools import lru_cache
 
 # Always resolve .env relative to this file (backend/app/config.py → backend/.env)
@@ -63,10 +63,8 @@ class Settings(BaseSettings):
     def cors_origins_list(self) -> list[str]:
         return [o.strip() for o in self.cors_allow_origins.split(",") if o.strip()]
 
-    class Config:
-        env_file = str(_ENV_FILE)
-        # A local .env may still carry settings that have since been retired.
-        extra = "ignore"
+    # A local .env may still carry settings that have since been retired.
+    model_config = SettingsConfigDict(env_file=str(_ENV_FILE), extra="ignore")
 
 
 @lru_cache()

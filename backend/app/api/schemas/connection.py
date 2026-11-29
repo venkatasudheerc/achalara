@@ -2,7 +2,7 @@
 from datetime import date, datetime
 from typing import Dict, List, Literal, Optional
 
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict
 
 
 class LinkRequest(BaseModel):
@@ -82,8 +82,7 @@ class BrokerageAccountResponse(BaseModel):
     # Advisors only, on an account not yet brought in.
     duplicate_of: Optional[DuplicateAccount] = None
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 class ConnectionResponse(BaseModel):
@@ -96,8 +95,7 @@ class ConnectionResponse(BaseModel):
     status: str  # active | broken | deleted
     brokerage_accounts: List[BrokerageAccountResponse] = []
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 class BrokerageAccountUpdate(BaseModel):

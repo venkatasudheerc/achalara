@@ -1,6 +1,6 @@
 """Account endpoints"""
 from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict
 from sqlalchemy.orm import Session
 from datetime import date
 from typing import List, Literal, Optional
@@ -60,8 +60,7 @@ class AccountResponse(BaseModel):
     shared: bool = False
     owner_name: Optional[str] = None
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 class AccountUpdate(BaseModel):

@@ -4,7 +4,7 @@ Sleeves own trades, positions, market prices and performance. They live under
 an account: /clients/{client_id}/accounts/{account_id}/sleeves.
 """
 from fastapi import APIRouter, Depends, HTTPException, Query
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict
 from sqlalchemy.orm import Session
 from decimal import Decimal
 from datetime import date
@@ -53,8 +53,7 @@ class SleeveResponse(BaseModel):
     strategy_id: str
     strategy_name: Optional[str] = None
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 class MarketPriceUpdate(BaseModel):

@@ -4,7 +4,7 @@ A Strategy is a reusable way of investing (e.g. "Growth"). It is applied to an
 account via a Sleeve; trades/positions/performance live at the sleeve level.
 """
 from fastapi import APIRouter, Depends, HTTPException, Query
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 from datetime import date
@@ -39,8 +39,7 @@ class StrategyResponse(BaseModel):
     name: str
     description: Optional[str] = None
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 @router.post("/", response_model=StrategyResponse, status_code=201)

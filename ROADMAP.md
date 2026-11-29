@@ -56,7 +56,6 @@ What is built, what comes next, and what is deliberately deferred. Detailed rule
 
 ## Technical debt
 
-- Pydantic `class Config` in the schemas should become `model_config = ConfigDict(...)`.
 - Trade tables load a capped page and sort it in the browser: the sleeve Trades tab shows the 1,000
   most recent trades and the client page the 100 most recent, so a larger sleeve is shown
   incompletely. Needs server-side sort and paging on the trades endpoints and in `DataTable`.
