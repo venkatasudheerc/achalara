@@ -1,0 +1,22 @@
+meta {
+  name: Plaid Raw - Activity (90 days)
+  type: http
+  seq: 14
+}
+
+get {
+  url: {{baseUrl}}/api/v1/admin/plaid/logins/{{plaidConnectionId}}/raw?product=investment_transactions&days=90&rows=500
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 200
+  res.body.response: isDefined
+}
+
+docs {
+  Buys, sells, dividends, fees and transfers over the last 90 days, newest first (Plaid dates a trade by its settlement day). Admin only; read only, nothing is stored or changed. Account and routing numbers are removed
+  and the access key is never returned. It asks about the login in `plaidConnectionId` (set by
+  Plaid Logins; change it to look at another login).
+}
