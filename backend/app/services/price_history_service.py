@@ -24,6 +24,7 @@ from app.connectors.models import is_option_symbol
 from app.connectors.webull_connector import WebullConnector
 from app.models.perf import MANUAL_SOURCE, DailyPrice
 from app.models.trade import Trade
+from app.utils.market_calendar import is_market_day
 
 logger = logging.getLogger(__name__)
 
@@ -211,8 +212,9 @@ class PriceHistoryService:
     def market_days(self, start: date, end: date) -> List[date]:
         """The days the market was open in [start, end].
 
-        Taken from the benchmark's own closes; plain weekdays where those do
-        not reach (nothing fetched yet, or the last day or two).
+        Taken from the benchmark's own closes; where those do not reach
+        (nothing fetched yet, or the last day or two), weekdays less the
+        exchange's holidays, so a holiday is never rebuilt as a day.
         """
         known = [
             row[0]
@@ -231,7 +233,7 @@ class PriceHistoryService:
         cursor = start
         while cursor <= end:
             outside = cursor < covered_from or cursor > covered_to
-            if outside and cursor.weekday() < 5:
+            if outside and is_market_day(cursor):
                 days.append(cursor)
             cursor += timedelta(days=1)
         return sorted(set(days))

@@ -38,8 +38,9 @@ class TestSleevePerformance:
         assert data["level"] == "sleeve"
         assert data["id"] == sleeve_id
         assert data["summary"]["trades_count"] == 1
-        # One point per market day from the first trade.
-        assert data["timeseries"][0]["date"] == "2024-01-15"
+        # One point per market day from the first trade. The trade is dated
+        # Martin Luther King Jr. Day, a holiday: its day is the next one.
+        assert data["timeseries"][0]["date"] == "2024-01-16"
         assert len(data["timeseries"]) > 1
 
     def test_get_performance_with_date_range(self, client):

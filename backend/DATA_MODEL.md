@@ -370,7 +370,7 @@ transactions arrive.
 
 ### `perf.daily_valuation`
 One row per sleeve per market day and one per account per market day, including days when
-nothing happened. Every return and report figure is read from this table.
+nothing happened. Weekends and the exchange's holidays have no row (`utils/market_calendar.py`). Every return and report figure is read from this table.
 
 | Column | Type | Notes |
 |---|---|---|
