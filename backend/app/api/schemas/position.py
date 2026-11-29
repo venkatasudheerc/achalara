@@ -1,5 +1,5 @@
 """Position response schemas"""
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict
 from typing import List, Optional
 from datetime import date, datetime  # noqa: F401
 
@@ -18,8 +18,7 @@ class PositionResponse(BaseModel):
     unrealized_gain_pct: Optional[float] = None
     trades_count: int
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 class ClosedPositionResponse(BaseModel):
@@ -47,8 +46,7 @@ class ClosedPositionResponse(BaseModel):
     term: Optional[str] = None  # short | long | mixed (an index option: 60/40)
     adjustments: List[str] = []
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 class PortfolioSummary(BaseModel):
@@ -62,8 +60,7 @@ class PortfolioSummary(BaseModel):
     positions_count: int
     closed_positions_count: int
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 class PortfolioValueResponse(BaseModel):
@@ -72,8 +69,7 @@ class PortfolioValueResponse(BaseModel):
     summary: PortfolioSummary
     positions: List[PositionResponse]
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 class ClosedPositionsResponse(BaseModel):
@@ -84,5 +80,4 @@ class ClosedPositionsResponse(BaseModel):
     total_disallowed_loss: Optional[float] = None
     positions: List[ClosedPositionResponse]
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
