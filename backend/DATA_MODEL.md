@@ -385,7 +385,7 @@ nothing happened. Every return and report figure is read from this table.
 | flow_in / flow_out | Numeric(18,2) | money put in / taken out that day |
 | advisory_fees | Numeric(18,2) | 0 until advisory fees are in use |
 | return_factor | Numeric(18,10) | 1 + the day's time-weighted return; NULL with no capital at work |
-| unpriced_value | Numeric(18,2) | part of securities held at last traded price (options, delisted names) |
+| unpriced_value | Numeric(18,2) | part of securities held at last traded price (options, delisted names); on an observed day, what the custodian valued beyond the holdings it listed (options it left unlisted, before contracts were listed one by one) |
 | basis | String(15) | `observed` \| `reconstructed` |
 | is_provisional | Boolean | the brokerage's transactions for the day may still be arriving |
 | computed_at | DateTime(tz) | |
@@ -428,7 +428,10 @@ but no screen uses it at present.
 What the brokerage reported an account as holding on one day: `account_id` (CASCADE),
 `sleeve_id` (SET NULL), `as_of_date`, `symbol`, `security_type`, `quantity`, `price`,
 `market_value`, `avg_cost` (the brokerage's own cost per unit; NULL when it reported none, which
-happens for a lot bought since its last transaction sync), `captured_at`; `UNIQUE(account_id, as_of_date, symbol)`. A record of fact,
+happens for a lot bought since its last transaction sync), `captured_at`; `UNIQUE(account_id, as_of_date, symbol)`. An option
+contract is a holding too (since 2026-11-29): `quantity` in contracts, negative when written, `price`
+per contract, `avg_cost` the premium per contract (paid, or received for one written); its price is
+kept here only, never in `perf.daily_price`. A record of fact,
 captured on the day and not recoverable afterwards; not a per-position performance history. A
 holding's sleeve is the one already holding its symbol, else the route for its security type,
 else the default sleeve.

@@ -196,11 +196,15 @@ page shows each lot as the custodian reports it (`cost`, `proceeds`, `short_term
 `long_term_gain`; `realized_gain` there is after any wash-sale loss, marked "W"); do not
 recompute gains from entry and exit prices on the client. A holding the institution names but gives no ticker is kept under its name behind a `#` (`#TARGET RETIRE 2050 TRUST`) and is shown by that name in words (`securityLabel`); its second line is its type. Under each symbol it shows what the holding is called (`name`, cleaned by `displayName`), the type (Stock, ETF) only while no name is known: the strategy and the Type filter already say the type. The holdings page is on live prices: it
 shows `live_prices_at`, refetches every minute while open, and marks a row "custodian's price"
-when `price_source` is `custodian`. An account's options are valued together at the custodian's
-figure (`account_balances`), on an **Options** line of their own in the account's tile, with cash
-beside it: it opens to the open contracts the trade history names (contract, strategy, quantity,
-premium), each marked "Priced by the custodian as a group", never with a price of its own; where
-no trade names them it says so. The strategies then hold only what is priced. The performance page's "Compare with" list
+when `price_source` is `custodian`. Option contracts are holdings at the custodian's own price, in the account's Options strategy
+like any other, each with its value and unrealised gain (value less the premium, paid or
+received); a margin account's cash includes the credits and debits kept beside its settlement
+fund. Only for a day recorded before contracts were listed are an account's options valued
+together at the custodian's figure (`account_balances.options_value`), on an **Options** line of
+their own with cash beside it: it opens to the open contracts the trade history names (contract,
+strategy, quantity, premium), each marked "Priced by the custodian as a group"; where no trade
+names them it says so. Analysis counts contracts in the mix and leaves them out of the largest
+holdings, as Home does. The performance page's "Compare with" list
 comes from the response (`benchmarks`); the choice is sent back as `benchmark`. Do not hard-code
 benchmark names on a screen. An advisor previews a client's view at `/home?as=<clientId>`
 ("Preview <first name>'s view" on the person's page); `usePreviewClient()` reads that, every

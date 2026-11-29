@@ -331,11 +331,17 @@ Live tests must stay **read-only** and never loop a third-party API.
 - Portal rows are built **per sleeve**, so each can name its account and strategy. Positions
   come from the custodian's latest recorded holdings (`perf.daily_holding`) where they exist,
   cost included (`avg_cost`; the trade history's average is the fallback when the custodian
-  gives none); options are added from trades, unpriced. A later observed day with no holdings
-  listed (an account of options and cash) means it holds none (`PortalService._recorded`): never
-  fall back to the list before it. Options are valued together at the custodian's figure: its
+  gives none). **Option contracts are among the recorded holdings** (Plaid lists each one), at
+  the custodian's own price and value, quantity in contracts (negative when written), price
+  per contract (per share on screen), the premium as cost (paid, or received for one written),
+  so each has its own value and unrealised gain. When those holdings add up to the day's
+  securities (`PortalService._holdings_complete`), they are the whole account: a contract the
+  trade history still shows open (its closing trade came with no contract named) is not held.
+  A day recorded before contracts were listed left them in its total, unpriced: then options
+  are added from trades, unpriced, and valued together at the custodian's figure, its
   securities total less the holdings it listed (all of it when it listed none and our records
-  show no shares).
+  show no shares). A later observed day with no holdings listed (an account of options and
+  cash) means it holds none (`PortalService._recorded`): never fall back to the list before it.
 - **Home (`PortalService.home`) mixes two clocks on purpose.** Total value, the day's change,
   the allocation and the largest holdings are at live prices; this year's return, cash, income
   and deposits come from the daily record and run through `record_through`. `_matched` holds
@@ -630,7 +636,12 @@ its accounts are `brokerage_accounts` rows. Rules:
   different mark (a security that no longer trades, which is not compared).
 - **What Plaid sends is read by `plaid_reader`**: buys and sales moved from settlement back to
   the trade day; holdings valued at each security's `close_price` (Plaid's holding price is a
-  day late) with the total moved to match; same-day internal transfer pairs and sweeps are not
+  day late) with the total moved to match, except **option contracts, listed at the
+  institution's own price and value** (Plaid's `close_price` for a contract can be days old or
+  missing; the institution's is what its statement shows); **an account's cash is its total
+  less every holding**: the settlement fund and what is kept beside it (a margin account's
+  credits and debits, which its transactions move too; negative when borrowed), and that is
+  the balance the cash ledger works back from (`cash_balance`); same-day internal transfer pairs and sweeps are not
   activity; bank and card rows are money in or out, with interest and bank fees their own
   types. A card's or loan's balance is stored negative (`account_kind.OWED`), so totals are net
   worth.
@@ -698,7 +709,9 @@ transactions post) or **incomplete** (a transaction is missing), with plain reas
 `download_from`. A holdings difference is provisional only when holdings agreed before it and it
 began in the last `SETTLE_DAYS`; one there since the very first record is history missing. Three checks feed it: the opening (`reconciliation["opening_problems"]`,
 written by `OpeningPositionService.refresh`), the holdings check, and `cash_check`, which compares
-each day the institution recorded cash with what the history works back to. The record is worked
+each day the institution recorded cash with what the history works back to. A day that left part
+of its total unpriced (options folded in, before contracts were listed) is not compared: its cash
+was read as the settlement fund alone, short of what a margin account keeps beside it. The record is worked
 back from today, so the latest day always agrees and an earlier day that differs means a movement
 after it is missing; every day before it is out by that amount, so **an opening is never worked
 back through a cash difference**. A rebuilt day worth less than nothing in an account not owed
@@ -723,8 +736,9 @@ loss, in the returns and the summary's gain alike (`PerformanceStatsService.dail
 and each period state it on its own (`brought`, inside `net_flow`), so a screen shows it as "Added
 to the record" and never as a deposit.
 
-**Options the custodian values on an account's first recorded day that no trade on file holds
-open** (opened before the history, or sent without a symbol) cannot be valued on any earlier
+**Options the custodian values on an account's first recorded day (listed as contracts, or left
+in its total) that no trade on file holds open** (opened before the history, or sent without a
+symbol) cannot be valued on any earlier
 day, so its record starts on that day (`PerformanceBuildService._options_unexplained_from`).
 Every rebuild works this out again: history added later that names the options (a custodian's
 file) gives the account its full record back.

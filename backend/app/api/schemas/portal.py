@@ -240,8 +240,11 @@ class AccountBalance(BaseModel):
 
     account_id: str
     as_of: date
-    cash_value: Optional[float] = None  # negative when money is borrowed
-    # The custodian's value for the account's options together; None with none.
+    # The settlement fund and anything kept beside it (a margin account's credits
+    # and debits); negative when money is borrowed.
+    cash_value: Optional[float] = None
+    # The custodian's value for options its record left unlisted, together;
+    # None with none, or once its contracts are listed one by one.
     options_value: Optional[float] = None
     # What those options cost (negative for premiums received), from the trade
     # history; value less this is their unrealised gain. None when not known.

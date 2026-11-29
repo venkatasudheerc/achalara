@@ -14,6 +14,7 @@ from sqlalchemy import func, text
 from sqlalchemy.orm import Session, aliased
 
 from app.config import settings
+from app.connectors.models import is_option_symbol
 from app.models.account import Account
 from app.models.brokerage_connection import BrokerageAccount, BrokerageConnection
 from app.models.client import Client
@@ -191,7 +192,8 @@ class StatusService:
         held = {
             symbol
             for (symbol,) in self.db.query(DailyHolding.symbol).distinct()
-            if symbol
+            # A contract is classified through what it is on, never by itself.
+            if symbol and not is_option_symbol(symbol)
         }
         try:
             if not md_read.has_run(self.db, "md_classification"):

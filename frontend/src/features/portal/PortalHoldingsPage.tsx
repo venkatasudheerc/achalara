@@ -434,11 +434,12 @@ export function PortalHoldingsPage() {
           <p className="text-[15px] text-summit-ink/70 max-w-4xl">
             {(portal?.accounts ?? []).some((a) => filter.inView(a.id) && !INVESTED.includes(a.kind))
               && 'Bank, card and cash accounts hold no investments, so they are not listed here. '}
-            An account’s value is its holdings at live prices, plus its options and cash as your custodian last
-            reported them. Your custodian gives one value for all of an account’s options together, shown on the
-            account’s Options line: their unrealised gain is that value less what they cost, and single contracts
-            show no value of their own.
-            Today covers the priced holdings only.
+            An account’s value is its holdings at live prices, plus its option contracts and cash as your custodian
+            last reported them. A margin account’s cash includes the credits and debits kept beside its
+            settlement fund. A contract’s unrealised gain is its value less the premium: paid for one bought,
+            received for one written. Where your custodian’s record gives an account’s options only as one value,
+            they are shown together on an Options line, and single contracts show no value of their own.
+            Today covers holdings with a live price; options have none.
           </p>
         </div>
 

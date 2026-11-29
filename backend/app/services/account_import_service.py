@@ -386,7 +386,8 @@ class AccountImportService:
         None when the custodian has never recorded the account's holdings, or
         when no trade is on file at all (the holdings are the record).
 
-        Options are left out (the record never lists them), as is anything the
+        Options are left out (their trades often come with no contract named,
+        and days recorded before contracts were listed have none), as is anything the
         feed names by its company with a leading "~" (a security that no longer
         trades). A record may or may not include that day's own trades, so a day
         agrees if it matches either; a reported day that listed nothing means

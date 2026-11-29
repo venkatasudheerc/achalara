@@ -30,6 +30,7 @@ from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.connectors import plaid_reader
+from app.connectors.models import is_option_symbol
 from app.connectors.plaid_connector import PlaidClient, PlaidError, configured
 from app.models.account import Account
 from app.models.client import Client
@@ -493,7 +494,11 @@ class PlaidLinkService:
     @staticmethod
     def _same_holdings(ours: Optional[Dict[str, Decimal]], theirs: Optional[Dict[str, Decimal]]) -> Optional[bool]:
         """Whether two lists of holdings agree, symbol by symbol; None when either
-        is missing or empty (no evidence either way)."""
+        is missing or empty (no evidence either way). Option contracts are left
+        out: they come and go within days, and a day recorded before contracts
+        were listed has none."""
+        ours = {s: q for s, q in (ours or {}).items() if not is_option_symbol(s)}
+        theirs = {s: q for s, q in (theirs or {}).items() if not is_option_symbol(s)}
         if not ours or not theirs:
             return None
         symbols = set(ours) | set(theirs)

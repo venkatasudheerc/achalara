@@ -622,6 +622,32 @@ class PortalService:
             .all()
         )
 
+    def _recorded_row(self, account_id: str, day: date) -> Optional[DailyValuation]:
+        """The account's own row for a day the custodian recorded its holdings."""
+        return (
+            self.db.query(DailyValuation)
+            .filter(
+                DailyValuation.account_id == account_id,
+                DailyValuation.sleeve_id.is_(None),
+                DailyValuation.as_of_date == day,
+            )
+            .first()
+        )
+
+    def _holdings_complete(self, account) -> bool:
+        """Whether the custodian's last recorded holdings name everything the day
+        valued but cash: beyond them only a few cents of rounding."""
+        recorded = self._recorded(account.id)
+        if recorded is None:
+            return False
+        day, holdings = recorded
+        row = self._recorded_row(account.id, day)
+        if row is None or row.securities_value is None:
+            return False
+        listed = sum((Decimal(str(h.market_value or 0)) for h in holdings), Decimal(0))
+        rest = Decimal(str(row.securities_value)) - listed
+        return abs(rest) < 1
+
     def _recorded_holdings(self, account_id: str) -> Optional[List[DailyHolding]]:
         """What the custodian last reported the account as holding, if ever."""
         recorded = self._recorded(account_id)
@@ -644,9 +670,11 @@ class PortalService:
 
         Where the custodian's holdings have been recorded they are the list:
         quantity, price, value and cost are the custodian's; a holding it gave
-        no cost for takes the average paid from the trade history. Options are not part of that record, so they
-        are added from the trade history, without a price. An account with no
-        recorded holdings is listed from its trades at the last stored price.
+        no cost for takes the average paid from the trade history. Option
+        contracts are among them, at the custodian's price, where the record lists
+        them; where it left them unlisted they are added from the trade history,
+        without a price. An account with no recorded holdings is listed from its
+        trades at the last stored price.
         """
         account = refs[0].account
         by_sleeve = {r.sleeve.id: r for r in refs}
@@ -729,6 +757,9 @@ class PortalService:
                 else None
             )
             price = value / quantity if value is not None else holding.price
+            if price is not None:
+                # Quoted per share: a contract's price is stored per contract.
+                price = Decimal(str(price)) / _multiplier(holding.symbol)
             rows.append(
                 row(
                     by_sleeve[sleeve_id],
@@ -740,6 +771,13 @@ class PortalService:
                     holding.avg_cost,
                 )
             )
+        # The custodian's list is the whole account when its holdings add up to
+        # the securities it reported: then the contracts it holds are among them,
+        # and a contract our trades still show open (its closing trade came with
+        # no contract named) is not held. Else its options were left unlisted
+        # (a day recorded before contracts were listed), and the trades name them.
+        if self._holdings_complete(account):
+            return rows
         for sleeve_id, positions in calculated.items():
             for symbol, pos in positions.items():
                 if is_option_symbol(symbol):
@@ -873,13 +911,15 @@ class PortalService:
         option_costs: Dict[str, Optional[float]],
         with_shares: Optional[set] = None,
     ) -> List[Dict]:
-        """What each account in view holds beyond its priced holdings: cash,
-        and the custodian's value for its options together.
+        """What each account in view holds beyond its priced holdings: cash and,
+        where a day left them unlisted, the custodian's value for its options
+        together.
 
         Both are the custodian's own figures from its last recorded day, so an
         account's holdings plus these is the total the custodian reports. Cash
-        is negative when money is borrowed. An account with no record yet is
-        left out.
+        is the settlement fund and anything kept beside it (a margin account's
+        credits and debits), negative when money is borrowed. An account with no
+        record yet is left out.
         """
         balances = []
         for account_refs in self._by_account(refs):
@@ -890,10 +930,10 @@ class PortalService:
             recorded = self._recorded(account.id)
             holdings = recorded[1] if recorded else None
             options_value = None
-            # The custodian lists its holdings but not its options: what its
-            # securities total holds beyond them is the options. An account
-            # holding only options and cash lists no holdings at all, whether or
-            # not our trades show the options (a feed may not name them).
+            # What the day's securities total holds beyond the holdings listed is
+            # options the custodian left unlisted (a day recorded before contracts
+            # were listed one by one). An account holding only options and cash
+            # may list no holdings at all.
             options_only = not holdings and account.id not in (with_shares or set())
             if latest.basis == "observed" and (
                 options_only or (recorded and recorded[0] == latest.as_of_date)

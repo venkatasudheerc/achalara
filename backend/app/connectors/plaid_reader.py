@@ -11,7 +11,11 @@ Vanguard (November 2026) is built in:
 - The same amount moving in and out on one day between an account's cash and
   margin sides is a move within the account, not money in or out.
 - Cash held in a settlement fund (a security of type ``cash``) is cash: buying
-  or selling it is a sweep, not a trade.
+  or selling it is a sweep, not a trade. A margin account keeps more cash beside
+  the fund (its credits and debits), so an account's cash is its total less
+  every holding.
+- Option contracts are holdings at the institution's own price; their trades
+  often come with no security named.
 
 Every row Plaid sent is also returned as a ``RawActivity`` with what was done
 with it, so a rule can be changed and the rows read again without asking Plaid.
@@ -22,7 +26,7 @@ from collections import Counter
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
-from typing import Dict, List, Optional, Tuple
+from typing import Dict, List, Optional
 
 from app.connectors.models import (
     ActivityBatch,
@@ -335,19 +339,24 @@ class DayFigures:
 
 
 def read_holdings(account: Dict, holdings: List[Dict], securities: Dict[str, Dict]) -> DayFigures:
-    """An investment account's holdings, cash and total, each holding at its
-    security's own close and the total moved by the same amount. Options are
-    valued in the total but not listed, as the institution's record lists none."""
+    """An investment account's holdings, cash and total.
+
+    Shares and funds are valued at their security's own close, and the total moves
+    by the same amount. An option contract is listed at the institution's own price
+    and value, the figures its statement shows (Plaid's ``close_price`` for a
+    contract can be days old or missing): quantity in contracts, negative when
+    written, price per contract. Its cost is the premium, paid or received.
+
+    Cash is the total less every holding listed: the settlement fund and whatever
+    the institution keeps beside it. A margin account keeps its credits and
+    debits there (premiums from written options, say; negative when borrowed),
+    and the transactions move that cash too.
+    """
     held = [h for h in holdings if h.get("account_id") == account["account_id"]]
-    listed_cash = [
-        _money(h.get("institution_value"))
-        for h in held
-        if is_cash_holding(securities.get(h["security_id"], {}))
-    ]
     positions: List[NormalizedPosition] = []
     days: List[date] = []
     moved = Decimal(0)
-    others = Decimal(0)
+    listed = Decimal(0)
     for h in held:
         security = securities.get(h["security_id"], {})
         if is_cash_holding(security):
@@ -355,28 +364,28 @@ def read_holdings(account: Dict, holdings: List[Dict], securities: Dict[str, Dic
         quantity = _money(h.get("quantity"))
         price = _money(h.get("institution_price"))
         value = _money(h.get("institution_value"))
-        others += value
+        option = security.get("type") == "derivative"
+        listed += value
         close = security.get("close_price")
-        if close is not None and security.get("close_price_as_of"):
+        if not option and close is not None and security.get("close_price_as_of"):
             per_unit = value / (quantity * price) if quantity and price else Decimal(1)
             moved += (quantity * _money(close) * per_unit).quantize(Decimal("0.01")) - value
             price = _money(close)
-            if security.get("type") != "derivative":
-                days.append(_day(security["close_price_as_of"]))
-        symbol = security_symbol(security)
-        if security.get("type") == "derivative" or not symbol:
-            continue
-        cost = _money(h.get("cost_basis")) / quantity if h.get("cost_basis") is not None and quantity else Decimal(0)
+            days.append(_day(security["close_price_as_of"]))
+        symbol = option_symbol(security) if option else security_symbol(security)
+        if not symbol or not quantity:
+            continue  # not listed, but its value is a security's, never cash
+        # The cost per unit held; a written contract's is the premium received.
+        cost = _money(h.get("cost_basis")) / abs(quantity) if h.get("cost_basis") is not None else Decimal(0)
         positions.append(
             NormalizedPosition(
-                symbol=symbol, quantity=quantity, avg_cost=cost, market_price=price,
+                symbol=symbol, quantity=quantity, avg_cost=cost,
+                market_price=price * _MULTIPLIER if option else price,
                 security_type=SECURITY_TYPES.get(security.get("type") or "", "OTHER"),
             )
         )
     total = _money((account.get("balances") or {}).get("current")) + moved
-    # The cash holding where one is listed (the settlement fund); else what the
-    # total holds beyond the holdings (a margin account lists none, or a zero).
-    cash = sum(listed_cash, Decimal(0)) if any(listed_cash) else total - others - moved
+    cash = total - listed - moved
     return DayFigures(day=max(days) if days else None, positions=positions, cash=cash, total=total)
 
 
