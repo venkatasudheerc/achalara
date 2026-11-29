@@ -15,6 +15,7 @@ from typing import Dict, List, Optional
 
 from sqlalchemy.orm import Session
 
+from app.connectors.models import is_option_symbol
 from app.models.perf import DailyHolding, DailyPrice, DailyValuation
 from app.models.sleeve import Sleeve
 from app.models.trade import Trade
@@ -112,7 +113,9 @@ class DailyCaptureService:
             )
             by_sleeve[sleeve_id] = by_sleeve.get(sleeve_id, ZERO) + value
             holdings_value += value
-            if entry["price"] is not None:
+            # A contract's price is kept with its holding only: the price table
+            # holds what securities closed at, which the rebuild values with.
+            if entry["price"] is not None and not is_option_symbol(symbol):
                 self._store_price(symbol, day, entry["price"], now)
 
         # --- the account, as the brokerage totals it ----------------------
@@ -121,8 +124,9 @@ class DailyCaptureService:
         reported_total = Decimal(str(reported_total)).quantize(CENT)
         securities = reported_total - (cash or ZERO)
 
-        # What the total holds beyond the listed holdings and the cash is the
-        # options the holdings feed leaves out, at the brokerage's own value.
+        # What the total holds beyond the listed holdings and the cash is
+        # options a holdings feed left out (a file, or a day recorded before
+        # contracts were listed), at the brokerage's own value.
         beyond = securities - holdings_value
         unpriced: Dict[str, Decimal] = {sid: ZERO for sid in by_sleeve}
         if beyond != 0:

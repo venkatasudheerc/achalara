@@ -187,8 +187,8 @@ class PerformanceBuildService:
         self, account_id: str, trades, observed_days: List[date]
     ) -> Optional[date]:
         """The account's first recorded day, when on it the custodian values
-        securities beyond the holdings it listed (options, which it never lists)
-        and the trades on file hold no option open that day. Else None."""
+        options (listed as contracts, or left unlisted in its total) and the
+        trades on file hold no option open that day. Else None."""
         if not observed_days:
             return None
         first_seen = min(observed_days)
@@ -203,7 +203,8 @@ class PerformanceBuildService:
         )
         if row is None or row[0] is None:
             return None
-        # Each listed holding at the price the day's total was worked out with.
+        # Each listed holding other than a contract at the price the day's total
+        # was worked out with: what is left is the options' value.
         listed = sum(
             (
                 Decimal(str(h.quantity)) * Decimal(str(h.price))
@@ -212,6 +213,7 @@ class PerformanceBuildService:
                 for h in self.db.query(DailyHolding).filter(
                     DailyHolding.account_id == account_id, DailyHolding.as_of_date == first_seen
                 )
+                if not is_option_symbol(h.symbol)
             ),
             Decimal(0),
         )

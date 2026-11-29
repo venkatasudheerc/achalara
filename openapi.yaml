@@ -8418,7 +8418,7 @@ components:
           nullable: true
         account_balances:
           type: array
-          description: Cash and the custodian's combined options value by account, as last reported. Not part of the totals.
+          description: Cash and the custodian's combined options value (where a day left them unlisted) by account, as last reported. Not part of the totals.
           items:
             type: object
             required: [account_id, as_of, cash_value, options_value, options_cost]
@@ -8431,10 +8431,11 @@ components:
               cash_value:
                 type: number
                 nullable: true
-                description: Negative when money is borrowed.
+                description: The settlement fund and anything kept beside it (a margin account's credits and debits). Negative when money is borrowed.
               options_value:
                 type: number
                 nullable: true
+                description: Options the custodian's record left unlisted, valued together. None once its contracts are listed one by one.
               options_cost:
                 type: number
                 nullable: true

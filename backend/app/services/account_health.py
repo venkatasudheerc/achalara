@@ -12,7 +12,8 @@ institution's own record:
   balance the transactions on file work back to. The record is worked back from
   today, so the latest day always agrees; an earlier day that differs means a
   movement between it and the next day that agrees is missing, and every day
-  before it is out by that amount.
+  before it is out by that amount. A day that left options unlisted is not
+  compared (see ``cash_check``).
 
 A difference in the last ``SETTLE_DAYS`` days may still clear as transactions
 post, so it makes the account provisional, not incomplete. Nothing here changes
@@ -25,6 +26,7 @@ from datetime import date, timedelta
 from decimal import Decimal
 from typing import Dict, List, Optional, Tuple
 
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.models.account import Account
@@ -46,6 +48,11 @@ def cash_check(db: Session, account: Account, today: Optional[date] = None) -> O
 
     A day's figure may be taken before that day's movements show, so a day
     agrees when it matches the balance at its close or at the close before.
+
+    A day that left part of its total unlisted (``unpriced_value``: options,
+    before contracts were listed one by one) is not compared: its cash was read
+    as the settlement fund alone, while a margin account also keeps cash beside
+    it (credits and debits), which the transactions move too.
     """
     today = today or date.today()
     ledger = CashLedger.for_accounts(db, [account.id])
@@ -59,6 +66,7 @@ def cash_check(db: Session, account: Account, today: Optional[date] = None) -> O
             DailyValuation.sleeve_id.is_(None),
             DailyValuation.basis == "observed",
             DailyValuation.cash_value.isnot(None),
+            func.abs(func.coalesce(DailyValuation.unpriced_value, 0)) < 1,
         )
         .order_by(DailyValuation.as_of_date)
     ]

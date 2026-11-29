@@ -292,7 +292,8 @@ export function AnalysisView({ accountIds }: { accountIds?: string[] }) {
   for (const p of data.positions) {
     const v = p.market_value ?? 0
     byType.set(p.security_type, (byType.get(p.security_type) ?? 0) + v)
-    bySymbol.set(p.symbol, (bySymbol.get(p.symbol) ?? 0) + v)
+    // The largest holdings are securities, as on Home; contracts count in the mix above.
+    if (p.security_type !== 'option') bySymbol.set(p.symbol, (bySymbol.get(p.symbol) ?? 0) + v)
   }
   if (data.options) byType.set('option', (byType.get('option') ?? 0) + data.options.market_value)
   const invested = [...byType.values()].reduce((t, v) => t + v, 0)
@@ -314,7 +315,9 @@ export function AnalysisView({ accountIds }: { accountIds?: string[] }) {
     else if (p.sector_group === 'fund') funds += v
     else if (p.sector_group === 'unclassified') { unclassified += v; unclassifiedCount += 1 }
   }
-  const optionsValue = data.options?.market_value ?? 0
+  // Contracts priced one by one, plus any the custodian valued only together.
+  const optionsValue = data.positions.filter((p) => p.security_type === 'option')
+    .reduce((t, p) => t + (p.market_value ?? 0), data.options?.market_value ?? 0)
   const sectorRows = [...bySector].map(([label, value]) => ({ label, value })).sort((a, b) => b.value - a.value)
   const stocksInSectors = sectorRows.reduce((t, r) => t + r.value, 0)
   const sectorsHeld = sectorRows.filter((r) => r.value > 0).length

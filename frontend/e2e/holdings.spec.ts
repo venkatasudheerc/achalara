@@ -45,3 +45,23 @@ test('a holding with no ticker is shown by its name, not by the mark it is kept 
   await expect(row).toBeVisible()
   await expect(page.getByText('#EXAMPLE TARGET 2050 TRUST')).toHaveCount(0)
 })
+
+test('an option contract is priced on its own, and its gain counts the premium received', async ({ page, api }) => {
+  // A written put the custodian lists at its own price: value -300, premium received 400.
+  const put = holding({
+    symbol: 'ZZZ270115P00010000', security_type: 'option', name: null, sleeve_id: 'sleeve-2',
+    strategy_id: 'strategy-2', strategy_name: 'Options', quantity: -2, is_short: true, multiplier: 100,
+    avg_cost: 2, price: 1.5, price_source: 'custodian', day_change: null, day_change_pct: null,
+    cost_basis: -400, market_value: -300, unrealized_gain: 100, unrealized_gain_pct: 0.25,
+    sector_group: null, sector: null, sector_code: null,
+  })
+  const positions = { ...POSITIONS, count: 4, positions: [...POSITIONS.positions, put] }
+  signedIn(api).on('GET /api/v1/portal/positions', positions).on('GET /api/v1/portal/home', HOME)
+  await page.goto(`/home?sel=account%3A${BROKERAGE.id}&view=holdings`)
+  await page.getByRole('button', { name: 'Expand all' }).click()
+  const row = page.getByRole('row').filter({ hasText: 'ZZZ $10 put' })
+  await expect(row.getByText('-$300.00')).toBeVisible()
+  await expect(row.getByText('$100.00')).toBeVisible()
+  await expect(row.getByText('$1.50')).toBeVisible()
+  await expect(page.getByText('Priced by the custodian as a group')).toHaveCount(0)
+})
