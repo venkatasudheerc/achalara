@@ -13,7 +13,7 @@ cd backend
 python3 -m venv venv && source venv/bin/activate
 pip install -r requirements.txt
 cp .env.example .env               # DATABASE_URL is already set for the Docker Postgres
-./infra.sh up -d                   # containers, both migration histories, API on :8000
+./infra.sh up -d                   # the container, both migration histories, API on :8000
 python -m app.cli create-admin --email you@example.com --name "Your Name"   # asks for a password
 
 cd ../frontend
@@ -38,7 +38,7 @@ signing in, or the Bruno collection (`bruno/README.md`). Brokerage, market-data 
 | Layer | What | Managed by |
 |---|---|---|
 | 1. Docker runtime | Colima VM (provides the Docker daemon on macOS) | `colima` |
-| 2. Containers | `pms-db` (Postgres 15, port 5432), `pms-cache` (Redis 7, port 6379) | `docker-compose` |
+| 2. Containers | `pms-db` (Postgres 15, port 5432) | `docker-compose` |
 | 3. Schema | Alembic migrations: the app's history (`public`, `perf`) and market data's (`md`) | `alembic`, `alembic -n md` |
 | 4. App | FastAPI via uvicorn (port 8000) | `uvicorn` |
 
@@ -53,7 +53,7 @@ cd backend
 source venv/bin/activate
 
 colima start                       # 1. Docker runtime (no-op if already running)
-docker-compose up -d               # 2. Postgres + Redis (detached)
+docker-compose up -d               # 2. Postgres (detached)
 alembic upgrade head               # 3. Apply migrations (idempotent — safe to re-run)
 alembic -n md upgrade head         #    and market data's, which are a separate history
 uvicorn app.main:app --reload --port 8000   # 4. App (foreground; Ctrl+C to stop)
@@ -89,31 +89,22 @@ colima delete        # destroy the VM entirely (rare; full reset of the runtime)
 
 If `docker` commands hang or say "cannot connect to the Docker daemon", the VM is down → `colima start`.
 
-## Layer 2 — Containers (Postgres + Redis)
+## Layer 2 — Container (Postgres)
 
 ```bash
-docker-compose ps            # status of pms-db and pms-cache
+docker-compose ps            # status of pms-db
 docker-compose up -d         # start (detached)
 docker-compose stop          # stop without removing (keeps containers + data)
 docker-compose start         # start previously-stopped containers
-docker-compose restart       # restart both
+docker-compose restart       # restart it
 docker-compose down          # stop AND remove containers (data volume kept)
-docker-compose logs -f       # tail logs from both (Ctrl+C to exit)
-docker-compose logs -f postgres   # just Postgres
+docker-compose logs -f       # tail its logs (Ctrl+C to exit)
 ```
 
-Restart a single service:
-
-```bash
-docker-compose restart postgres
-docker-compose restart redis
-```
-
-Health check (both should read `healthy`):
+Health check (should read `healthy`):
 
 ```bash
 docker inspect --format '{{.State.Health.Status}}' pms-db
-docker inspect --format '{{.State.Health.Status}}' pms-cache
 ```
 
 ## Layer 3 — Database (Alembic + psql)

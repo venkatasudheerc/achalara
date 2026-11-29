@@ -178,4 +178,4 @@ def test_an_index_with_no_new_level_reaches_system_status_and_so_the_alerts(clie
     db.commit()
     attention = client.get("/api/v1/admin/status").json()["attention"]
     assert f"No new index level: Nifty Realty (since {old.isoformat()})." in attention
-    assert f"No new index level: Nifty Realty (since {old.isoformat()})." in build_status(db, False, NOW)["attention"]
+    assert f"No new index level: Nifty Realty (since {old.isoformat()})." in build_status(db, False)["attention"]

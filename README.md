@@ -33,7 +33,7 @@ securities, index membership and sectors.
 ## Quick start
 
 ```bash
-cd backend && ./infra.sh up -d     # Postgres + Redis, migrations, API on :8000
+cd backend && ./infra.sh up -d     # Postgres, migrations, API on :8000
 cd frontend && npm run dev         # app on :5173
 backend/venv/bin/pytest backend/tests
 ```

@@ -10,7 +10,7 @@ Read the root `../CLAUDE.md` first for shared context (project overview, Sleeve 
 - **Migrations:** Alembic
 - **Database:** PostgreSQL 15 (Docker); SQLite in-memory for tests (built via `create_all`)
 - **Validation:** Pydantic v2
-- **Scheduler:** APScheduler 3 (`BackgroundScheduler`), started/stopped in the lifespan hook, jobs kept in memory (the local Redis container and `REDIS_URL` are unused)
+- **Scheduler:** APScheduler 3 (`BackgroundScheduler`), started/stopped in the lifespan hook, jobs kept in memory
 - **Testing:** pytest + httpx `TestClient`
 - **Linting:** Black, Flake8
 
@@ -21,7 +21,7 @@ UUID (`String(36)`) primary keys on all models. Timestamps are tz-aware via `Bas
 Run from the repo root (`Achalara/`). The venv lives at `backend/venv/`.
 
 ```bash
-# Start infra (Postgres + Redis)
+# Start infra (Postgres)
 cd backend && docker-compose up -d
 
 # Run the server (from backend/, with venv active)
@@ -107,7 +107,7 @@ Request flow: **route → service → ORM model**. Routes are registered in `app
 | File                                    | Purpose                                                                                 |
 | --------------------------------------- | --------------------------------------------------------------------------------------- |
 | `app/main.py`                           | App startup, router registration, lifespan (scheduler start/stop)                       |
-| `app/config.py`                         | `Settings` reads `.env` (`database_url`, `redis_url`, `scheduler_enabled`, Webull keys) |
+| `app/config.py`                         | `Settings` reads `.env` (`database_url`, `scheduler_enabled`, Webull keys) |
 | `app/db/database.py`                    | Sync engine, `SessionLocal`, `get_db()` dependency                                      |
 | `app/services/performance_service.py`   | Resolves sleeve sets and dispatches MWR/TWR calc                                        |
 | `app/services/mwr_calculation.py`       | IRR solver (Money Weighted Return)                                                      |
