@@ -460,7 +460,11 @@ performance tables go there, with `__table_args__ = (..., {"schema": "perf"})`. 
   trade more than 25% from that day's close does not reset a holding's price scale (a delivery
   the source did not mark as one would revalue every share). When the price history stops short,
   the last close is carried, not the last trade's price, and the day counts as unpriced. A
-  record's first written day never carries a return.
+  record's first written day never carries a return. An account's first day starts at what was
+  there before that day's money moved (its close less what came in, plus what went out), so an
+  account opened by a deposit opens at nothing and one already holding something opens at
+  that, and its summary opens there too (`Day.opens_at`). A strategy's first trading day
+  starts at nothing, as before.
 - **A year-end price for an index option is entered by hand** (`set-price`, stored as a
   `manual` row in `perf.daily_price`); no feed prices options. Without one the lot is left
   unmarked and says so. Never estimate it.
