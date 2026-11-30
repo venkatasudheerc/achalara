@@ -59,6 +59,7 @@ class Day:
         "observed",
         "provisional",
         "brought",
+        "opens_at",
     )
 
     @property
@@ -153,6 +154,7 @@ class PerformanceStatsService:
             day.provisional = False
             day.factor = None
             day.brought = ZERO
+            day.opens_at = None
             present = set()
             # What a member arriving today brought with it. An account's first
             # row can open on a balance it already held (cash from before the
@@ -201,6 +203,12 @@ class PerformanceStatsService:
             previous_total = day.total
             by_date[current] = day
             series.append(day)
+        if single and account_ids and series:
+            # An account's first day starts at what was there before its money
+            # moved, as the rebuild scored it: an account opened by a deposit
+            # opens at nothing, one already holding something opens at that.
+            first = series[0]
+            first.opens_at = first.total - (first.flow_in - first.flow_out)
         return series
 
     # ------------------------------------------------------------------
@@ -229,10 +237,13 @@ class PerformanceStatsService:
     def _opening(series: Sequence[Day], first: Day) -> Decimal:
         """The value before ``first``. Where the record begins with ``first``
         and nothing moved in that day, its value was already there (a feed's
-        history reaches back only so far): that is the opening, not a gain."""
+        history reaches back only so far): that is the opening, not a gain.
+        An account's first day says where it opened (``opens_at``)."""
         before = [d for d in series if d.date < first.date]
         if before:
             return before[-1].total
+        if getattr(first, "opens_at", None) is not None:
+            return first.opens_at
         return first.total if first.net_flow == 0 else ZERO
 
     def _mwr(self, opening: Decimal, days: Sequence[Day]) -> Optional[float]:

@@ -535,14 +535,16 @@ class PerformanceBuildService:
 
         On a captured day the captured value stands, and only the flows and
         the return they imply are refreshed. ``previous_total`` is None on the
-        opening day: what is there was already held, so the day has no return.
+        record's first day: it starts at what was there before the day's money
+        moved (the close less what came in, plus what went out), so the day
+        has no return, whether it opens on holdings or on a deposit.
         """
         flow_in = flow_in.quantize(CENT)
         flow_out = flow_out.quantize(CENT)
         if observed_row is not None:
             total = Decimal(str(observed_row.total_value))
             if previous_total is None:
-                previous_total = total
+                previous_total = total - (flow_in - flow_out)
             # What was open had a cost whatever the brokerage valued it at.
             observed_row.cost_value = cost.quantize(CENT)
             observed_row.flow_in = flow_in
@@ -558,7 +560,7 @@ class PerformanceBuildService:
         cash = cash.quantize(CENT) if cash is not None else None
         total = securities + (cash or ZERO)
         if previous_total is None:
-            previous_total = total
+            previous_total = total - (flow_in - flow_out)
         new_rows.append(
             {
                 "sleeve_id": owner.get("sleeve_id"),
