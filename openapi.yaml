@@ -1605,6 +1605,120 @@ paths:
         "404":
           $ref: "#/components/responses/NotFound"
 
+  /api/v1/admin/plaid/logins:
+    get:
+      tags:
+      - admin
+      summary: Plaid Logins
+      description: Every Plaid login on file (never its access key), so one can be named for the raw read. Admin only.
+      operationId: plaid_logins_api_v1_admin_plaid_logins_get
+      responses:
+        '200':
+          description: The logins, by client then institution
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  required: [id, institution, client_id, client_name, status, status_checked_at]
+                  properties:
+                    id: {type: string}
+                    institution: {type: string, nullable: true}
+                    client_id: {type: string, nullable: true}
+                    client_name: {type: string, nullable: true}
+                    status: {type: string, nullable: true}
+                    status_checked_at: {type: string, format: date-time, nullable: true}
+        '403':
+          description: Not an admin
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /api/v1/admin/plaid/logins/{connection_id}/raw:
+    get:
+      tags:
+      - admin
+      summary: Plaid Raw
+      description: Plaid's own answer for one login, read now. Read only, nothing is stored or changed; the access key is never returned and full account and routing numbers are removed. Long lists keep only the newest rows and say how many there were. Admin only.
+      operationId: plaid_raw_api_v1_admin_plaid_logins__connection_id__raw_get
+      parameters:
+      - name: connection_id
+        in: path
+        required: true
+        schema: {type: string}
+      - name: product
+        in: query
+        required: true
+        description: accounts, holdings, investment_transactions, transactions or liabilities
+        schema: {type: string}
+      - name: days
+        in: query
+        required: false
+        description: Window for investment_transactions (1 to 730)
+        schema: {type: integer, default: 30}
+      - name: rows
+        in: query
+        required: false
+        description: Newest rows kept of a long list (1 to 1000)
+        schema: {type: integer, default: 100}
+      - name: account_id
+        in: query
+        required: false
+        description: Plaid's id for one account (from the accounts answer), to see only that account's rows
+        schema: {type: string, nullable: true}
+      responses:
+        '200':
+          description: Plaid's answer, redacted
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [connection_id, institution, product, account_id, fetched_at, trimmed, response]
+                properties:
+                  connection_id: {type: string}
+                  institution: {type: string, nullable: true}
+                  product: {type: string}
+                  account_id: {type: string, nullable: true, description: The account the answer was cut to, if one was asked for}
+                  fetched_at: {type: string, format: date-time}
+                  trimmed:
+                    type: object
+                    additionalProperties: {type: integer}
+                    description: For each long list cut to the newest rows, how many there were
+                  response:
+                    type: object
+                    additionalProperties: true
+                    description: Plaid's response as it came, with account numbers removed
+        '403':
+          description: Not an admin
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such Plaid login
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          description: A product that is not offered, or a window out of range
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '502':
+          description: Plaid refused the question or could not be reached
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: Plaid is not set up, or the stored key does not open
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /api/v1/admin/ticker-changes:
     get:
       tags:
