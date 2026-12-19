@@ -122,6 +122,12 @@ phone a bottom bar (Home, Plan, Tax, Research, More). `LandingPage` is an **acco
   "Updated just now", "Already up to date" or "Sign in again first").
 - The selection and the open view live in the address, `?sel=all|owner:<id>|kind:<kind>|group:<id>|account:<id>&view=…`
   (`selection.ts`), and become `account_ids` on every portal request.
+- **What is pending is said, never counted.** A bank or card account's transactions not posted yet
+  (`account.pending`) are one line under the Dashboard's headline (`PendingLine`: "Pending · $X
+  coming in and $Y going out, not in this balance until it posts", and for one account with
+  `available`, "Available to spend now"), and are listed first in Transactions, marked Pending,
+  on an account's first page (`PortalActivityResponse.pending`; the account's header says "N
+  pending"). Every figure stays the posted one.
 - The Dashboard's one-line change agrees with the figures under it: for investments the gain or
   loss (never closing less opening, which would count deposits and newly added accounts as growth);
   for bank and card accounts the balance's change. What accounts held when their history here

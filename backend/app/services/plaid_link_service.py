@@ -36,7 +36,7 @@ from app.models.account import Account
 from app.models.client import Client
 from app.models.brokerage_connection import BrokerageAccount, BrokerageConnection
 from app.models.perf import DailyHolding, DailyValuation
-from app.services import card_details
+from app.services import card_details, pending_activity
 from app.services.account_kind import KINDS, OWED, kind_from_plaid
 from app.services import sleeve_routing
 from app.services.sharing_service import SharingService
@@ -746,6 +746,7 @@ class PlaidLinkService:
                 if link.plaid_type in ("depository", "credit"):
                     synced = self.client.transactions_sync(token, connection.transactions_cursor or "")
                     rows = [r for r in synced.get("added", []) if r.get("account_id") == link.external_account_ref]
+                    pending_activity.apply(self.db, link, rows)
                 batch = plaid_reader.read_bank_transactions(rows)
                 figures = plaid_reader.read_balance(plaid, owed)
         except PlaidError as error:
@@ -753,6 +754,9 @@ class PlaidLinkService:
 
         link.cash_balance = figures.cash
         link.cash_balance_at = datetime.now(timezone.utc)
+        link.available_balance = (
+            plaid_reader.read_available(plaid) if link.plaid_type == "depository" else None
+        )
         if link.plaid_type == "credit":
             liabilities = card_details.credit_liabilities(self.client, token)
             card_details.save(

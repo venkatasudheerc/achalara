@@ -538,6 +538,7 @@ Plaid login's access key, kept encrypted.
 | reconciliation | JSON | nullable — `{matched, drifted[], unmatched_sells, skipped_rows}` |
 | cash_balance | Numeric(18,2) | nullable — cash the source last reported; NULL means cash is not tracked |
 | cash_balance_at | DateTime(tz) | nullable — when that was read |
+| available_balance | Numeric(18,2) | nullable — a bank account's balance with what is pending (Plaid's `available`, what can be spent now); shown beside the balance, never recorded or read by the ledger |
 | persistent_account_id | String(255) | nullable — Plaid: the institution's id for the account that survives a relink |
 | mask | String(4) | nullable — Plaid: the real last four |
 | plaid_type, plaid_subtype | String(30), String(50) | nullable — Plaid: `investment`/`brokerage`, `depository`/`checking`, `credit`/`credit card`, `loan`/`mortgage`, … |
@@ -585,6 +586,28 @@ no symbol). `trades` and `cash_activities` are a simplified reading of these: th
 settlement date, actual cash amount, currency/FX and the source's own type. Keeping the
 originals means that reading can be redone when the rules change, without another pull from a
 source limited to one per account per day. Re-fetched rows replace the stored copy.
+
+### `pending_activities`
+| Column | Type | Notes |
+|---|---|---|
+| id | String(36) PK | uuid |
+| brokerage_account_id | String(36) FK→brokerage_accounts.id | not null, **ON DELETE CASCADE**, indexed |
+| transaction_id | String(255) | Plaid's id for the pending transaction |
+| activity_date | Date | Plaid's date for it |
+| amount | Numeric(18,2) | signed for the holder: money arriving is positive |
+| description | String(255) | nullable — the merchant or the institution's name for it, tidied on read |
+
+Constraints: `UNIQUE(brokerage_account_id, transaction_id)`.
+
+A bank or card transaction the institution has **not posted yet** (`services/pending_activity.py`).
+It is kept **beside** the record and is never part of it: `cash_balance` is Plaid's `current`
+(posted items only), so `trades`, `cash_activities`, `brokerage_activities`, the cash ledger, the
+daily record and the record's checks never see these. A pending row can change amount (a tip) or
+vanish (a released hold), and when it posts Plaid sends it again under a new id. So the table
+follows `/transactions/sync` as it is: a pending row added or modified is stored, one removed (or
+named by a posted row's `pending_transaction_id`) is deleted. The portal lists them first in an
+account's activity and states their totals beside the balance (`PortalAccount.pending`); nothing
+adds them to a figure.
 
 ### Cash and whole-account returns
 

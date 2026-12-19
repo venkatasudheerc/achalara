@@ -26,7 +26,7 @@ from app.models.position import Position
 from app.models.security_sector import SecuritySector
 from app.models.sleeve import Sleeve
 from app.models.trade import Trade
-from app.services import benchmarks
+from app.services import benchmarks, pending_activity
 from app.services.account_kind import OWED, kind_of
 from app.services.auth_service import AuthService, display_name, last_four
 from app.services.corporate_actions import ASSIGNMENT_NOTE, EXPIRY_NOTE, option_event
@@ -366,6 +366,8 @@ class PortalService:
         def money(value) -> Optional[float]:
             return float(value) if value is not None else None
 
+        waiting = pending_activity.totals(pending_activity.for_accounts(self.db, ids))
+
         cards = {
             card.account_id: card
             for card in self.db.query(CardDetail).filter(CardDetail.account_id.in_(ids))
@@ -428,6 +430,10 @@ class PortalService:
                 if account.id in links
                 else None,
                 "card": card_of(account.id),
+                "available": money(links[account.id].available_balance)
+                if account.id in links
+                else None,
+                "pending": waiting.get(account.id),
                 "sleeves": [
                     {
                         "sleeve_id": sleeve.id,
@@ -1277,11 +1283,26 @@ class PortalService:
             else:
                 tally(row.sleeve_id, "charges", -amount)
 
+        # Not posted yet: listed, never counted. Bank and card rows have no
+        # symbol, trade or type, so anything narrowing to those leaves them out.
+        pending = []
+        if show in ("all", "money") and not action and not security_type and not needle:
+            pending = [
+                p
+                for p in pending_activity.for_accounts(
+                    self.db, list({r.account.id for r in refs})
+                )
+                if (not start or p.activity_date >= start) and (not end or p.activity_date <= end)
+            ]
+        waiting = pending_activity.totals(pending)
+
         accounts = []
         for account_refs in self._by_account(refs):
             figures = totals.get(account_refs[0].account.id)
-            if figures is None:
+            count = int(waiting.get(account_refs[0].account.id, {}).get("count", 0))
+            if figures is None and not count:
                 continue
+            figures = figures or dict.fromkeys(_ACTIVITY_FIGURES, 0.0)
             place = self._row_place(account_refs[0])
             accounts.append(
                 {
@@ -1291,8 +1312,10 @@ class PortalService:
                     **figures,
                     "total": int(figures["total"]),
                     "trades": int(figures["trades"]),
+                    "pending": count,
                 }
             )
+        places = {a["account_id"]: a for a in accounts}
         overall = {
             field: sum(a[field] for a in accounts) for field in _ACTIVITY_FIGURES
         }
@@ -1316,6 +1339,19 @@ class PortalService:
             "limit": limit,
             "accounts": accounts,
             "rows": rows,
+            "pending": [
+                {
+                    "id": p.id,
+                    "account_id": p.account_id,
+                    "account_name": places[p.account_id]["account_name"],
+                    "shared": places[p.account_id]["shared"],
+                    "date": p.activity_date,
+                    "amount": float(p.amount),
+                    "detail": _cash_detail(p.description),
+                }
+                for p in pending
+                if p.account_id in places
+            ],
         }
 
     def _trade_row(self, t: Trade, by_sleeve: Dict[str, SleeveRef]) -> Dict:

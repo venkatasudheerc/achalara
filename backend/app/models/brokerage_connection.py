@@ -121,6 +121,9 @@ class BrokerageAccount(BaseModel):
     # each stored activity moved, this gives the balance on any earlier date.
     cash_balance = Column(Numeric(18, 2))
     cash_balance_at = Column(DateTime(timezone=True))
+    # A bank account's balance with what is pending: what can be spent now
+    # (Plaid's ``available``). Shown beside the balance, never recorded.
+    available_balance = Column(Numeric(18, 2))
 
     __table_args__ = (
         UniqueConstraint(
@@ -198,3 +201,36 @@ class BrokerageActivity(BaseModel):
             f"<BrokerageActivity(id={self.id}, type={self.type}, "
             f"outcome={self.outcome})>"
         )
+
+
+class PendingActivity(BaseModel):
+    """A bank or card transaction the institution has not posted yet.
+
+    Shown beside the record, never part of it: the stored balance counts posted
+    transactions only, and a pending one can change amount or vanish. Kept as
+    Plaid's sync says, so a row goes when it posts (under a new id) or is
+    dropped.
+    """
+
+    __tablename__ = "pending_activities"
+
+    id = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
+    brokerage_account_id = Column(
+        String(36),
+        ForeignKey("brokerage_accounts.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    transaction_id = Column(String(255), nullable=False)  # Plaid's id
+    activity_date = Column(Date, nullable=False)
+    # Signed for the holder: money arriving is positive.
+    amount = Column(Numeric(18, 2), nullable=False)
+    description = Column(String(255))
+
+    __table_args__ = (
+        UniqueConstraint(
+            "brokerage_account_id",
+            "transaction_id",
+            name="uq_pending_activity_account_transaction",
+        ),
+    )

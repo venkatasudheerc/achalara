@@ -74,6 +74,15 @@ class CardDetails(BaseModel):
     as_of: datetime  # when the institution last reported them
 
 
+class PendingTotals(BaseModel):
+    """Bank or card transactions the institution has not posted yet: not in
+    the balance, the activity's totals or the record until they post."""
+
+    money_in: float
+    money_out: float  # as a positive figure
+    count: int
+
+
 class PortalAccount(BaseModel):
     id: str
     client_id: str  # the owner; not the viewer when ``shared``
@@ -107,6 +116,10 @@ class PortalAccount(BaseModel):
     source: Optional[str] = None  # the institution the figures come from
     synced_at: Optional[datetime] = None  # its last transactions sync
     card: Optional[CardDetails] = None  # a credit card's limits and what is due
+    # A bank account's balance with what is pending (what can be spent now),
+    # as the institution last reported it. Not in ``value`` or the record.
+    available: Optional[float] = None
+    pending: Optional[PendingTotals] = None  # set only when something is pending
     sleeves: List[PortalSleeve] = []
 
 
@@ -344,6 +357,19 @@ class ActivityAccount(ActivityFigures):
     account_id: str
     account_name: str
     shared: bool
+    pending: int = 0  # transactions not posted yet; not in the figures
+
+
+class PendingActivityRow(BaseModel):
+    """A bank or card transaction not posted yet: shown, never counted."""
+
+    id: str
+    account_id: str
+    account_name: str
+    shared: bool
+    date: date
+    amount: float  # signed: money arriving is positive
+    detail: Optional[str] = None  # the institution's description, tidied
 
 
 class PortalActivityResponse(ActivityFigures):
@@ -353,6 +379,9 @@ class PortalActivityResponse(ActivityFigures):
     # Each account with a matching row, whatever page ``rows`` is on.
     accounts: List[ActivityAccount] = []
     rows: List[ActivityRow]
+    # Not posted yet, newest first; not in any figure above. Only where money
+    # rows are shown and nothing narrows to trades or a symbol.
+    pending: List[PendingActivityRow] = []
 
 
 class PortalClosedLot(RowPlace):

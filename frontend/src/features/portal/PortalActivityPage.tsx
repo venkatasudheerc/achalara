@@ -74,6 +74,20 @@ function AccountActivity({ filters, accountId }: { filters: ActivityFilters; acc
             </tr>
           </thead>
           <tbody>
+            {/* Not posted yet: first, on the first page, and in no total. */}
+            {page === 0 && data.pending.map((p) => (
+              <tr key={`pending:${p.id}`} className="border-t border-stone/20 bg-mist/30">
+                <td className={`${cell} pl-[22px] font-mono whitespace-nowrap`}>{formatDate(p.date)}</td>
+                <td className={cell}>
+                  <span className="inline-block px-[10px] py-[3px] rounded-full text-[14px] font-semibold whitespace-nowrap border border-stone/50 text-summit-ink/80">Pending</span>
+                  <span className="ml-[8px] text-[15px] text-summit-ink/70">{p.detail ?? (p.amount >= 0 ? 'Money in' : 'Money out')}</span>
+                </td>
+                <td className={`${cell} text-summit-ink/80`}>—</td>
+                <td className={num}>—</td>
+                <td className={num}>—</td>
+                <td className={`${num} pr-[22px] ${tone(p.amount)}`}>{signedCurrency(p.amount)}</td>
+              </tr>
+            ))}
             {data.rows.map((r) => {
               const trade = r.kind === 'trade'
               return (
@@ -246,7 +260,7 @@ export function PortalActivityPage() {
                 <span>
                   <span className="block text-[19px] font-semibold">{accountName(account.account_id, account.account_name)}</span>
                   <span className="block text-[15px] text-summit-ink/70">
-                    {formatNumber(account.total, 0)} {account.total === 1 ? 'item' : 'items'}{account.trades > 0 && ` · ${formatNumber(account.trades, 0)} ${account.trades === 1 ? 'trade' : 'trades'}`}{account.shared && ' · shared'}
+                    {formatNumber(account.total, 0)} {account.total === 1 ? 'item' : 'items'}{account.trades > 0 && ` · ${formatNumber(account.trades, 0)} ${account.trades === 1 ? 'trade' : 'trades'}`}{account.pending > 0 && ` · ${formatNumber(account.pending, 0)} pending`}{account.shared && ' · shared'}
                   </span>
                 </span>
               </span>
@@ -266,7 +280,8 @@ export function PortalActivityPage() {
 
       <p className="text-[15px] text-summit-ink/70">
         Recent activity can take 1–2 business days to arrive from your custodian. Your custodian’s own moves between
-        the cash and margin sides of an account are left out.
+        the cash and margin sides of an account are left out. Pending bank and card transactions are listed first,
+        as the institution shows them, and are in no total until they post: their amount can still change.
       </p>
     </>
   )

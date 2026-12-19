@@ -12,6 +12,7 @@ from app.models.brokerage_connection import (
     BrokerageConnection,
     BrokerageAccount,
     BrokerageActivity,
+    PendingActivity,
 )
 from app.models.cash_activity import CashActivity
 from app.models.user import AccountAccess, AuthToken, User, UserSession
@@ -50,6 +51,7 @@ __all__ = [
     "BrokerageConnection",
     "BrokerageAccount",
     "BrokerageActivity",
+    "PendingActivity",
     "CashActivity",
     "AccountAccess",
     "AuthToken",

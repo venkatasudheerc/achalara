@@ -36,6 +36,7 @@ from app.services import card_details
 from app.services.account_kind import OWED, kind_of
 from app.services.daily_capture_service import DailyCaptureService
 from app.services.performance_build_service import last_market_day
+from app.services import pending_activity
 from app.services.plaid_link_service import PlaidLinkService
 
 logger = logging.getLogger(__name__)
@@ -151,6 +152,10 @@ class PlaidRefreshService:
             if link in banks:
                 mine = lambda rows: [r for r in rows if r.get("account_id") == link.external_account_ref]  # noqa: E731
                 self._apply_changes(link, mine(synced.get("modified", [])), mine(synced.get("removed", [])))
+                pending_activity.apply(
+                    self.db, link, mine(synced.get("added", [])),
+                    mine(synced.get("modified", [])), mine(synced.get("removed", [])),
+                )
                 batch = plaid_reader.read_bank_transactions(
                     mine(synced.get("added", [])) + mine(synced.get("modified", []))
                 )
@@ -175,6 +180,9 @@ class PlaidRefreshService:
                 record_day = day
             link.cash_balance = figures.cash
             link.cash_balance_at = datetime.now(timezone.utc)
+            link.available_balance = (
+                plaid_reader.read_available(plaid) if link.plaid_type == "depository" else None
+            )
             if link.plaid_type == "credit":
                 card_details.save(
                     self.db, link.account_id,
