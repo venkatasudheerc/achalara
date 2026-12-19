@@ -1,0 +1,29 @@
+meta {
+  name: Plaid Logins
+  type: http
+  seq: 10
+}
+
+get {
+  url: {{baseUrl}}/api/v1/admin/plaid/logins
+  body: none
+  auth: none
+}
+
+script:post-response {
+  // The first login's id, for "Plaid Raw" (set plaidConnectionId yourself to look at another).
+  const logins = res.body || [];
+  if (logins.length && !bru.getEnvVar("plaidConnectionId")) {
+    bru.setVar("plaidConnectionId", logins[0].id);
+  }
+}
+
+assert {
+  res.status: eq 200
+  res.body: isArray
+}
+
+docs {
+  Every Plaid login on file with its institution, whose it is and its state. Admin only.
+  Never the access key.
+}
