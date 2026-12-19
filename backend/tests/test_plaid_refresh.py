@@ -342,3 +342,63 @@ def test_refresh_now_in_the_morning_records_the_day_before(db, owner, plaid_keys
     db.commit()
     Links(db, NextDay()).refresh_mine(owner.id, TUESDAY, now=_eastern(TUESDAY, 7, 0))
     assert _observed_on(db, account, date(2026, 11, 16)) == 1
+
+
+# A bank or card moves on any day; the record's days are market days.
+SATURDAY_CHARGE = {"transaction_id": "b9", "account_id": "p-chk", "date": "2026-11-28",
+                   "amount": 100.00, "name": "Cinema", "pending": False}
+
+
+class WeekendCharge(FakePlaid):
+    """The bank's rows with a charge on Saturday 28 Nov, which the balance holds."""
+
+    def __init__(self):
+        super().__init__(accounts=CHECKING)
+
+    def transactions_sync(self, access_token, cursor=""):
+        answer = super().transactions_sync(access_token, cursor)
+        return dict(answer, added=answer["added"] + [SATURDAY_CHARGE])
+
+
+def _linked_on(db, owner, today):
+    service = PlaidLinkService(db, WeekendCharge())
+    found = service.finish(owner.id, "public-token")
+    service.confirm(owner.id, found["connection_id"], [
+        {"link_id": found["accounts"][0]["link_id"], "action": "new"},
+    ], today=today)
+    return db.query(Account).filter(Account.client_id == owner.id).one()
+
+
+def _observed_days(db, account):
+    return [
+        (row.as_of_date, row.total_value)
+        for row in db.query(DailyValuation)
+        .filter(DailyValuation.account_id == account.id, DailyValuation.sleeve_id.is_(None),
+                DailyValuation.basis == "observed")
+        .order_by(DailyValuation.as_of_date)
+    ]
+
+
+def test_a_balance_read_on_a_weekend_is_not_filed_under_friday(db, owner, plaid_keys):
+    # Linked on Sunday 29 Nov: the balance already holds Saturday's charge, so
+    # under Friday the charge would look like a movement missing after it.
+    account = _linked_on(db, owner, date(2026, 11, 29))
+    assert _observed_days(db, account) == []
+    assert cash_check(db, account, date(2026, 12, 1)) is None  # no recorded day to differ
+    assert account_health(db, account, date(2026, 12, 1))["state"] == "complete"
+
+
+def test_a_balance_read_on_a_weekday_is_that_days(db, owner, plaid_keys):
+    account = _linked_on(db, owner, date(2026, 12, 1))  # a Tuesday
+    assert _observed_days(db, account) == [(date(2026, 12, 1), D("2500.00"))]
+    assert cash_check(db, account, date(2026, 12, 2))["state"] == "complete"
+
+
+def test_a_refresh_on_a_monday_records_no_bank_day(db, owner, plaid_keys):
+    # The command-line refresh can run on any day. Monday morning's balance is
+    # where Sunday ended, which is not a market day: Friday is left as it was.
+    account, login = _link_checking(db, owner)
+    before = _observed_days(db, account)
+    assert PlaidRefreshService(db, NextDay()).refresh(login, date(2026, 11, 30)) == "refreshed"
+    assert login.transactions_cursor == "c2"
+    assert _observed_days(db, account) == before

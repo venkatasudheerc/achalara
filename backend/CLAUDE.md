@@ -677,6 +677,14 @@ its accounts are `brokerage_accounts` rows. Rules:
   10); `start` refuses at the limit and the dialog warns when two or fewer are left.
 - A feed records an account's day through `DailyCaptureService.record` (holdings with their
   prices, cash, total), which reconciles and rebuilds.
+- **A bank, card or loan balance is recorded only on the calendar day it belongs to, and only
+  when that is a market day** (`plaid_link_service.balance_day`). Such an account moves on any
+  day: a balance read on a weekend already holds the weekend's charges, so filed under Friday
+  the charges dated after it would look missing (the record incomplete for nothing). A first
+  pull records today's balance on a weekday and nothing on a weekend; a refresh records the day
+  before only when that was a weekday (the command-line refresh can run on a Sunday or Monday).
+  Investment accounts are dated by their holdings' prices as before. System status does not
+  call such an account, linked after the day it checks, missing a record of that day.
 - **The daily refresh** (`services/plaid_refresh_service.py`, job `plaid_refresh`, 6:30 AM US
   Eastern Tuesday to Saturday) records the **day before** for every mapped account: an
   early-morning balance is where the previous day ended, so a weekend's movements land in

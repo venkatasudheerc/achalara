@@ -300,3 +300,21 @@ def test_every_scheduled_job_is_listed_with_its_times():
     scheduled = {job_id for job_id, *_ in scheduler._schedule()}
     assert {job_id for job_id, _, _ in status_service.JOBS} == scheduled
     assert all(schedule.strip() for _, _, schedule in status_service.JOBS)
+
+
+def test_a_bank_linked_after_the_day_is_not_said_to_miss_it(db):
+    """A checking account linked on Sunday has no record of Friday to give: its
+    balance is not filed under Friday, and Tuesday morning records Monday."""
+    account = _linked_account(db)
+    link = db.query(BrokerageAccount).filter(BrokerageAccount.account_id == account.id).one()
+    link.plaid_type = "depository"
+    link.created_at = datetime(2026, 10, 11, 15, 0, tzinfo=timezone.utc)  # Sunday
+    db.commit()
+    monday = datetime(2026, 10, 12, 15, 0, tzinfo=timezone.utc)
+
+    assert StatusService(db).status(now=monday)["capture"]["missing"] == []
+
+    # Linked before the day, it is still pointed out.
+    link.created_at = datetime(2026, 10, 1, 15, 0, tzinfo=timezone.utc)
+    db.commit()
+    assert StatusService(db).status(now=monday)["capture"]["missing"] == ["Brokerage"]
