@@ -45,6 +45,30 @@ function Figure({ label, value, tone }: { label: string; value: string; tone?: '
 }
 
 /**
+ * Bank and card transactions not posted yet: said beside the balance, which
+ * (like every figure here) counts posted ones only.
+ */
+function PendingLine({ accounts }: { accounts: PortalAccount[] }) {
+  const waiting = accounts.flatMap((a) => (a.pending ? [a.pending] : []))
+  if (waiting.length === 0) return null
+  const into = waiting.reduce((t, p) => t + p.money_in, 0)
+  const out = waiting.reduce((t, p) => t + p.money_out, 0)
+  const count = waiting.reduce((t, p) => t + p.count, 0)
+  const parts = [into > 0 && `${formatCurrency(into)} coming in`, out > 0 && `${formatCurrency(out)} going out`].filter(Boolean)
+  // What can be spent now is one account's own figure: shown for that account alone.
+  const available = accounts.length === 1 ? accounts[0].available : null
+  return (
+    <p className="text-[15px] leading-relaxed tabular-nums flex flex-wrap items-baseline gap-x-[8px]">
+      <span className="px-[8px] py-[1px] rounded-full border border-stone/50 text-[13px] font-semibold">Pending</span>
+      <span>
+        {parts.join(' and ')}, not in {accounts.length === 1 ? 'this balance' : 'these figures'} until {count === 1 ? 'it posts' : `the ${count} transactions post`}.
+        {available != null && <> Available to spend now: <strong>{formatCurrency(available)}</strong>.</>}
+      </span>
+    </p>
+  )
+}
+
+/**
  * The first view of whatever is chosen in the account list: what it is worth,
  * how that changed over the past year, and the kinds of account in it.
  */
@@ -117,6 +141,7 @@ export function DashboardView({ accounts, selection, lead, onKind, onGo, onUpdat
             Assets {formatCurrency(worth.assets)}, less {formatCurrency(worth.owed)} owed. Net worth of the accounts linked here.
           </p>
         )}
+        <PendingLine accounts={accounts} />
         {change != null && (
           <p className="text-[16px]">
             <strong className={change >= 0 ? 'text-gain' : 'text-loss'}>

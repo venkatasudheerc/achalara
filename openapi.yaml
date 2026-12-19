@@ -7747,6 +7747,15 @@ components:
           description: A credit card's limits and what is due, as its institution last reported them through Plaid (null for any other account, or before the first report)
           allOf:
           - $ref: '#/components/schemas/CardDetails'
+        available:
+          type: number
+          nullable: true
+          description: A bank account's balance with what is pending (what can be spent now), as the institution last reported it. Not in value or the record.
+        pending:
+          nullable: true
+          description: Transactions the institution has not posted yet (null when none). Not in the balance, the activity's totals or the record.
+          allOf:
+          - $ref: '#/components/schemas/PendingTotals'
         sleeves:
           items:
             $ref: '#/components/schemas/PortalSleeve'
@@ -7777,7 +7786,24 @@ components:
       - source
       - synced_at
       - card
+      - available
+      - pending
       - sleeves
+    PendingTotals:
+      properties:
+        money_in:
+          type: number
+        money_out:
+          type: number
+          description: As a positive figure
+        count:
+          type: integer
+      type: object
+      required:
+      - money_in
+      - money_out
+      - count
+      description: 'Bank or card transactions the institution has not posted yet: not in the balance, the activity''s totals or the record until they post.'
     PortalAccountsResponse:
       properties:
         viewer:
@@ -8888,6 +8914,10 @@ components:
           type: string
         shared:
           type: boolean
+        pending:
+          type: integer
+          default: 0
+          description: Transactions not posted yet; not in the figures
       type: object
       required:
       - total
@@ -8901,6 +8931,36 @@ components:
       - account_id
       - account_name
       - shared
+      - pending
+    PendingActivityRow:
+      properties:
+        id:
+          type: string
+        account_id:
+          type: string
+        account_name:
+          type: string
+        shared:
+          type: boolean
+        date:
+          type: string
+          format: date
+        amount:
+          type: number
+          description: 'Signed: money arriving is positive'
+        detail:
+          type: string
+          nullable: true
+      type: object
+      required:
+      - id
+      - account_id
+      - account_name
+      - shared
+      - date
+      - amount
+      - detail
+      description: 'A bank or card transaction not posted yet: shown, never counted.'
     PortalActivityResponse:
       properties:
         total:
@@ -8934,6 +8994,12 @@ components:
           items:
             $ref: '#/components/schemas/ActivityRow'
           type: array
+        pending:
+          items:
+            $ref: '#/components/schemas/PendingActivityRow'
+          type: array
+          default: []
+          description: Not posted yet, newest first; not in any figure above. Only where money rows are shown and nothing narrows to trades or a symbol.
       type: object
       required:
       - total
@@ -8949,6 +9015,7 @@ components:
       - net_invested
       - rows
       - accounts
+      - pending
     StatusApp:
       properties:
         environment:

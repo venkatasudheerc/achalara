@@ -362,7 +362,9 @@ Live tests must stay **read-only** and never loop a third-party API.
   data cannot be read the copy is left as it was. `sector`: a stock with a sector; `fund`: an ETF or
   fund, which has none and is **not guessed at or looked through**; `unclassified`: a stock with no
   sector on file; options carry none. Nothing in `perf` reads it.
-- **The portal's activity list (`PortalService.activity`) is trades and cash rows together.**
+- **The portal's activity list (`PortalService.activity`) is trades and cash rows together**,
+  with bank and card rows not posted yet apart (`pending`), listed only where money rows are
+  shown and no trade filter or symbol narrows it, inside the dates asked for, and in no total.
   The custodian's moves between the cash and margin sides of one account (`_is_bookkeeping`)
   are left out, and a cash row's description goes through `_cash_detail`, which drops trace
   and account numbers. Do not return `cash_activities.notes` to a client as stored.
@@ -653,6 +655,19 @@ its accounts are `brokerage_accounts` rows. Rules:
   activity; bank and card rows are money in or out, with interest and bank fees their own
   types. A card's or loan's balance is stored negative (`account_kind.OWED`), so totals are net
   worth.
+- **Pending bank and card transactions are kept beside the record, never in it**
+  (`services/pending_activity.py`, table `pending_activities`). The balance stored is Plaid's
+  `current` (posted items only) and only posted rows become cash rows, so the ledger, the record
+  and its checks agree. A pending row (`plaid_reader.read_pending`) is stored as
+  `/transactions/sync` gives it, at a first pull and at every refresh, morning or evening:
+  added or modified while pending, it is kept with its latest amount; removed, or named by a
+  posted row's `pending_transaction_id`, it is deleted (it posts under a new id). A bank
+  account's `available` (what can be spent now) is kept in `brokerage_accounts.available_balance`
+  (`plaid_reader.read_available`); a card's available credit stays in `card_details`. The portal
+  lists pending rows first in an account's activity (`PortalActivityResponse.pending`, each
+  account's `pending` count) and gives each account's `available` and `pending` totals on
+  `/portal/accounts`; **no figure counts them** (activity totals, `value`, `cash`, performance,
+  insights, the CSV export).
 - **Every link asks for two years of transactions** (`TRANSACTION_DAYS`, Plaid's most). Plaid
   gives 90 days otherwise, and it can only be asked for when a login is linked.
 - **The plan's limit:** every Plaid login ever linked counts (`PLAID_MAX_LOGINS`, the trial's

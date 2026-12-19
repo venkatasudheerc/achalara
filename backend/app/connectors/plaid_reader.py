@@ -323,6 +323,36 @@ def read_bank_transactions(rows: List[Dict], after: Optional[date] = None) -> Ac
                          security_type_sources={})
 
 
+@dataclass
+class PendingRow:
+    """A bank or card transaction not posted yet, as the holder sees it."""
+
+    transaction_id: str
+    day: date
+    amount: Decimal  # money arriving is positive
+    description: str
+
+
+def read_pending(rows: List[Dict]) -> List[PendingRow]:
+    """The pending rows among ``rows``: shown beside the record, never part of it."""
+    return [
+        PendingRow(
+            transaction_id=str(t["transaction_id"]),
+            day=_day(t.get("date")),
+            amount=-_money(t.get("amount")),
+            description=str(t.get("merchant_name") or t.get("name") or "")[:255],
+        )
+        for t in rows
+        if t.get("pending") and t.get("transaction_id")
+    ]
+
+
+def read_available(account: Dict) -> Optional[Decimal]:
+    """What can be spent now (posted balance with what is pending), when sent."""
+    available = (account.get("balances") or {}).get("available")
+    return None if available is None else _money(available)
+
+
 # ----------------------------------------------------------------------
 # Holdings and balances
 # ----------------------------------------------------------------------
