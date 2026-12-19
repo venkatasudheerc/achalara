@@ -231,7 +231,7 @@ def test_a_new_account_is_added_of_its_kind_and_pulled(db, owner, plaid_keys):
         {"link_id": links["4321"], "action": "new", "kind": "taxable"},
         {"link_id": links["1111"], "action": "new"},
         {"link_id": links["2222"], "action": "new"},
-    ])
+    ], today=date(2026, 11, 13))  # a Friday
     assert done == {"linked": 0, "added": 3, "skipped": 0, "waiting": 0}
 
     accounts = {a.last_four: a for a in db.query(Account).filter(Account.client_id == owner.id)}

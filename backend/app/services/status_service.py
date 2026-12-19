@@ -9,6 +9,7 @@ import shutil
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Dict, List, Optional
+from zoneinfo import ZoneInfo
 
 from sqlalchemy import func, text
 from sqlalchemy.orm import Session, aliased
@@ -82,6 +83,11 @@ def _aware(moment: Optional[datetime]) -> Optional[datetime]:
     if moment is not None and moment.tzinfo is None:
         return moment.replace(tzinfo=timezone.utc)
     return moment
+
+
+def _eastern_date(moment: datetime) -> date:
+    """The day in New York, where the record's market days are counted."""
+    return _aware(moment).astimezone(ZoneInfo("America/New_York")).date()
 
 
 class StatusService:
@@ -418,10 +424,25 @@ class StatusService:
             for a in accounts
             if a["status"] == "mapped" and a["connection_status"] == "active"
         ]
+        # A bank, card or loan linked after that day has no record of it to
+        # give: a balance read on a weekend is not recorded under the Friday
+        # (``plaid_link_service.balance_day``), and the next weekday morning's
+        # refresh records its first day.
+        linked_since = {
+            ba.id
+            for ba in self.db.query(BrokerageAccount).filter(
+                BrokerageAccount.id.in_([a["id"] for a in mapped] or [""]),
+                BrokerageAccount.plaid_type.isnot(None),
+                BrokerageAccount.plaid_type != "investment",
+            )
+            if ba.created_at is not None
+            and _eastern_date(ba.created_at) > day
+        }
         missing = [
             a["name"]
             for a in mapped
-            if a["captured_through"] is None or a["captured_through"] < day
+            if (a["captured_through"] is None or a["captured_through"] < day)
+            and not (a["captured_through"] is None and a["id"] in linked_since)
         ]
         if missing:
             attention.append(

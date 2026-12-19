@@ -56,6 +56,18 @@ _AGREE = Decimal("0.01")
 SAME, CHOOSE, NEW = "same", "choose", "new"
 
 
+def balance_day(ended: date) -> Optional[date]:
+    """The day to record a bank, card or loan balance under: ``ended``, the
+    calendar day the balance belongs to, when it is a market day, else none.
+
+    Such an account moves on any day, while the record's days are market days.
+    A balance read on a weekend already holds the weekend's charges, so it is
+    not where Friday ended: filed under Friday, the transactions dated after
+    Friday would look missing. It is left unrecorded, and the next morning
+    refresh records the weekday that holds those charges."""
+    return ended if last_market_day(ended) == ended else None
+
+
 class PlaidLinkError(Exception):
     """A request that cannot be met, with the status a route should answer."""
 
@@ -602,9 +614,13 @@ class PlaidLinkService:
     # 3. Confirm
     # ------------------------------------------------------------------
 
-    def confirm(self, client_id: str, connection_id: str, choices: List[Dict]) -> Dict:
+    def confirm(
+        self, client_id: str, connection_id: str, choices: List[Dict],
+        today: Optional[date] = None,
+    ) -> Dict:
         """Act on the person's choice for each account: ``link`` to one of the
-        client's accounts, add as ``new`` (of the ``kind`` chosen), or ``skip``."""
+        client's accounts, add as ``new`` (of the ``kind`` chosen), or ``skip``.
+        Each account added is pulled at once (``first_pull``, as of ``today``)."""
         connection = self._connection(client_id, connection_id)
         visible = {a.id for a, _ in AuthService(self.db).accounts_for_client(client_id)}
         pulled: List[BrokerageAccount] = []
@@ -658,7 +674,7 @@ class PlaidLinkService:
                 raise PlaidLinkError(422, "Choose link, new or skip for each account")
         self.db.commit()
         for link in pulled:
-            self.first_pull(link)
+            self.first_pull(link, today)
         return outcome
 
     def _ownership(self, account: Account, client_id: str, choice: Dict) -> None:
@@ -769,12 +785,20 @@ class PlaidLinkService:
         link.transactions_synced_through = today
         link.last_synced_at = datetime.now(timezone.utc)
         self.db.commit()
-        DailyCaptureService(self.db, self.connections).record(
-            link,
-            figures.day or last_market_day(today),
-            figures.positions,
-            figures.cash,
-            figures.total,
-            valuation_adjustment=Decimal(0),
-        )
+        # Holdings are dated by their prices; a balance is today's, so far.
+        if figures.day is not None:
+            day = figures.day
+        elif link.plaid_type == "investment":
+            day = last_market_day(today)
+        else:
+            day = balance_day(today)
+        if day is not None:
+            DailyCaptureService(self.db, self.connections).record(
+                link,
+                day,
+                figures.positions,
+                figures.cash,
+                figures.total,
+                valuation_adjustment=Decimal(0),
+            )
         return result

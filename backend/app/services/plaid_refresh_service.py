@@ -37,7 +37,7 @@ from app.services.account_kind import OWED, kind_of
 from app.services.daily_capture_service import DailyCaptureService
 from app.services.performance_build_service import last_market_day
 from app.services import pending_activity
-from app.services.plaid_link_service import PlaidLinkService
+from app.services.plaid_link_service import PlaidLinkService, balance_day
 
 logger = logging.getLogger(__name__)
 
@@ -108,6 +108,9 @@ class PlaidRefreshService:
         yesterday ended, so that run records nothing)."""
         today = today or date.today()
         day = last_market_day(today - timedelta(days=1))
+        # A bank, card or loan balance this morning is where yesterday ended,
+        # whatever day it was; it is recorded only when that is a market day.
+        balance_ended = balance_day(today - timedelta(days=1))
         links = [l for l in login.brokerage_accounts if l.status == "mapped" and l.account_id]
         if not links:
             return "nothing mapped"
@@ -160,7 +163,7 @@ class PlaidRefreshService:
                     mine(synced.get("added", [])) + mine(synced.get("modified", []))
                 )
                 figures = plaid_reader.read_balance(plaid, owed)
-                record_day = day
+                record_day = balance_ended
             elif link in invested:
                 securities = {s["security_id"]: s for s in history.get("securities", [])}
                 rows = [
@@ -177,7 +180,7 @@ class PlaidRefreshService:
                 # A loan or other account Plaid gives a balance for and nothing else.
                 batch = plaid_reader.read_bank_transactions([])
                 figures = plaid_reader.read_balance(plaid, owed)
-                record_day = day
+                record_day = balance_ended
             link.cash_balance = figures.cash
             link.cash_balance_at = datetime.now(timezone.utc)
             link.available_balance = (
@@ -194,7 +197,7 @@ class PlaidRefreshService:
             link.transactions_synced_through = today
             link.last_synced_at = datetime.now(timezone.utc)
             self.db.commit()
-            if record:
+            if record and record_day is not None:
                 DailyCaptureService(self.db, self.connections).record(
                     link, record_day, figures.positions, figures.cash, figures.total,
                     valuation_adjustment=Decimal(0),
