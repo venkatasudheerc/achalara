@@ -13,7 +13,7 @@ institution's own record:
   today, so the latest day always agrees; an earlier day that differs means a
   movement between it and the next day that agrees is missing, and every day
   before it is out by that amount. A day that left options unlisted is not
-  compared (see ``cash_check``). In a cash account, a few days that differ and
+  compared (see ``cash_check``). In any account, a few days that differ and
   then agree again are the balance and the transactions' dates out of step,
   not a gap (``_past_timing``).
 
@@ -34,7 +34,6 @@ from sqlalchemy.orm import Session
 from app.models.account import Account
 from app.models.brokerage_connection import BrokerageAccount
 from app.models.perf import DailyValuation
-from app.services.account_kind import CASH_LIKE, kind_of
 from app.services.cash_ledger import CashLedger
 
 COMPLETE = "complete"
@@ -45,22 +44,23 @@ SETTLE_DAYS = 5
 _CENT = Decimal("0.01")
 
 
-# A bank's balance can hold a movement a day or a weekend before the date its
-# transaction carries (money received on a Saturday is dated Monday), so a
-# few days in a row can differ and then agree again. Days apart, at most.
+# An institution's cash can show a movement a day or a weekend apart from the
+# date its transaction carries (money received on a Saturday is dated Monday; a
+# settlement fund's month-end dividend is dated the last day and shows the next),
+# so a few days in a row can differ and then agree again. Days apart, at most.
 TIMING_DAYS = 4
 
 
 def _past_timing(recorded: List[Tuple[date, Decimal]], differing: List[date]) -> List[date]:
-    """The differing days of a cash account, less those that are only timing.
+    """The differing days of an account's cash, less those that are only timing.
 
     The record is worked back from today, so a movement missing from the history
     makes every recorded day before it differ, back to the first. A run of
     differing days with an agreeing day on each side is the opposite: the
     movements between those two days are all on file and add up, only dated a
     little apart from when the balance showed them. Such a run, spanning no more
-    than ``TIMING_DAYS``, is not a gap. Only for cash accounts, whose returns are
-    read from the balance's changes, never from these dates."""
+    than ``TIMING_DAYS``, is not a gap, in any kind of account: the check only
+    says how far the record can be trusted and changes no figure."""
     wrong = set(differing)
     days = [day for day, _ in recorded]
     kept: List[date] = []
@@ -117,7 +117,7 @@ def cash_check(db: Session, account: Account, today: Optional[date] = None) -> O
             differing.append(day)
             # The nearer of the two readings is the one the difference is stated against.
             figures[day] = (cash, min(at_close, before, key=lambda ours: abs(cash - ours)))
-    if differing and kind_of(account) in CASH_LIKE:
+    if differing:
         differing = _past_timing(recorded, differing)
     if not differing:
         return {"state": COMPLETE, "last_differed": None, "agrees_from": None}
