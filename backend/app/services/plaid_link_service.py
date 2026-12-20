@@ -763,7 +763,9 @@ class PlaidLinkService:
                     synced = self.client.transactions_sync(token, connection.transactions_cursor or "")
                     rows = [r for r in synced.get("added", []) if r.get("account_id") == link.external_account_ref]
                     pending_activity.apply(self.db, link, rows)
-                batch = plaid_reader.read_bank_transactions(rows)
+                batch = plaid_reader.read_bank_transactions(
+                    rows, cash_management=plaid_reader.is_cash_management(link.plaid_subtype)
+                )
                 figures = plaid_reader.read_balance(plaid, owed)
         except PlaidError as error:
             raise PlaidLinkError(502, error.message)

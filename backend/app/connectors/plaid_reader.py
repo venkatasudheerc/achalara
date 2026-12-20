@@ -16,12 +16,20 @@ Vanguard (November 2026) is built in:
   every holding.
 - Option contracts are holdings at the institution's own price; their trades
   often come with no security named.
+- A cash management account (Plaid's depository, subtype "cash management", such
+  as a brokerage's cash account) sends each movement twice: the money itself
+  ("Funds Received", "Withdrawal") and its sweep to or from the partner bank
+  holding it ("Sweep", "Sweep in", "Sweep out"), with interest followed by its
+  "Reinvestment". The sweep and the reinvestment move money within the account,
+  so they are set aside there (``is_bank_sweep``). Checking, savings and cards
+  have never been seen to send such rows and are read as before.
 
 Every row Plaid sent is also returned as a ``RawActivity`` with what was done
 with it, so a rule can be changed and the rows read again without asking Plaid.
 """
 from __future__ import annotations
 
+import re
 from collections import Counter
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta, timezone
@@ -43,6 +51,7 @@ from app.services.corporate_actions import ASSIGNMENT_NOTE, EXPIRY_NOTE
 
 SOURCE = "plaid"
 ID_PREFIX = "plaid:"
+SWEEP = "skipped:sweep"
 _MULTIPLIER = Decimal(100)
 SECURITY_TYPES = {
     "equity": "STOCK",
@@ -175,7 +184,7 @@ def read_investment_transactions(
         if name.startswith(("Sweep in", "Sweep out")) or (
             kind in ("buy", "sell") and is_cash_security
         ):
-            outcome = "skipped:sweep"
+            outcome = SWEEP
         elif kind in ("buy", "sell") or (kind == "transfer" and subtype in _EVENTS):
             option = security.get("type") == "derivative"
             symbol = option_symbol(security) if option else ticker
@@ -212,7 +221,7 @@ def read_investment_transactions(
         elif kind in ("cash", "fee", "transfer") and subtype in _CASH_SUBTYPES:
             cash_type, external = _CASH_SUBTYPES[subtype]
             if is_cash_security and cash_type in ("DIVIDEND", "INTEREST") and reinvest:
-                outcome = "skipped:sweep"
+                outcome = SWEEP
             else:
                 cash.append(
                     NormalizedCashActivity(
@@ -281,10 +290,31 @@ def _drop_internal_transfers(batch: ActivityBatch) -> ActivityBatch:
 # Bank and card transactions
 # ----------------------------------------------------------------------
 
+# Plaid's subtype for an account whose rows include its sweeps.
+CASH_MANAGEMENT = "cash management"
+# A cash management account's row that moves money within the account: to or
+# from the partner bank behind it, or interest put back there. Whole words only,
+# so a merchant whose name starts with "Sweepstakes" is still a payment.
+_BANK_SWEEP = re.compile(r"^(sweep( in| out)?|reinvestment)\b", re.IGNORECASE)
 
-def read_bank_transactions(rows: List[Dict], after: Optional[date] = None) -> ActivityBatch:
+
+def is_cash_management(subtype: Optional[str]) -> bool:
+    """Whether Plaid's subtype is one whose rows carry its sweeps."""
+    return (subtype or "").strip().lower() == CASH_MANAGEMENT
+
+
+def is_bank_sweep(row: Dict) -> bool:
+    """Whether a cash management account's row is a move within the account,
+    not money in or out. Asked only of such an account."""
+    return bool(_BANK_SWEEP.match(str(row.get("name") or "").strip()))
+
+
+def read_bank_transactions(
+    rows: List[Dict], after: Optional[date] = None, cash_management: bool = False
+) -> ActivityBatch:
     """A bank or card account's transactions as money movements. Pending ones
-    are left for when they post. Interest and bank fees are their own types."""
+    are left for when they post. Interest and bank fees are their own types. In a
+    cash management account (``cash_management``), its sweeps are set aside."""
     cash: List[NormalizedCashActivity] = []
     raw: List[RawActivity] = []
     skipped: Counter = Counter()
@@ -299,13 +329,23 @@ def read_bank_transactions(rows: List[Dict], after: Optional[date] = None) -> Ac
         category = t.get("personal_finance_category") or {}
         detailed = str(category.get("detailed") or "").upper()
         primary = str(category.get("primary") or "").upper()
+        ext = ID_PREFIX + str(t["transaction_id"])
+        if cash_management and is_bank_sweep(t):
+            # Kept as it came, with no cash: the money it moved stayed in the account.
+            skipped["sweep"] += 1
+            raw.append(
+                RawActivity(
+                    source_id=ext, type=f"PLAID BANK {primary or 'OTHER'}"[:50], occurred_on=day,
+                    outcome=SWEEP, cash_amount=Decimal(0), is_external_flow=False, payload=t,
+                )
+            )
+            continue
         if detailed.startswith("INCOME_INTEREST"):
             kind, external = "INTEREST", False
         elif primary == "BANK_FEES":
             kind, external = "FEE", False
         else:
             kind, external = ("CONTRIBUTION" if holder > 0 else "WITHDRAWAL"), True
-        ext = ID_PREFIX + str(t["transaction_id"])
         description = t.get("merchant_name") or t.get("name") or ""
         cash.append(
             NormalizedCashActivity(
@@ -333,8 +373,9 @@ class PendingRow:
     description: str
 
 
-def read_pending(rows: List[Dict]) -> List[PendingRow]:
-    """The pending rows among ``rows``: shown beside the record, never part of it."""
+def read_pending(rows: List[Dict], cash_management: bool = False) -> List[PendingRow]:
+    """The pending rows among ``rows``: shown beside the record, never part of it.
+    A cash management account's sweep is not money in or out, pending or not."""
     return [
         PendingRow(
             transaction_id=str(t["transaction_id"]),
@@ -344,6 +385,7 @@ def read_pending(rows: List[Dict]) -> List[PendingRow]:
         )
         for t in rows
         if t.get("pending") and t.get("transaction_id")
+        and not (cash_management and is_bank_sweep(t))
     ]
 
 
