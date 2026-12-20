@@ -239,6 +239,28 @@ def repair_plan_cash(apply: bool) -> int:
     return 0
 
 
+def reread_plaid_history(last_four: Optional[str], apply: bool) -> int:
+    """An investment account's whole Plaid history read again by today's reader.
+    Shows the stored rows that would read differently; --apply stores them and rebuilds."""
+    from app.services.plaid_link_service import PlaidLinkService
+    from app.services.plaid_reread import reread
+
+    db = SessionLocal()
+    try:
+        result = reread(db, PlaidLinkService(db), last_four, apply)
+    finally:
+        db.close()
+    if not result["accounts"]:
+        print("No linked investment account matches that.")
+        return 0
+    for item in result["accounts"]:
+        print(f"{item['account']}: {item['rows']} row(s) from Plaid, {item['new']} not on file")
+        for change in item["changed"]:
+            print(f"   {change['rows']} {change['symbol'] or '(no symbol)'} row(s): {change['from']} -> {change['to']}")
+    print("Stored and rebuilt." if apply else "Nothing changed. Add --apply to store them and rebuild.")
+    return 0
+
+
 def plaid_securities(client: Optional[str]) -> int:
     """Read only: what Plaid calls each security a login holds (name, type,
     ticker, CUSIP, ISIN) and whether the app reads it. A holding with no ticker
@@ -913,6 +935,12 @@ def main(argv=None) -> int:
         help="cash a 401(k) or 529's recorded days hold that it never held: show them (--apply sets it to nothing and rebuilds)",
     )
     plans.add_argument("--apply", action="store_true")
+    reread = commands.add_parser(
+        "reread-plaid-history",
+        help="an investment account's whole Plaid history read again by today's reader: show what changes (--apply stores it and rebuilds)",
+    )
+    reread.add_argument("--account", help="the account's last four; every linked investment account without it")
+    reread.add_argument("--apply", action="store_true")
     securities = commands.add_parser(
         "plaid-securities",
         help="read only: what Plaid calls each security a login holds, and whether the app reads it",
@@ -970,6 +998,8 @@ def main(argv=None) -> int:
         return repair_bank_sweeps(args.apply)
     if args.command == "repair-plan-cash":
         return repair_plan_cash(args.apply)
+    if args.command == "reread-plaid-history":
+        return reread_plaid_history(args.account, args.apply)
     if args.command == "plaid-securities":
         return plaid_securities(args.client)
     if args.command == "repair-duplicate-splits":

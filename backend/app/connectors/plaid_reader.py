@@ -10,8 +10,10 @@ Vanguard (November 2026) is built in:
   moves by the same amount.
 - The same amount moving in and out on one day between an account's cash and
   margin sides is a move within the account, not money in or out.
-- Cash held in a settlement fund (a security of type ``cash``) is cash: buying
-  or selling it is a sweep, not a trade. A margin account keeps more cash beside
+- Cash held in a settlement fund (a security of type ``cash``, or Vanguard's
+  settlement fund by name: ``is_cash_holding``) is cash: buying or selling it is
+  a sweep, not a trade. A money-market fund held as an investment is a holding,
+  whatever Plaid's ``is_cash_equivalent`` says, and is traded like one. A margin account keeps more cash beside
   the fund (its credits and debits), so an account's cash is its total less
   every holding.
 - Option contracts are holdings at the institution's own price; their trades
@@ -171,7 +173,10 @@ def read_investment_transactions(
         subtype = (t.get("subtype") or "").lower()
         name = t.get("name") or ""
         ticker = security_symbol(security)
-        is_cash_security = security.get("type") == "cash" or security.get("is_cash_equivalent")
+        # The same test the holdings reader makes: a money-market fund held as an
+        # investment (a 401(k)'s, typed a mutual fund) is a holding, so its buys and
+        # sales are trades; only the account's own cash fund moves as a sweep.
+        is_cash_security = is_cash_holding(security)
         holder = -_money(t.get("amount"))  # Plaid: positive is money out
         reinvest = any(word in subtype for word in _REINVEST) or name.startswith("Reinvestment")
         posted = _day(t.get("date"))
