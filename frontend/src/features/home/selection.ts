@@ -138,6 +138,21 @@ export function useGroupBy(): [GroupBy, (g: GroupBy) => void] {
 export const accountName = (a: { name: string; display_name?: string | null }): string =>
   a.display_name || shortAccountName(a.name)
 
+/**
+ * Whose a shared account is, to put beside its name: the owner's first name, or
+ * null when the name already says it ("Pat Cash Plus" needs no "Pat's"), so the
+ * name is never shown twice.
+ */
+export const ownerToShow = (a: {
+  name: string; display_name?: string | null; shared?: boolean; owner_name?: string | null
+}): string | null => {
+  if (!a.shared || !a.owner_name) return null
+  const first = a.owner_name.trim().split(/\s+/)[0]
+  if (!first) return null
+  const escaped = first.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  return new RegExp(`(^|[^\\p{L}])${escaped}($|[^\\p{L}])`, 'iu').test(accountName(a)) ? null : first
+}
+
 /** The custodian's name, shown small beneath an owner's own name; null when none was given. */
 export const custodianName = (a: { name: string; display_name?: string | null }): string | null =>
   a.display_name ? shortAccountName(a.name) : null

@@ -371,7 +371,10 @@ Roth IRA Brokerage Account" → "Roth IRA Brokerage") and puts a feed's code int
 "Individual", "ROTH_IRA" → "Roth IRA"). Several accounts can share such a name, so **a list of
 accounts always shows the last four** (`··1234`). Every screen names accounts this way:
 `accountLabel` and `useAccountName` (`portal/ui.tsx`) add the owner's first name for an account
-shared with the viewer, since the short name no longer says whose it is.
+shared with the viewer, since the short name no longer says whose it is, and so do the Dashboard's
+headline ("Robin's Everyday Checking is worth") and a card's tile. **Never twice:** when the
+account's own name already holds the owner's first name ("Robin Cash Plus"), it is left off
+(`ownerToShow`, `selection.ts`).
 
 Central formatters for currency, percent, and dates — use these for every number that reaches the screen. All numbers render in `font-mono` with `font-feature-settings: "tnum"` (tabular figures), right-aligned in tables.
 

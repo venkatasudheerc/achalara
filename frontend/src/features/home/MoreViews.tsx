@@ -4,7 +4,7 @@ import { formatCurrency, formatDate, formatPercent } from '@/lib/formatters'
 import { SkeletonCard } from '@/components/Skeleton'
 import { ErrorState } from '@/components/ErrorState'
 import { EmptyState } from '@/components/EmptyState'
-import { accountName, kindOf, netWorth } from './selection'
+import { accountName, kindOf, netWorth, ownerToShow } from './selection'
 
 const th = 'px-[14px] py-[10px] text-[13px] font-semibold text-stone text-left whitespace-nowrap'
 const thNum = `${th} !text-right`
@@ -179,7 +179,7 @@ function CardTile({ account }: { account: PortalAccount }) {
           <span className="font-semibold text-[16px]">
             {accountName(account)}{account.number_last4 ? <span className="text-stone font-normal"> ··{account.number_last4}</span> : null}
           </span>
-          {account.shared && <span className="block text-[13px] text-stone">{account.owner_name.split(' ')[0]}’s</span>}
+          {ownerToShow(account) && <span className="block text-[13px] text-stone">{ownerToShow(account)}’s</span>}
         </span>
         {card.is_overdue && <span className="text-[13px] font-semibold px-[10px] py-[2px] rounded-full bg-loss/15 text-loss shrink-0">Overdue</span>}
       </div>
