@@ -219,6 +219,26 @@ def repair_bank_sweeps(apply: bool) -> int:
     return 0
 
 
+def repair_plan_cash(apply: bool) -> int:
+    """Cash a 401(k) or 529's recorded days hold that the plan never held (a balance
+    a day newer than its holdings). Shows them; with --apply sets it to nothing and rebuilds."""
+    from app.services.plan_cash import repair
+
+    db = SessionLocal()
+    try:
+        result = repair(db, apply)
+    finally:
+        db.close()
+    if not result["accounts"]:
+        print("No plan has a recorded day with cash.")
+        return 0
+    for item in result["accounts"]:
+        print(f"{item['account']}: {item['days']} recorded day(s) with cash, {item['first']} to {item['last']}"
+              f" ({item['last_cash']:.2f} on the last)" + (" (set to nothing)" if apply else ""))
+    print(f"{result['rebuilt']} account(s) rebuilt." if apply else "Nothing changed. Add --apply to set it to nothing and rebuild.")
+    return 0
+
+
 def plaid_securities(client: Optional[str]) -> int:
     """Read only: what Plaid calls each security a login holds (name, type,
     ticker, CUSIP, ISIN) and whether the app reads it. A holding with no ticker
@@ -888,6 +908,11 @@ def main(argv=None) -> int:
         help="sweeps a cash management account stored as money in or out: show them (--apply sets them aside and rebuilds)",
     )
     sweeps.add_argument("--apply", action="store_true")
+    plans = commands.add_parser(
+        "repair-plan-cash",
+        help="cash a 401(k) or 529's recorded days hold that it never held: show them (--apply sets it to nothing and rebuilds)",
+    )
+    plans.add_argument("--apply", action="store_true")
     securities = commands.add_parser(
         "plaid-securities",
         help="read only: what Plaid calls each security a login holds, and whether the app reads it",
@@ -943,6 +968,8 @@ def main(argv=None) -> int:
         return repair_feed_twins(args.apply)
     if args.command == "repair-bank-sweeps":
         return repair_bank_sweeps(args.apply)
+    if args.command == "repair-plan-cash":
+        return repair_plan_cash(args.apply)
     if args.command == "plaid-securities":
         return plaid_securities(args.client)
     if args.command == "repair-duplicate-splits":
