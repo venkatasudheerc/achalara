@@ -1,0 +1,101 @@
+"""An investment account's Plaid history read again by today's reader.
+
+The daily refresh reads only the last ``REFRESH_DAYS`` again, so a row stored
+before a reader was corrected keeps its old reading. ``reread`` asks Plaid for
+the account's whole investment history (``HISTORY_DAYS``, what a link asks
+for), reads it as a refresh would, and shows each stored row that would read
+differently and each row not on file. With ``apply`` it hands the rows to
+``ConnectionService.ingest_batch``, the path every refresh takes: source rows
+are replaced by their new reading, trades and cash already on file are skipped
+by their ids, and the account is rebuilt. Safe to repeat.
+
+It asks Plaid one read question per login and changes nothing at Plaid.
+"""
+from __future__ import annotations
+
+from collections import Counter
+from datetime import date, timedelta
+from typing import Dict, List, Optional
+
+from sqlalchemy.orm import Session
+
+from app.connectors import plaid_reader
+from app.models.account import Account
+from app.models.brokerage_connection import BrokerageAccount, BrokerageActivity, BrokerageConnection
+from app.services.plaid_link_service import HISTORY_DAYS, PlaidLinkService
+
+
+def reread(
+    db: Session,
+    links: PlaidLinkService,
+    last_four: Optional[str] = None,
+    apply: bool = False,
+    today: Optional[date] = None,
+) -> Dict:
+    """Each mapped Plaid investment account (or the one ending ``last_four``):
+    which stored rows read differently now, and how many are new. Changes
+    nothing unless ``apply``."""
+    today = today or date.today()
+    accounts = [
+        link
+        for link in db.query(BrokerageAccount)
+        .join(BrokerageConnection, BrokerageConnection.id == BrokerageAccount.connection_id)
+        .filter(
+            BrokerageConnection.source == plaid_reader.SOURCE,
+            BrokerageConnection.status == "active",
+            BrokerageAccount.status == "mapped",
+            BrokerageAccount.account_id.isnot(None),
+            BrokerageAccount.plaid_type == "investment",
+        )
+        if not last_four or last_four in (link.mask, link.number_last4)
+    ]
+    shown: List[Dict] = []
+    histories: Dict[str, Dict] = {}
+    for link in accounts:
+        login = link.connection
+        if login.id not in histories:
+            histories[login.id] = links.client.investment_transactions(
+                links._access_token(login), today - timedelta(days=HISTORY_DAYS), today
+            )
+        history = histories[login.id]
+        securities = {s["security_id"]: s for s in history.get("securities", [])}
+        rows = [
+            r for r in history.get("investment_transactions", [])
+            if r.get("account_id") == link.external_account_ref
+        ]
+        batch = plaid_reader.read_investment_transactions(rows, securities)
+        stored = {
+            row.source_activity_id: row
+            for row in db.query(BrokerageActivity).filter(BrokerageActivity.brokerage_account_id == link.id)
+        }
+        changed: Counter = Counter()
+        added = 0
+        for raw in batch.raw:
+            before = stored.get(raw.source_id)
+            if before is None:
+                added += 1
+            elif before.outcome != raw.outcome and not _kept(before.outcome, raw.outcome):
+                changed[(before.outcome, raw.outcome, raw.symbol or "")] += 1
+        account = db.get(Account, link.account_id)
+        shown.append(
+            {
+                "account": f"{account.name} ..{account.last_four or link.mask or ''}".strip(),
+                "rows": len(batch.raw),
+                "changed": [
+                    {"from": a, "to": b, "symbol": sym, "rows": n}
+                    for (a, b, sym), n in sorted(changed.items())
+                ],
+                "new": added,
+            }
+        )
+        if apply and (changed or added):
+            links.connections.ingest_batch(link, batch)
+    return {"accounts": shown, "applied": apply}
+
+
+def _kept(stored: str, fresh: str) -> bool:
+    """A row the account's own records have since marked (a custodian's file
+    names it) keeps that mark through a refresh; it is not a change."""
+    from app.services.connection_service import ON_FILE, REPORT_TWIN
+
+    return stored in (ON_FILE, REPORT_TWIN) and fresh in ("trade", "cash", "skipped:unreadable")

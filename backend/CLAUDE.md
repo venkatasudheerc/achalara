@@ -66,6 +66,9 @@ python -m app.cli repair-bank-sweeps [--apply]
 # A 401(k) or 529's recorded days with cash it never held (a balance a day newer than its holdings): shows them; --apply sets it to nothing and rebuilds
 python -m app.cli repair-plan-cash [--apply]
 
+# An investment account's whole Plaid history read again by today's reader: shows which stored rows read differently; --apply stores them and rebuilds
+python -m app.cli reread-plaid-history [--account 5678] [--apply]
+
 # Read only: what Plaid calls each security a login holds, and whether the app reads it (a holding with no ticker is not read)
 python -m app.cli plaid-securities [--client "Pat Example"]
 
@@ -668,7 +671,16 @@ its accounts are `brokerage_accounts` rows. Rules:
   way the new day's contribution and price move became cash the plan never held, and the cash
   check found it missing. `python -m app.cli repair-plan-cash [--apply]` sets that cash to nothing
   on a plan's days recorded before (total = the day's securities, holdings as recorded); same-day internal transfer pairs and sweeps are not
-  activity; bank and card rows are money in or out, with interest and bank fees their own
+  activity. **A sweep is a buy or sale of the account's own cash fund only** (`is_cash_holding`,
+  the test the holdings reader makes): a money-market fund held as an investment (a 401(k)'s,
+  which Plaid types a mutual fund and marks `is_cash_equivalent`) is a holding, and its buys,
+  sales and reinvested dividends are trades. Read as sweeps, its "Fund to Fund Out" sales were
+  lost while the purchases they paid for counted, so its shares never went down and the account
+  seemed to spend cash it never had. `python -m app.cli reread-plaid-history [--account 5678]
+  [--apply]` (`services/plaid_reread.py`) asks Plaid for an investment account's whole history
+  (`HISTORY_DAYS`), shows the stored rows that read differently now and the rows not on file,
+  and with `--apply` passes them through `ingest_batch` as a refresh does (rows already on file
+  skipped by id), so a reader's correction reaches rows older than `REFRESH_DAYS`; bank and card rows are money in or out, with interest and bank fees their own
   types, **except a cash management account's sweeps**. An account Plaid types depository with
   subtype "cash management" (`plaid_reader.is_cash_management`, a brokerage's cash account) comes
   through the bank reader, not the investment reader whose sweep rule covers brokerage accounts,
