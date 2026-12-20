@@ -63,6 +63,9 @@ python -m app.cli repair-feed-twins [--apply]
 # A cash management account's sweeps stored as money in or out before they were set aside: shows them; --apply sets them aside and rebuilds
 python -m app.cli repair-bank-sweeps [--apply]
 
+# A 401(k) or 529's recorded days with cash it never held (a balance a day newer than its holdings): shows them; --apply sets it to nothing and rebuilds
+python -m app.cli repair-plan-cash [--apply]
+
 # Read only: what Plaid calls each security a login holds, and whether the app reads it (a holding with no ticker is not read)
 python -m app.cli plaid-securities [--client "Pat Example"]
 
@@ -657,7 +660,14 @@ its accounts are `brokerage_accounts` rows. Rules:
   missing; the institution's is what its statement shows); **an account's cash is its total
   less every holding**: the settlement fund and what is kept beside it (a margin account's
   credits and debits, which its transactions move too; negative when borrowed), and that is
-  the balance the cash ledger works back from (`cash_balance`); same-day internal transfer pairs and sweeps are not
+  the balance the cash ledger works back from (`cash_balance`). **A workplace or college plan is
+  read as one day's holdings** (`plaid_reader.is_plan`, Plaid subtypes `401k` and `529`, the
+  kinds seen): each holding at the institution's own price, the day those prices are dated
+  (`institution_price_as_of`), and a total of the holdings and any cash holding; its balance is
+  not used. Plaid can send a plan's balance a day newer than its holdings, and read the brokerage
+  way the new day's contribution and price move became cash the plan never held, and the cash
+  check found it missing. `python -m app.cli repair-plan-cash [--apply]` sets that cash to nothing
+  on a plan's days recorded before (total = the day's securities, holdings as recorded); same-day internal transfer pairs and sweeps are not
   activity; bank and card rows are money in or out, with interest and bank fees their own
   types, **except a cash management account's sweeps**. An account Plaid types depository with
   subtype "cash management" (`plaid_reader.is_cash_management`, a brokerage's cash account) comes

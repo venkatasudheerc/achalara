@@ -298,6 +298,16 @@ CASH_MANAGEMENT = "cash management"
 _BANK_SWEEP = re.compile(r"^(sweep( in| out)?|reinvestment)\b", re.IGNORECASE)
 
 
+# Workplace and college plans as Plaid names them: their holdings are priced a
+# day behind and can come with a balance a day ahead. Only the kinds seen so far.
+PLAN_SUBTYPES = ("401k", "529")
+
+
+def is_plan(subtype: Optional[str]) -> bool:
+    """Whether Plaid's subtype is a plan read as one day's holdings (``read_holdings``)."""
+    return (subtype or "").strip().lower() in PLAN_SUBTYPES
+
+
 def is_cash_management(subtype: Optional[str]) -> bool:
     """Whether Plaid's subtype is one whose rows carry its sweeps."""
     return (subtype or "").strip().lower() == CASH_MANAGEMENT
@@ -423,8 +433,17 @@ def read_holdings(account: Dict, holdings: List[Dict], securities: Dict[str, Dic
     the institution keeps beside it. A margin account keeps its credits and
     debits there (premiums from written options, say; negative when borrowed),
     and the transactions move that cash too.
+
+    A workplace or college plan (``is_plan``) is read as a picture of one day:
+    each holding at the institution's own price, the day those prices are dated,
+    and a total of the holdings and any cash holding. Its balance is not used:
+    Plaid can send a plan's balance a day newer than its holdings, and the
+    difference, read as cash, was a contribution and a day's price move that
+    no plan holds as cash.
     """
     held = [h for h in holdings if h.get("account_id") == account["account_id"]]
+    if is_plan(account.get("subtype")):
+        return _plan_day(held, securities)
     positions: List[NormalizedPosition] = []
     days: List[date] = []
     moved = Decimal(0)
@@ -459,6 +478,38 @@ def read_holdings(account: Dict, holdings: List[Dict], securities: Dict[str, Dic
     total = _money((account.get("balances") or {}).get("current")) + moved
     cash = total - listed - moved
     return DayFigures(day=max(days) if days else None, positions=positions, cash=cash, total=total)
+
+
+def _plan_day(held: List[Dict], securities: Dict[str, Dict]) -> DayFigures:
+    """A plan's holdings as the institution priced them, on the day it priced them."""
+    positions: List[NormalizedPosition] = []
+    days: List[date] = []
+    cash = Decimal(0)
+    listed = Decimal(0)
+    for h in held:
+        security = securities.get(h["security_id"], {})
+        value = _money(h.get("institution_value"))
+        if h.get("institution_price_as_of"):
+            days.append(_day(h["institution_price_as_of"]))
+        if is_cash_holding(security):
+            cash += value
+            continue
+        listed += value
+        quantity = _money(h.get("quantity"))
+        option = security.get("type") == "derivative"
+        symbol = option_symbol(security) if option else security_symbol(security)
+        if not symbol or not quantity:
+            continue  # not listed, but its value is a security's, never cash
+        cost = _money(h.get("cost_basis")) / abs(quantity) if h.get("cost_basis") is not None else Decimal(0)
+        price = _money(h.get("institution_price"))
+        positions.append(
+            NormalizedPosition(
+                symbol=symbol, quantity=quantity, avg_cost=cost,
+                market_price=price * _MULTIPLIER if option else price,
+                security_type=SECURITY_TYPES.get(security.get("type") or "", "OTHER"),
+            )
+        )
+    return DayFigures(day=max(days) if days else None, positions=positions, cash=cash, total=listed + cash)
 
 
 def read_balance(account: Dict, owed: bool) -> DayFigures:
