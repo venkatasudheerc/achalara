@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { usePortalAccounts } from '@/hooks/usePortal'
 import { formatCurrency, formatNumber, shortAccountName } from '@/lib/formatters'
+import { ownerToShow } from '@/features/home/selection'
 import type { SecurityGroup } from '@/api/types'
 
 /** Gain green, loss clay; nothing for a missing figure. */
@@ -34,7 +35,8 @@ export const TYPE_LABEL: Record<SecurityGroup, string> = {
 export function accountLabel(a: {
   name: string; display_name?: string | null; number_last4: string | null; shared?: boolean; owner_name?: string
 }): string {
-  const owner = a.shared ? (a.owner_name ? ` · ${a.owner_name.split(' ')[0]}` : ' (shared)') : ''
+  const named = ownerToShow(a)
+  const owner = !a.shared ? '' : named ? ` · ${named}` : a.owner_name ? '' : ' (shared)'
   return `${a.display_name || shortAccountName(a.name)}${a.number_last4 ? ` ··${a.number_last4}` : ''}${owner}`
 }
 

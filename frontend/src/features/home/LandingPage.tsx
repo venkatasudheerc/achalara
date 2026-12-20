@@ -16,7 +16,7 @@ import { AccountsView, AnalysisView, IncomeView } from './MoreViews'
 import { GroupsDialog } from './GroupsDialog'
 import { AddAccountDialog } from './AddAccountDialog'
 import { ImportDialog } from '@/components/ImportDialog'
-import { INVESTED, KINDS, VIEWS, accountName, resolveSelection, useGroupBy, useHomeSelection, type View } from './selection'
+import { INVESTED, KINDS, VIEWS, accountName, ownerToShow, resolveSelection, useGroupBy, useHomeSelection, type View } from './selection'
 
 const narrowScreen = () => window.matchMedia?.('(max-width: 767px)').matches ?? false
 
@@ -98,7 +98,10 @@ export function LandingPage() {
       case 'group': return `“${name}” is worth`
       case 'account': {
         const a = chosen[0]
-        return a?.shared ? `${first(a.owner_name)}’s ${accountName(a)} is worth` : `Your ${a ? accountName(a) : 'account'} is worth`
+        if (!a) return 'Your account is worth'
+        if (!a.shared) return `Your ${accountName(a)} is worth`
+        const owner = ownerToShow(a)
+        return owner ? `${owner}’s ${accountName(a)} is worth` : `${accountName(a)} is worth`
       }
       default: return showPerson ? 'Everyone’s net worth together is' : 'Your net worth is'
     }
