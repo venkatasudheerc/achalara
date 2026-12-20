@@ -124,7 +124,7 @@ def _observe(db, account, day, cash):
     db.commit()
 
 
-def test_a_cash_account_whose_balance_runs_a_day_ahead_of_its_dates_agrees(db, owner, plaid_keys):
+def test_an_account_whose_cash_runs_a_day_apart_from_its_dates_agrees(db, owner, plaid_keys):
     account = _link(db, owner)
     # The history on file works back from 1,500 today: 1,747.50 on 3 and 4 Nov,
     # 1,447.50 after the withdrawal dated 5 Nov. The bank's 4 Nov balance already
@@ -134,15 +134,24 @@ def test_a_cash_account_whose_balance_runs_a_day_ahead_of_its_dates_agrees(db, o
     _observe(db, account, date(2026, 11, 5), D("1447.50"))
     later = date(2026, 12, 1)
 
-    account.kind = "cash"
-    db.commit()
-    assert cash_check(db, account, later)["state"] == "complete"
+    # Any kind of account: a brokerage's settlement-fund dividend dated the last
+    # day of the month shows in its cash the next.
+    for kind in ("cash", "taxable", "retirement"):
+        account.kind = kind
+        db.commit()
+        assert cash_check(db, account, later)["state"] == "complete"
 
-    # An investment account reads its returns from these dates, so the same day
-    # still counts as a difference there.
+
+def test_a_difference_back_to_the_first_day_is_still_a_gap(db, owner, plaid_keys):
+    account = _link(db, owner)
     account.kind = "taxable"
-    db.commit()
-    check = cash_check(db, account, later)
+    # 5 Nov agrees, but 3 and 4 Nov are 100 out: nothing before them agrees, so
+    # a movement between 4 and 5 Nov is missing.
+    _observe(db, account, date(2026, 11, 3), D("1847.50"))
+    _observe(db, account, date(2026, 11, 4), D("1847.50"))
+    _observe(db, account, date(2026, 11, 5), D("1447.50"))
+
+    check = cash_check(db, account, date(2026, 12, 1))
     assert check["state"] == "incomplete" and check["last_differed"] == date(2026, 11, 4)
 
 

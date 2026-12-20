@@ -758,11 +758,12 @@ began in the last `SETTLE_DAYS`; one there since the very first record is histor
 written by `OpeningPositionService.refresh`), the holdings check, and `cash_check`, which compares
 each day the institution recorded cash with what the history works back to. A day that left part
 of its total unpriced (options folded in, before contracts were listed) is not compared: its cash
-was read as the settlement fund alone, short of what a margin account keeps beside it. In a **cash account** (`account_kind.CASH_LIKE`), a run of differing days spanning no more than
-`TIMING_DAYS` (4) with an agreeing day on each side is not a gap (`account_health._past_timing`): a
-bank's balance can hold a movement a day or a weekend before the date its transaction carries, and
-the movements between the two agreeing days are all on file. Investment accounts read their returns
-from those dates, so the rule is not theirs. The record is worked
+was read as the settlement fund alone, short of what a margin account keeps beside it. In **any account**, a run of differing days spanning no more than `TIMING_DAYS` (4) with an agreeing
+day on each side is not a gap (`account_health._past_timing`): an institution's cash can show a
+movement a day or a weekend apart from the date its transaction carries (a bank's weekend deposit;
+a settlement fund's month-end dividend, dated the last day and in the cash the next), and the
+movements between the two agreeing days are all on file. The check changes no figure, so the rule
+holds for investment accounts too. The record is worked
 back from today, so the latest day always agrees and an earlier day that differs means a movement
 after it is missing; every day before it is out by that amount, so **an opening is never worked
 back through a cash difference**. A rebuilt day worth less than nothing in an account not owed
