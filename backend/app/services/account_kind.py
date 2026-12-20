@@ -30,6 +30,9 @@ KINDS = (
 OWED = (CREDIT_CARD, MORTGAGE, CAR_LOAN, LOAN)
 # Kinds that hold investments (holdings, trades, returns).
 INVESTED = (TAXABLE, RETIREMENT, KIDS)
+# Accounts whose value is a balance, not investments: a change in it is money in
+# or out, except its interest, dividends, fees and tax.
+CASH_LIKE = (CASH, CHECKING, SAVINGS) + OWED
 
 # Checked in order: a "Roth IRA Brokerage Account" is retirement, not taxable.
 _RULES = (

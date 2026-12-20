@@ -160,7 +160,8 @@ class PlaidRefreshService:
                     mine(synced.get("modified", [])), mine(synced.get("removed", [])),
                 )
                 batch = plaid_reader.read_bank_transactions(
-                    mine(synced.get("added", [])) + mine(synced.get("modified", []))
+                    mine(synced.get("added", [])) + mine(synced.get("modified", [])),
+                    cash_management=plaid_reader.is_cash_management(link.plaid_subtype),
                 )
                 figures = plaid_reader.read_balance(plaid, owed)
                 record_day = balance_ended
@@ -222,14 +223,20 @@ class PlaidRefreshService:
             plaid_reader.ID_PREFIX + str(r["transaction_id"])
             for r in modified if r.get("pending") and r.get("transaction_id")
         }
-        changed = plaid_reader.read_bank_transactions([r for r in modified if not r.get("pending")])
+        changed = plaid_reader.read_bank_transactions(
+            [r for r in modified if not r.get("pending")],
+            cash_management=plaid_reader.is_cash_management(link.plaid_subtype),
+        )
         by_id = {c.external_id: c for c in changed.cash}
+        # A row now read as a sweep keeps its source row (replaced by the
+        # ingestion that follows, with no cash) but is no longer a movement.
+        set_aside = {r.source_id for r in changed.raw if r.outcome == plaid_reader.SWEEP}
         if sleeve_ids:
             for row in self.db.query(CashActivity).filter(
                 CashActivity.sleeve_id.in_(sleeve_ids),
-                CashActivity.external_id.in_(list(gone | set(by_id)) or [""]),
+                CashActivity.external_id.in_(list(gone | set(by_id) | set_aside) or [""]),
             ):
-                if row.external_id in gone:
+                if row.external_id in gone or row.external_id in set_aside:
                     self.db.delete(row)
                     continue
                 new = by_id[row.external_id]

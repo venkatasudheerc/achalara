@@ -31,7 +31,12 @@ def apply(
                 gone.add(str(row["transaction_id"]))
             if row.get("pending_transaction_id"):
                 gone.add(str(row["pending_transaction_id"]))
-    pending = {p.transaction_id: p for p in plaid_reader.read_pending(changed)}
+    pending = {
+        p.transaction_id: p
+        for p in plaid_reader.read_pending(
+            changed, cash_management=plaid_reader.is_cash_management(link.plaid_subtype)
+        )
+    }
     stored = {
         p.transaction_id: p
         for p in db.query(PendingActivity).filter(

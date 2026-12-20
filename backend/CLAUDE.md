@@ -60,6 +60,9 @@ python -m app.cli plaid-refresh [--client "Pat Example"]
 # A feed's purchase a custodian's file already counts (one feed row for several file rows): shows them; --apply removes them and rebuilds
 python -m app.cli repair-feed-twins [--apply]
 
+# A cash management account's sweeps stored as money in or out before they were set aside: shows them; --apply sets them aside and rebuilds
+python -m app.cli repair-bank-sweeps [--apply]
+
 # Read only: what Plaid calls each security a login holds, and whether the app reads it (a holding with no ticker is not read)
 python -m app.cli plaid-securities [--client "Pat Example"]
 
@@ -498,7 +501,7 @@ performance tables go there, with `__table_args__ = (..., {"schema": "perf"})`. 
 - Account and client views include cash where a `CashLedger` exists; sleeve and strategy views
   are securities-only.
 - **A cash account earns only its income.** For an account whose kind is cash-like
-  (`CASH_LIKE`: cash, checking, savings and the owed kinds, `account_kind.py`), `rebuild_account` counts every change in the day's balance, less its
+  (`account_kind.CASH_LIKE`: cash, checking, savings and the owed kinds), `rebuild_account` counts every change in the day's balance, less its
   interest, dividends, fees and tax withheld (`_cash_account_income`), as money in or out. The
   transfers on file are not used for it: for a bank-style account they can be missing or dated a
   day or two from the balance they moved, and the gap would read as a gain or a loss.
@@ -656,7 +659,17 @@ its accounts are `brokerage_accounts` rows. Rules:
   credits and debits, which its transactions move too; negative when borrowed), and that is
   the balance the cash ledger works back from (`cash_balance`); same-day internal transfer pairs and sweeps are not
   activity; bank and card rows are money in or out, with interest and bank fees their own
-  types. A card's or loan's balance is stored negative (`account_kind.OWED`), so totals are net
+  types, **except a cash management account's sweeps**. An account Plaid types depository with
+  subtype "cash management" (`plaid_reader.is_cash_management`, a brokerage's cash account) comes
+  through the bank reader, not the investment reader whose sweep rule covers brokerage accounts,
+  and sends each movement twice: the money ("Funds Received", "Withdrawal") and its sweep to or
+  from the partner bank behind it, and interest followed by its reinvestment. In such an account
+  only, a row named "Sweep", "Sweep in", "Sweep out" or "Reinvestment" (whole words,
+  `plaid_reader.is_bank_sweep`) moves money within it and is set aside (`skipped:sweep`, no cash,
+  counted), pending or posted. Checking, savings and cards keep every row: no such row has been
+  seen there. Counted, each movement cancelled itself and the account looked as if a transaction
+  were missing. `python -m app.cli repair-bank-sweeps [--apply]` reads rows stored before this by
+  the same rule, in cash management accounts only. A card's or loan's balance is stored negative (`account_kind.OWED`), so totals are net
   worth.
 - **Pending bank and card transactions are kept beside the record, never in it**
   (`services/pending_activity.py`, table `pending_activities`). The balance stored is Plaid's
@@ -745,7 +758,11 @@ began in the last `SETTLE_DAYS`; one there since the very first record is histor
 written by `OpeningPositionService.refresh`), the holdings check, and `cash_check`, which compares
 each day the institution recorded cash with what the history works back to. A day that left part
 of its total unpriced (options folded in, before contracts were listed) is not compared: its cash
-was read as the settlement fund alone, short of what a margin account keeps beside it. The record is worked
+was read as the settlement fund alone, short of what a margin account keeps beside it. In a **cash account** (`account_kind.CASH_LIKE`), a run of differing days spanning no more than
+`TIMING_DAYS` (4) with an agreeing day on each side is not a gap (`account_health._past_timing`): a
+bank's balance can hold a movement a day or a weekend before the date its transaction carries, and
+the movements between the two agreeing days are all on file. Investment accounts read their returns
+from those dates, so the rule is not theirs. The record is worked
 back from today, so the latest day always agrees and an earlier day that differs means a movement
 after it is missing; every day before it is out by that amount, so **an opening is never worked
 back through a cash difference**. A rebuilt day worth less than nothing in an account not owed

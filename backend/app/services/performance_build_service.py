@@ -35,7 +35,7 @@ from app.models.perf import DailyHolding, DailyValuation
 from app.models.position import Position
 from app.models.sleeve import Sleeve
 from app.models.trade import Trade
-from app.services.account_kind import CASH, CHECKING, OWED, SAVINGS, kind_of
+from app.services.account_kind import CASH_LIKE, kind_of
 from app.services.cash_activity_service import CashActivityService
 from app.services.cash_ledger import CashLedger
 from app.services.corporate_actions import MERGER_NOTE, adjusted_trades
@@ -162,11 +162,6 @@ class _Holding:
         self.cost = sum((q * u for q, u in self.longs), ZERO) - sum(
             (q * u for q, u in self.shorts), ZERO
         )
-
-
-# Accounts whose value is a balance, not investments: a change in it is money in
-# or out, except its interest, dividends, fees and tax.
-CASH_LIKE = (CASH, CHECKING, SAVINGS) + OWED
 
 
 class PerformanceBuildService:
