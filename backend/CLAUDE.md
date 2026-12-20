@@ -66,8 +66,8 @@ python -m app.cli repair-bank-sweeps [--apply]
 # A 401(k) or 529's recorded days with cash it never held (a balance a day newer than its holdings): shows them; --apply sets it to nothing and rebuilds
 python -m app.cli repair-plan-cash [--apply]
 
-# An investment account's whole Plaid history read again by today's reader: shows which stored rows read differently; --apply stores them and rebuilds
-python -m app.cli reread-plaid-history [--account 5678] [--apply]
+# An investment account's whole Plaid history read again by today's reader: shows which stored rows read differently and which are not on file; --apply stores the ones on file and rebuilds (--add-new adds the rest too)
+python -m app.cli reread-plaid-history [--account 5678] [--apply] [--add-new]
 
 # Read only: what Plaid calls each security a login holds, and whether the app reads it (a holding with no ticker is not read)
 python -m app.cli plaid-securities [--client "Pat Example"]
@@ -679,8 +679,12 @@ its accounts are `brokerage_accounts` rows. Rules:
   seemed to spend cash it never had. `python -m app.cli reread-plaid-history [--account 5678]
   [--apply]` (`services/plaid_reread.py`) asks Plaid for an investment account's whole history
   (`HISTORY_DAYS`), shows the stored rows that read differently now and the rows not on file,
-  and with `--apply` passes them through `ingest_batch` as a refresh does (rows already on file
-  skipped by id), so a reader's correction reaches rows older than `REFRESH_DAYS`; bank and card rows are money in or out, with interest and bank fees their own
+  and with `--apply` passes **the rows already on file** through `ingest_batch` as a refresh
+  does, so a reader's correction reaches rows older than `REFRESH_DAYS`. A row not on file is
+  listed and left alone unless `--add-new`: Plaid can send rows for weeks a custodian's file
+  already holds in another shape (a plan's contribution as one row per fund, at one amount for
+  every fund a few cents from the file's), which matching does not recognise, so they would be
+  counted twice; bank and card rows are money in or out, with interest and bank fees their own
   types, **except a cash management account's sweeps**. An account Plaid types depository with
   subtype "cash management" (`plaid_reader.is_cash_management`, a brokerage's cash account) comes
   through the bank reader, not the investment reader whose sweep rule covers brokerage accounts,

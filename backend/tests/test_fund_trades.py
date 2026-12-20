@@ -129,3 +129,37 @@ def test_an_account_that_matches_nothing_is_not_asked_for(db, owner, plaid_keys)
 
     assert plaid_reread.reread(db, PlaidLinkService(db, plaid), "0000")["accounts"] == []
     assert plaid.asked == asked
+
+
+class PlanWithMore(Plan):
+    """Plaid now also sends a contribution from weeks a custodian's file holds."""
+
+    def __init__(self):
+        super().__init__()
+        self.more = []
+
+    def investment_transactions(self, access_token, start, end):
+        answer = super().investment_transactions(access_token, start, end)
+        answer["investment_transactions"] += [dict(r) for r in self.more]
+        return answer
+
+
+def test_a_row_not_on_file_is_listed_and_left_alone_unless_asked(db, owner, plaid_keys):
+    plaid = PlanWithMore()
+    account = _link(db, owner, plaid)
+    sale = db.query(BrokerageActivity).filter(BrokerageActivity.source_activity_id == "plaid:x-out").one()
+    sale.outcome, sale.cash_amount = plaid_reader.SWEEP, D(0)
+    db.delete(_trades(db, account)["plaid:x-out"])
+    db.commit()
+    plaid.more = [_tx("c-old", "2026-09-11", "f-idx", "buy", 3, 100.0, "Plan Contribution")]
+
+    shown = plaid_reread.reread(db, PlaidLinkService(db, plaid), "7070", apply=True)
+    [item] = shown["accounts"]
+    assert [(r["date"], r["symbol"]) for r in item["new_rows"]] == [(date(2026, 9, 10), "ZZIDX")]  # traded the weekday before it settled
+    trades = _trades(db, account)
+    assert "plaid:x-out" in trades  # the row on file is read again
+    assert "plaid:c-old" not in trades  # the new one is not added
+    assert not db.query(BrokerageActivity).filter(BrokerageActivity.source_activity_id == "plaid:c-old").count()
+
+    plaid_reread.reread(db, PlaidLinkService(db, plaid), "7070", apply=True, add_new=True)
+    assert "plaid:c-old" in _trades(db, account)

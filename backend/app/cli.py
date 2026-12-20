@@ -239,15 +239,16 @@ def repair_plan_cash(apply: bool) -> int:
     return 0
 
 
-def reread_plaid_history(last_four: Optional[str], apply: bool) -> int:
+def reread_plaid_history(last_four: Optional[str], apply: bool, add_new: bool = False) -> int:
     """An investment account's whole Plaid history read again by today's reader.
-    Shows the stored rows that would read differently; --apply stores them and rebuilds."""
+    Shows the stored rows that would read differently; --apply stores them and rebuilds.
+    Rows not on file are listed and added only with --add-new."""
     from app.services.plaid_link_service import PlaidLinkService
     from app.services.plaid_reread import reread
 
     db = SessionLocal()
     try:
-        result = reread(db, PlaidLinkService(db), last_four, apply)
+        result = reread(db, PlaidLinkService(db), last_four, apply, add_new=add_new)
     finally:
         db.close()
     if not result["accounts"]:
@@ -257,7 +258,14 @@ def reread_plaid_history(last_four: Optional[str], apply: bool) -> int:
         print(f"{item['account']}: {item['rows']} row(s) from Plaid, {item['new']} not on file")
         for change in item["changed"]:
             print(f"   {change['rows']} {change['symbol'] or '(no symbol)'} row(s): {change['from']} -> {change['to']}")
-    print("Stored and rebuilt." if apply else "Nothing changed. Add --apply to store them and rebuild.")
+        for row in item["new_rows"]:
+            print(f"   not on file: {row['date']} {row['type']} {row['symbol'] or '(no symbol)'} "
+                  f"{row['outcome']} {row['cash']:.2f}" + ("" if add_new and apply else " (left alone)"))
+    if not apply:
+        print("Nothing changed. Add --apply to store the rows on file that read differently, and rebuild"
+              " (--add-new also adds the rows not on file).")
+    else:
+        print("Stored and rebuilt." + ("" if add_new else " Rows not on file were left alone."))
     return 0
 
 
@@ -941,6 +949,10 @@ def main(argv=None) -> int:
     )
     reread.add_argument("--account", help="the account's last four; every linked investment account without it")
     reread.add_argument("--apply", action="store_true")
+    reread.add_argument(
+        "--add-new", action="store_true",
+        help="also add rows Plaid has that are not on file (check first that no custodian's file holds them)",
+    )
     securities = commands.add_parser(
         "plaid-securities",
         help="read only: what Plaid calls each security a login holds, and whether the app reads it",
@@ -999,7 +1011,7 @@ def main(argv=None) -> int:
     if args.command == "repair-plan-cash":
         return repair_plan_cash(args.apply)
     if args.command == "reread-plaid-history":
-        return reread_plaid_history(args.account, args.apply)
+        return reread_plaid_history(args.account, args.apply, args.add_new)
     if args.command == "plaid-securities":
         return plaid_securities(args.client)
     if args.command == "repair-duplicate-splits":

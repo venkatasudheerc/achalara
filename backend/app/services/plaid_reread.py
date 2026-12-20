@@ -4,10 +4,15 @@ The daily refresh reads only the last ``REFRESH_DAYS`` again, so a row stored
 before a reader was corrected keeps its old reading. ``reread`` asks Plaid for
 the account's whole investment history (``HISTORY_DAYS``, what a link asks
 for), reads it as a refresh would, and shows each stored row that would read
-differently and each row not on file. With ``apply`` it hands the rows to
-``ConnectionService.ingest_batch``, the path every refresh takes: source rows
-are replaced by their new reading, trades and cash already on file are skipped
-by their ids, and the account is rebuilt. Safe to repeat.
+differently and each row not on file. With ``apply`` it hands the rows
+already on file to ``ConnectionService.ingest_batch``, the path every refresh
+takes: source rows are replaced by their new reading, trades and cash already
+on file are skipped by their ids, and the account is rebuilt. Safe to repeat.
+
+A row not on file is listed and left alone unless ``add_new``: Plaid can send
+rows for weeks a custodian's file already holds, in another shape (a plan's
+contribution as one row per fund at an amount a few cents from the file's two),
+and matching would not recognise them, so they would be counted twice.
 
 It asks Plaid one read question per login and changes nothing at Plaid.
 """
@@ -31,6 +36,7 @@ def reread(
     last_four: Optional[str] = None,
     apply: bool = False,
     today: Optional[date] = None,
+    add_new: bool = False,
 ) -> Dict:
     """Each mapped Plaid investment account (or the one ending ``last_four``):
     which stored rows read differently now, and how many are new. Changes
@@ -69,11 +75,14 @@ def reread(
             for row in db.query(BrokerageActivity).filter(BrokerageActivity.brokerage_account_id == link.id)
         }
         changed: Counter = Counter()
-        added = 0
+        new_rows: List[Dict] = []
         for raw in batch.raw:
             before = stored.get(raw.source_id)
             if before is None:
-                added += 1
+                new_rows.append(
+                    {"date": raw.occurred_on, "type": raw.type, "symbol": raw.symbol or "",
+                     "outcome": raw.outcome, "cash": raw.cash_amount}
+                )
             elif before.outcome != raw.outcome and not _kept(before.outcome, raw.outcome):
                 changed[(before.outcome, raw.outcome, raw.symbol or "")] += 1
         account = db.get(Account, link.account_id)
@@ -85,12 +94,26 @@ def reread(
                     {"from": a, "to": b, "symbol": sym, "rows": n}
                     for (a, b, sym), n in sorted(changed.items())
                 ],
-                "new": added,
+                "new": len(new_rows),
+                "new_rows": new_rows,
             }
         )
-        if apply and (changed or added):
+        if not add_new:
+            batch = _on_file(batch, set(stored))
+        if apply and (changed or (add_new and new_rows)):
             links.connections.ingest_batch(link, batch)
-    return {"accounts": shown, "applied": apply}
+    return {"accounts": shown, "applied": apply, "added_new": add_new}
+
+
+def _on_file(batch, stored_ids: set):
+    """The batch cut to rows already on file: their trades, cash and source rows."""
+    return batch.model_copy(
+        update={
+            "trades": [t for t in batch.trades if t.external_id in stored_ids],
+            "cash": [c for c in batch.cash if c.external_id in stored_ids],
+            "raw": [r for r in batch.raw if r.source_id in stored_ids],
+        }
+    )
 
 
 def _kept(stored: str, fresh: str) -> bool:
