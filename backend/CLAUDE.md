@@ -673,7 +673,9 @@ its accounts are `brokerage_accounts` rows. Rules:
   on a plan's days recorded before (total = the day's securities, holdings as recorded).
   **The newer balance is kept beside the day, never in it** (`brokerage_accounts.latest_balance`,
   set at each refresh and first pull, None when it agrees with the holdings): the portal adds
-  the difference from the last recorded day's total to the account's value now, so the rail,
+  the difference from the last recorded day's total, less what live prices already moved the
+  holdings shown (`PortalService.positions`' live move, so no price move counts twice), to the
+  account's value now, which is then the newer balance itself, so the rail,
   the headline and net worth match the institution, and says it on its own
   (`PortalAccount.not_in_holdings`, `AccountBalance.not_in_holdings`). The record, returns,
   the ledger and the health checks stay on the holdings' day; same-day internal transfer pairs and sweeps are not

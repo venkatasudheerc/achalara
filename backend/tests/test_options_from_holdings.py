@@ -151,7 +151,7 @@ def test_the_holdings_view_prices_each_contract_and_its_gain_adds_up(db):
     assert held["options"] is None
 
     # Holdings, contracts and cash add up to the institution's total.
-    values, _ = PortalService(db, account.client_id).live_values()
+    values, _, _ = PortalService(db, account.client_id).live_values()
     assert values[account.id] == pytest.approx(2280)
 
 

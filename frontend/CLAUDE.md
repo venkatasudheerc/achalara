@@ -133,6 +133,8 @@ phone a bottom bar (Home, Plan, Tax, Research, More). `LandingPage` is an **acco
   holds the difference; the Dashboard says it under the headline ("Includes $X from <institution>'s
   newer total that its holdings of <date> don't list yet") and the Holdings tile lists it on a
   line of its own, **Not yet in the holdings**, so the tile still adds up to the headline.
+  Analysis spreads only the holdings listed and says so when a newer total is left out
+  ("$X of a newer total is not listed fund by fund yet, so it is not spread here").
 - The Dashboard's one-line change agrees with the figures under it: for investments the gain or
   loss (never closing less opening, which would count deposits and newly added accounts as growth);
   for bank and card accounts the balance's change. What accounts held when their history here

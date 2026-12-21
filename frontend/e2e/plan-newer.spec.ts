@@ -39,3 +39,9 @@ test('the Holdings tile lists the difference on its own line, so it adds up to t
   // The tile's own header button (the rail on a laptop names the account too).
   await expect(page.getByRole('button', { name: /Example 401\(k\) Plan/, expanded: true })).toContainText('$5,300.00')
 })
+
+test('Analysis says a newer total is not spread over the funds', async ({ page, api }) => {
+  signedIn(api, [PLAN]).on('GET /api/v1/portal/positions', POSITIONS)
+  await page.goto(`/home?sel=account%3A${PLAN.id}&view=analysis`)
+  await expect(page.getByText(/\$300\.00 of a newer total is not listed fund by fund yet/)).toBeVisible()
+})

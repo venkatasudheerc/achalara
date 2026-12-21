@@ -354,7 +354,7 @@ class PortalService:
         """
         ids = [account.id for account, _ in self.visible]
         reported = {account_id: self._last_reported(account_id) for account_id in ids}
-        live, priced_at = self.live_values()
+        live, priced_at, not_listed = self.live_values()
         # The feed writing to each account now (a link set aside is not one).
         links = {
             link.account_id: link
@@ -367,7 +367,6 @@ class PortalService:
             return float(value) if value is not None else None
 
         waiting = pending_activity.totals(pending_activity.for_accounts(self.db, ids))
-        newer = self._newer_balances(ids)
 
         cards = {
             card.account_id: card
@@ -425,9 +424,8 @@ class PortalService:
                 if reported[account.id]
                 else None,
                 # A plan's newer balance beyond the day's holdings, already in ``value``.
-                "not_in_holdings": self._not_in_holdings(newer.get(account.id), reported[account.id])
-                if reported[account.id]
-                else None,
+                # Worked out with the live prices ``value`` uses, so the two agree.
+                "not_in_holdings": not_listed.get(account.id),
                 "source": (links[account.id].connection.institution or None)
                 if account.id in links
                 else None,
@@ -569,7 +567,7 @@ class PortalService:
             )
         return self._matched_sleeves[sleeve_id]
 
-    def live_values(self) -> Tuple[Dict[str, float], Optional[datetime]]:
+    def live_values(self) -> Tuple[Dict[str, float], Optional[datetime], Dict[str, Optional[float]]]:
         """Each account in view at the market's current prices, and when those
         prices were fetched: its holdings at live prices (the custodian's price
         where there is no quote), its options and cash as the custodian last
@@ -588,7 +586,8 @@ class PortalService:
                 + (balance["cash_value"] or 0.0)
                 + (balance["not_in_holdings"] or 0.0)
             )
-        return values, held["live_prices_at"]
+        newer = {b["account_id"]: b["not_in_holdings"] for b in held["account_balances"]}
+        return values, held["live_prices_at"], newer
 
     def _last_reported(self, account_id: str) -> Optional[DailyValuation]:
         """The account's last day as the custodian reported it, or, where it has
@@ -884,7 +883,16 @@ class PortalService:
                     continue
                 rows.append({**position, "security_type": group})
         self._place_in_sectors(rows)
+        recorded_values = [row["market_value"] for row in rows]
         live_prices_at = self._at_live_prices(rows) if live else None
+        # What live prices moved each account's holdings from the custodian's own:
+        # a plan's newer total already holds that move (``_account_balances``).
+        live_moves: Dict[str, float] = {}
+        for row, before in zip(rows, recorded_values):
+            if row.get("price_source") == "live" and before is not None and row["market_value"] is not None:
+                live_moves[row["account_id"]] = (
+                    live_moves.get(row["account_id"], 0.0) + row["market_value"] - before
+                )
         rows.sort(key=lambda r: (r["market_value"] is None, -(r["market_value"] or 0)))
 
         priced = [r for r in rows if r["market_value"] is not None]
@@ -913,7 +921,7 @@ class PortalService:
             "total_unrealized_gain": gain,
             "total_unrealized_gain_pct": gain / abs(cost) if cost else None,
             "options": options,
-            "account_balances": self._account_balances(refs, option_costs, with_shares),
+            "account_balances": self._account_balances(refs, option_costs, with_shares, live_moves),
             "positions": rows,
         }
 
@@ -922,6 +930,7 @@ class PortalService:
         refs: Sequence[SleeveRef],
         option_costs: Dict[str, Optional[float]],
         with_shares: Optional[set] = None,
+        live_moves: Optional[Dict[str, float]] = None,
     ) -> List[Dict]:
         """What each account in view holds beyond its priced holdings: cash and,
         where a day left them unlisted, the custodian's value for its options
@@ -966,7 +975,11 @@ class PortalService:
                     else None,
                     "options_value": options_value,
                     # A plan's newer balance less the day's total: not yet in the holdings.
-                    "not_in_holdings": self._not_in_holdings(newer.get(account.id), latest),
+                    # Less what live prices already moved the holdings shown, so the
+                    # account adds up to that newer total and no move counts twice.
+                    "not_in_holdings": self._not_in_holdings(
+                        newer.get(account.id), latest, (live_moves or {}).get(account.id, 0.0)
+                    ),
                     # Premiums paid, less premiums received for options written.
                     "options_cost": option_costs.get(account.id)
                     if options_value is not None
@@ -989,13 +1002,21 @@ class PortalService:
         }
 
     @staticmethod
-    def _not_in_holdings(newer: Optional[Decimal], day: DailyValuation) -> Optional[float]:
+    def _not_in_holdings(
+        newer: Optional[Decimal], day: DailyValuation, live_move: float = 0.0
+    ) -> Optional[float]:
         """What a plan's newer balance holds beyond the recorded day's total (a
         contribution, a price move): part of the account now, not yet itemised.
-        None when there is no newer balance or the day already holds it."""
+        ``live_move`` is what live prices moved the holdings shown from that day's
+        prices; it is already in them, so it is taken off here and the account's
+        value is the newer balance. None when there is no newer balance or the
+        holdings shown already hold it."""
         if newer is None or day.basis != "observed":
             return None
-        rest = Decimal(str(newer)) - Decimal(str(day.total_value))
+        rest = (
+            Decimal(str(newer)) - Decimal(str(day.total_value))
+            - Decimal(str(round(live_move, 2)))
+        )
         return float(rest) if abs(rest) >= Decimal("0.01") else None
 
     @staticmethod
