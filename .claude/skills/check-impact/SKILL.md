@@ -16,6 +16,32 @@ correctly. Two guardrails, both always:
 Run this before `update-docs` and before any commit. Write what you found in the pull request
 description under "Impact" (and tell Sai when something could not be checked).
 
+## 0. A wrong figure from a feed: read the feed's whole answer first
+
+When an account's figure is wrong and it came from a feed (Plaid) or a custodian's file, do not
+fix the one row or number in front of you. A narrow fix leaves the next kind of row to break the
+account again, and each fix looks like the last one failed. Before proposing anything:
+
+- **Read every kind of row the source sends for that account**, not only the one that is wrong:
+  each type, subtype and name, how the reader reads it (`outcome`), how many, and the cash each
+  moved. For Plaid, group `brokerage_activities` by `payload->>'type'`, `payload->>'subtype'`,
+  `payload->>'name'` and `outcome`. Read the holdings and balances too, with their dates
+  (`python -m app.cli plaid-raw --product holdings`); a balance and its holdings can be from
+  different days.
+- **Ask, for each kind, what it really is** (money in, income, a move within the account, a
+  trade) and whether reading it that way leaves cash and shares where the institution has them.
+  One row can be two events: a plan sends a contribution or a reinvested dividend as one
+  purchase, where a brokerage account sends two rows.
+- **Check against the custodian's own file** for the weeks both cover, where one is on file.
+- **Expect each kind of account to differ.** A 401(k), a 529 and a cash management account do
+  not send what a brokerage account sends. A rule written for one kind is not right for another
+  until its rows have been read.
+- **Write one change for every kind found**, listed in one table (what the row is, how it is read
+  now, how it should be), and say in the pull request which kinds were read.
+- **Never call a record complete from one screen.** A check compares only the days recorded; an
+  account whose first recorded day is recent hides earlier rows, and a row that posts later can
+  undo it. Say which days the checks compared, and what is still unread.
+
 ## 1. Say what changed
 
 ```sh
