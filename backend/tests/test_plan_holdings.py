@@ -185,3 +185,21 @@ def test_only_a_plan_keeps_a_newer_balance():
     brokerage = plaid_reader.read_holdings({**PLAN, "subtype": "brokerage"}, HELD, FUNDS)
     assert brokerage.latest is None
     assert plaid_reader.read_holdings(PLAN, HELD, FUNDS).latest == D("5300.0")
+
+
+def test_a_live_price_does_not_count_the_days_move_twice(db, owner, plaid_keys, monkeypatch):
+    """The newer total already holds the day's price move. A holding priced live
+    shows that move, so it comes off the line and the account is the newer total."""
+    from app.services import live_quotes
+    from app.services.portal_service import PortalService
+
+    _link(db, owner)
+    live_quotes.forget()
+    # The index fund rose from 20 to 21: 100 of the 300 the newer total holds.
+    monkeypatch.setattr(live_quotes, "_fetch", lambda symbols: {"ZZIDX": (D("21"), D("20"))})
+
+    (shown,) = PortalService(db, owner.id).accounts()
+    assert shown["value"] == 5300.0
+    assert shown["not_in_holdings"] == 200.0  # the contribution, not yet in the holdings
+    (balance,) = PortalService(db, owner.id).positions(live=True)["account_balances"]
+    assert balance["not_in_holdings"] == 200.0

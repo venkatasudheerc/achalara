@@ -287,6 +287,9 @@ export function AnalysisView({ accountIds }: { accountIds?: string[] }) {
   if (isError || !data) return <ErrorState message={error?.message ?? 'Could not load holdings.'} onRetry={() => refetch()} />
 
   const cash = data.account_balances.reduce((t, b) => t + (b.cash_value ?? 0), 0)
+  // A plan's newer total that its holdings don't list yet: in the account's value, but
+  // not spread over funds here, since nobody has said which funds it is in.
+  const notListed = data.account_balances.reduce((t, b) => t + (b.not_in_holdings ?? 0), 0)
   const byType = new Map<string, number>()
   const bySymbol = new Map<string, number>()
   for (const p of data.positions) {
@@ -349,6 +352,12 @@ export function AnalysisView({ accountIds }: { accountIds?: string[] }) {
 
   return (
     <div className="grid lg:grid-cols-2 gap-[20px] items-start">
+      {notListed !== 0 && (
+        <p className="lg:col-span-2 text-[15px] text-stone tabular-nums">
+          These shares are of the holdings listed. {formatCurrency(notListed)} of a newer total is not listed fund by
+          fund yet, so it is not spread here.
+        </p>
+      )}
       <section aria-labelledby="sectors" className="border border-line rounded-[20px] p-[22px] flex flex-col gap-[16px]">
         <h2 id="sectors" className="font-display text-[20px]">What the stocks are in</h2>
         <p className="text-[15px] leading-relaxed">
