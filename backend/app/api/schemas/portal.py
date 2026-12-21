@@ -116,6 +116,9 @@ class PortalAccount(BaseModel):
     # A plan whose balance Plaid sent newer than its holdings: the difference,
     # included in ``value``, not yet in the holdings of ``as_of``. None otherwise.
     not_in_holdings: Optional[float] = None
+    # A bank, card or loan account: when the balance in ``value`` was read (the
+    # latest refresh). Its recorded days (``as_of``) can be days behind. None otherwise.
+    balance_at: Optional[datetime] = None
     source: Optional[str] = None  # the institution the figures come from
     synced_at: Optional[datetime] = None  # its last transactions sync
     card: Optional[CardDetails] = None  # a credit card's limits and what is due
