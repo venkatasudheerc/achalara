@@ -118,6 +118,11 @@ export function DashboardView({ accounts, selection, lead, onKind, onGo, onUpdat
   const axis = useMemo(() => dateTicks((data?.series ?? []).map((p) => p.date)), [data])
   const chartKind: Chart = allCash && chart === 'returns' ? 'balances' : chart
 
+  // A 401(k) or 529 whose latest total is newer than its holdings: the difference is in
+  // the value, and said here so the headline is not taken as the holdings' own sum.
+  const newerAccounts = accounts.filter((a) => a.not_in_holdings != null)
+  const newer = newerAccounts.reduce((t, a) => t + (a.not_in_holdings ?? 0), 0)
+
   const kinds = KINDS.map((k) => {
     const list = accounts.filter((a) => a.kind === k.kind)
     return { ...k, count: list.length, total: list.reduce((t, a) => t + (a.value ?? 0), 0) }
@@ -136,6 +141,13 @@ export function DashboardView({ accounts, selection, lead, onKind, onGo, onUpdat
         <h1 className="font-display text-[30px] md:text-[40px] leading-[1.15]">
           {onlyOwed ? 'You owe' : lead} <span className="text-pine tabular-nums">{formatCurrency(onlyOwed ? -total : total)}</span>
         </h1>
+        {newer !== 0 && (
+          <p className="text-[15px] text-stone tabular-nums">
+            {newerAccounts.length === 1
+              ? `Includes ${formatCurrency(newer)} from ${newerAccounts[0].source ?? 'the institution'}’s newer total that its holdings${newerAccounts[0].as_of ? ` of ${formatDate(newerAccounts[0].as_of)}` : ''} don’t list yet.`
+              : `Includes ${formatCurrency(newer)} from ${newerAccounts.length} plans’ newer totals that their holdings don’t list yet.`}
+          </p>
+        )}
         {worth.owed > 0 && worth.assets > 0 && (
           <p className="text-[15px] text-stone tabular-nums">
             Assets {formatCurrency(worth.assets)}, less {formatCurrency(worth.owed)} owed. Net worth of the accounts linked here.

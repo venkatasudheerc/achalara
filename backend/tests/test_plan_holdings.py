@@ -140,3 +140,48 @@ def test_the_repair_clears_cash_a_plans_earlier_days_were_given_(db, owner, plai
     db.refresh(link)
     assert link.cash_balance == 0
     assert plan_cash.repair(db)["accounts"] == []  # safe to repeat
+
+
+# ----------------------------------------------------------------------
+# The plan's newer balance, shown beside the holdings' day
+# ----------------------------------------------------------------------
+
+
+def test_a_plans_newer_balance_is_kept_beside_its_day_and_never_recorded(db, owner, plaid_keys):
+    from app.services.portal_service import PortalService
+
+    account = _link(db, owner)
+    link = db.query(BrokerageAccount).filter(BrokerageAccount.account_id == account.id).one()
+    assert link.latest_balance == D("5300")
+    # The day stays the holdings' own.
+    assert _day(db, account, date(2026, 12, 10)).total_value == D("5000")
+
+    (shown,) = PortalService(db, owner.id).accounts()
+    assert shown["not_in_holdings"] == 300.0
+    assert shown["value"] == 5300.0  # the account now, as the institution totals it
+    assert shown["recorded_value"] == 5000.0 and shown["as_of"] == date(2026, 12, 10)
+
+    (balance,) = PortalService(db, owner.id).positions()["account_balances"]
+    assert balance["not_in_holdings"] == 300.0
+
+
+def test_a_plan_whose_balance_matches_its_holdings_shows_nothing_beside_them(db, owner, plaid_keys):
+    from app.services.portal_service import PortalService
+
+    service = PlaidLinkService(db, Plan())
+    service.client.accounts_list = [{**PLAN, "balances": {"current": 5000.0}}]
+    found = service.finish(owner.id, "public-token")
+    service.confirm(owner.id, found["connection_id"], [
+        {"link_id": found["accounts"][0]["link_id"], "action": "new"},
+    ])
+
+    (shown,) = PortalService(db, owner.id).accounts()
+    assert shown["not_in_holdings"] is None and shown["value"] == 5000.0
+    link = db.query(BrokerageAccount).one()
+    assert link.latest_balance is None
+
+
+def test_only_a_plan_keeps_a_newer_balance():
+    brokerage = plaid_reader.read_holdings({**PLAN, "subtype": "brokerage"}, HELD, FUNDS)
+    assert brokerage.latest is None
+    assert plaid_reader.read_holdings(PLAN, HELD, FUNDS).latest == D("5300.0")

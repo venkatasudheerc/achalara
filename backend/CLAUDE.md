@@ -667,10 +667,16 @@ its accounts are `brokerage_accounts` rows. Rules:
   read as one day's holdings** (`plaid_reader.is_plan`, Plaid subtypes `401k` and `529`, the
   kinds seen): each holding at the institution's own price, the day those prices are dated
   (`institution_price_as_of`), and a total of the holdings and any cash holding; its balance is
-  not used. Plaid can send a plan's balance a day newer than its holdings, and read the brokerage
+  not used for the day. Plaid can send a plan's balance a day newer than its holdings, and read the brokerage
   way the new day's contribution and price move became cash the plan never held, and the cash
   check found it missing. `python -m app.cli repair-plan-cash [--apply]` sets that cash to nothing
-  on a plan's days recorded before (total = the day's securities, holdings as recorded); same-day internal transfer pairs and sweeps are not
+  on a plan's days recorded before (total = the day's securities, holdings as recorded).
+  **The newer balance is kept beside the day, never in it** (`brokerage_accounts.latest_balance`,
+  set at each refresh and first pull, None when it agrees with the holdings): the portal adds
+  the difference from the last recorded day's total to the account's value now, so the rail,
+  the headline and net worth match the institution, and says it on its own
+  (`PortalAccount.not_in_holdings`, `AccountBalance.not_in_holdings`). The record, returns,
+  the ledger and the health checks stay on the holdings' day; same-day internal transfer pairs and sweeps are not
   activity. **A sweep is a buy or sale of the account's own cash fund only** (`is_cash_holding`,
   the test the holdings reader makes): a money-market fund held as an investment (a 401(k)'s,
   which Plaid types a mutual fund and marks `is_cash_equivalent`) is a holding, and its buys,

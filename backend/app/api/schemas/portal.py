@@ -113,6 +113,9 @@ class PortalAccount(BaseModel):
     recorded_value: Optional[float] = None
     cash: Optional[float] = None
     as_of: Optional[date] = None
+    # A plan whose balance Plaid sent newer than its holdings: the difference,
+    # included in ``value``, not yet in the holdings of ``as_of``. None otherwise.
+    not_in_holdings: Optional[float] = None
     source: Optional[str] = None  # the institution the figures come from
     synced_at: Optional[datetime] = None  # its last transactions sync
     card: Optional[CardDetails] = None  # a credit card's limits and what is due
@@ -259,6 +262,9 @@ class AccountBalance(BaseModel):
     # The custodian's value for options its record left unlisted, together;
     # None with none, or once its contracts are listed one by one.
     options_value: Optional[float] = None
+    # A plan's balance Plaid sent newer than its holdings, less the day's total: a
+    # contribution or price move not yet itemised. In the account's value; never recorded.
+    not_in_holdings: Optional[float] = None
     # What those options cost (negative for premiums received), from the trade
     # history; value less this is their unrealised gain. None when not known.
     options_cost: Optional[float] = None

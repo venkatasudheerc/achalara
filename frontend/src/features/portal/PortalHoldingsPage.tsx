@@ -33,6 +33,8 @@ interface AccountGroup extends Group {
   /** The open contracts the trade history names, shown under the account's Options line
    * (the custodian values them only as a group, so none has a value of its own) */
   contracts: PortalPosition[]
+  /** A plan's newer total less its holdings' day, and who reported it */
+  newer: number | null; source: string | null
 }
 
 /** Totals of the rows that have a value; options without a price are counted, not valued. */
@@ -262,9 +264,11 @@ export function PortalHoldingsPage() {
       return {
         ...priced,
         // Holdings at live prices, plus the custodian's options value and cash: the account's total.
-        value: priced.value + (optionsValue ?? 0) + (balance?.cash_value ?? 0),
+        value: priced.value + (optionsValue ?? 0) + (balance?.cash_value ?? 0) + (balance?.not_in_holdings ?? 0),
         gain: optionsGain != null ? (priced.gain ?? 0) + optionsGain : priced.gain,
         cash: balance?.cash_value ?? null, optionsValue, optionsGain, contracts,
+        // A plan's newer total less its holdings' day: counted, not yet listed fund by fund.
+        newer: balance?.not_in_holdings ?? null, source: account.source,
         balancesAsOf: balance?.as_of ?? null,
         last4: account.number_last4, shared: account.shared,
         strategies: strategies.sort((a, b) => b.value - a.value),
@@ -426,6 +430,17 @@ export function PortalHoldingsPage() {
                         <span className={`font-mono text-[20px] ${account.cash < 0 ? 'text-loss' : ''}`}>{formatCurrency(account.cash)}</span>
                       </div>
                     )}
+                    {account.newer != null && (
+                      <div className="rounded-[10px] bg-mist/50 border border-stone/20 px-[20px] py-[16px] flex flex-wrap items-center justify-between gap-[14px]">
+                        <span className="pl-[34px]">
+                          <span className="block text-[18px] font-semibold">Not yet in the holdings</span>
+                          <span className="block text-[15px] text-summit-ink/70">
+                            {`In ${account.source ?? 'the institution'}’s newer total; the holdings above are as of ${account.balancesAsOf ? shortDate(account.balancesAsOf) : 'an earlier day'}`}
+                          </span>
+                        </span>
+                        <span className={`font-mono text-[20px] ${account.newer < 0 ? 'text-loss' : ''}`}>{formatCurrency(account.newer)}</span>
+                      </div>
+                    )}
                   </div>
                 )}
               </section>
@@ -435,7 +450,8 @@ export function PortalHoldingsPage() {
             {(portal?.accounts ?? []).some((a) => filter.inView(a.id) && !INVESTED.includes(a.kind))
               && 'Bank, card and cash accounts hold no investments, so they are not listed here. '}
             An account’s value is its holdings at live prices, plus its option contracts and cash as your custodian
-            last reported them. A margin account’s cash includes the credits and debits kept beside its
+            last reported them. Where a 401(k) or 529’s total is newer than its holdings (usually a new contribution and a
+            day’s price change), the difference is on a line of its own until the holdings catch up. A margin account’s cash includes the credits and debits kept beside its
             settlement fund. A contract’s unrealised gain is its value less the premium: paid for one bought,
             received for one written. Where your custodian’s record gives an account’s options only as one value,
             they are shown together on an Options line, and single contracts show no value of their own.

@@ -7849,6 +7849,10 @@ components:
           type: string
           format: date
           nullable: true
+        not_in_holdings:
+          type: number
+          nullable: true
+          description: A plan (401(k), 529) whose balance Plaid sent newer than its holdings - the difference, included in value, not yet in the holdings of as_of.
         source:
           type: string
           nullable: true
@@ -7897,6 +7901,7 @@ components:
       - recorded_value
       - cash
       - as_of
+      - not_in_holdings
       - source
       - synced_at
       - card
@@ -8561,7 +8566,7 @@ components:
           description: Cash and the custodian's combined options value (where a day left them unlisted) by account, as last reported. Not part of the totals.
           items:
             type: object
-            required: [account_id, as_of, cash_value, options_value, options_cost]
+            required: [account_id, as_of, cash_value, options_value, not_in_holdings, options_cost]
             properties:
               account_id:
                 type: string
@@ -8576,6 +8581,10 @@ components:
                 type: number
                 nullable: true
                 description: Options the custodian's record left unlisted, valued together. None once its contracts are listed one by one.
+              not_in_holdings:
+                type: number
+                nullable: true
+                description: A plan's balance Plaid sent newer than its holdings, less the day's total (a contribution or price move not yet itemised). Part of the account's value; never recorded.
               options_cost:
                 type: number
                 nullable: true
