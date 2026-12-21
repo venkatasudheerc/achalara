@@ -28,7 +28,7 @@ export function Quantity({ value, multiplier }: { value: number | null; multipli
 }
 
 export const TYPE_LABEL: Record<SecurityGroup, string> = {
-  stock: 'Stock', etf: 'ETF', option: 'Option', other: 'Other',
+  stock: 'Stock', etf: 'ETF', option: 'Option', fund: 'Mutual fund', other: 'Other',
 }
 
 /** An account in a list or heading: its short name, last four, and whose it is when shared. */
@@ -282,7 +282,8 @@ export function AccountStrategyFields({ filter, idPrefix }: {
 
 export const TYPE_OPTIONS = [
   { value: '', label: 'All types' }, { value: 'stock', label: 'Stocks' },
-  { value: 'etf', label: 'ETFs' }, { value: 'option', label: 'Options' }, { value: 'other', label: 'Other' },
+  { value: 'etf', label: 'ETFs' }, { value: 'fund', label: 'Mutual funds' }, { value: 'option', label: 'Options' },
+  { value: 'other', label: 'Other' },
 ] as const
 
 export function ProvisionalNote() {

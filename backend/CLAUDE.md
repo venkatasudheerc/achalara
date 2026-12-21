@@ -69,6 +69,9 @@ python -m app.cli repair-plan-cash [--apply]
 # An investment account's whole Plaid history read again by today's reader: shows which stored rows read differently and which are not on file; --apply stores the ones on file and rebuilds (--add-new adds the rest too)
 python -m app.cli reread-plaid-history [--account 5678] [--apply] [--add-new]
 
+# A holding with no ticker (a plan's trust, a 529's portfolio) is a fund: shows those outside an account's Mutual funds strategy; --apply moves them there and rebuilds
+python -m app.cli move-named-funds [--apply]
+
 # Read only: what Plaid calls each security a login holds, and whether the app reads it (a holding with no ticker is not read)
 python -m app.cli plaid-securities [--client "Pat Example"]
 
@@ -648,7 +651,14 @@ its accounts are `brokerage_accounts` rows. Rules:
   "options". It is now a holding like any other, counted in the opening, the holdings check and
   the record, but never asked of a price source or market data: `live_quotes.quotable` and
   `held_symbols` leave a name out, and `PortalService._place_in_sectors` puts it with the funds
-  (no sector, not looked through). Not for an option, cash (`is_cash_equivalent`) or a settlement
+  (no sector, not looked through). **It is a fund** (`plaid_reader.security_type_of`: no ticker,
+  not an option, gives `MUTUAL_FUND` whatever Plaid types it; Plaid types a target-date trust
+  `equity`), so it is routed to Mutual funds, and the portal calls it one (`type_group` gives
+  `fund` for `MUTUAL_FUND` and for any name-kept symbol, whatever its rows were typed; the API's
+  `type` filter takes `fund`). `python -m app.cli move-named-funds [--apply]`
+  (`services/fund_placement.py`) moves such a holding routed to Stocks before this, with the names
+  a file gave it (its ticker changes), into the account's Mutual funds sleeve through
+  `trade_reassignment.reassign_symbols`. Not for an option, cash (`is_cash_equivalent`) or a settlement
   fund, which is the account's cash (`plaid_reader.is_cash_holding`: Plaid types most settlement funds
   `cash`, but Vanguard's "CASH DEPOSIT (Settlement Fund)" is a ticker-less mutual fund, so it is read
   as cash by that name only, never a money-market fund held as an investment; left out, its balance

@@ -272,7 +272,7 @@ export function IncomeView({ accountIds }: { accountIds?: string[] }) {
 /** A share of the whole: no plus sign, which here would read as a gain. */
 const share = (x: number) => `${x < 0 ? '−' : ''}${Math.abs(x * 100).toFixed(1)}%`
 
-const TYPE_NAMES: Record<string, string> = { stock: 'Stocks', etf: 'ETFs', option: 'Options', other: 'Other' }
+const TYPE_NAMES: Record<string, string> = { stock: 'Stocks', etf: 'ETFs', fund: 'Mutual funds', option: 'Options', other: 'Other' }
 
 /** The 11 GICS sectors, as market data names them. */
 const SECTORS = [

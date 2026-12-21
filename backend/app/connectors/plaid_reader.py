@@ -118,6 +118,19 @@ def is_cash_holding(security: Dict) -> bool:
     return not security.get("ticker_symbol") and "settlement fund" in (security.get("name") or "").lower()
 
 
+def security_type_of(security: Dict) -> str:
+    """Our type for a security. One with no ticker that is held by name (a plan's
+    target-date trust, a 529's portfolio) is a fund, whatever Plaid types it
+    (it types such a trust ``equity``): a company's shares always have a ticker."""
+    if (
+        not security.get("ticker_symbol")
+        and security.get("type") != "derivative"
+        and security_symbol(security)
+    ):
+        return "MUTUAL_FUND"
+    return SECURITY_TYPES.get(security.get("type") or "", "OTHER")
+
+
 def security_symbol(security: Dict) -> Optional[str]:
     """What the app calls a security: its ticker, else (for a holding Plaid names
     but gives no ticker, such as a target-date trust) its name, marked as one
@@ -246,7 +259,7 @@ def read_investment_transactions(
                     NormalizedTrade(
                         external_id=ext, symbol=symbol, action=action, quantity=quantity,
                         price=price, executed_at=_at(day), commission=fees, source=SOURCE,
-                        security_type=SECURITY_TYPES.get(security.get("type") or "", "OTHER"),
+                        security_type=security_type_of(security),
                         notes=notes,
                     )
                 )
@@ -264,7 +277,7 @@ def read_investment_transactions(
                             external_id=ext + ending, type=money_type, amount=paid,
                             occurred_at=_at(day), symbol=money_symbol,
                             security_type=(
-                                SECURITY_TYPES.get(security.get("type") or "", "OTHER")
+                                security_type_of(security)
                                 if money_symbol else None
                             ),
                             source=SOURCE, notes=name,
@@ -287,7 +300,7 @@ def read_investment_transactions(
                         # So a dividend on shares not traded in the rows read
                         # still goes where those shares belong.
                         security_type=(
-                            SECURITY_TYPES.get(security.get("type") or "", "OTHER")
+                            security_type_of(security)
                             if ticker and not ticker.startswith("CUR:")
                             else None
                         ),
@@ -538,7 +551,7 @@ def read_holdings(account: Dict, holdings: List[Dict], securities: Dict[str, Dic
             NormalizedPosition(
                 symbol=symbol, quantity=quantity, avg_cost=cost,
                 market_price=price * _MULTIPLIER if option else price,
-                security_type=SECURITY_TYPES.get(security.get("type") or "", "OTHER"),
+                security_type=security_type_of(security),
             )
         )
     total = _money((account.get("balances") or {}).get("current")) + moved
@@ -572,7 +585,7 @@ def _plan_day(held: List[Dict], securities: Dict[str, Dict]) -> DayFigures:
             NormalizedPosition(
                 symbol=symbol, quantity=quantity, avg_cost=cost,
                 market_price=price * _MULTIPLIER if option else price,
-                security_type=SECURITY_TYPES.get(security.get("type") or "", "OTHER"),
+                security_type=security_type_of(security),
             )
         )
     return DayFigures(day=max(days) if days else None, positions=positions, cash=cash, total=listed + cash)
