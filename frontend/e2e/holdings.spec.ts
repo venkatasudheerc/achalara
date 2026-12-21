@@ -65,3 +65,12 @@ test('an option contract is priced on its own, and its gain counts the premium r
   await expect(row.getByText('$1.50')).toBeVisible()
   await expect(page.getByText('Priced by the custodian as a group')).toHaveCount(0)
 })
+
+test('a mutual fund is called one, and the type filter offers funds', async ({ page, api }) => {
+  const fund = holding({ symbol: 'ZZIDX', name: null, security_type: 'fund', sector_group: 'fund', sector: null, sector_code: null })
+  signedIn(api).on('GET /api/v1/portal/positions', { ...POSITIONS, positions: [fund] }).on('GET /api/v1/portal/home', HOME)
+  await page.goto(`/home?sel=account%3A${BROKERAGE.id}&view=holdings`)
+  await page.getByRole('button', { name: 'Expand all' }).click()
+  await expect(page.getByRole('row').filter({ hasText: 'ZZIDX' }).getByText('Mutual fund', { exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Mutual funds', exact: true })).toBeVisible()
+})

@@ -269,6 +269,26 @@ def reread_plaid_history(last_four: Optional[str], apply: bool, add_new: bool = 
     return 0
 
 
+def move_named_funds(apply: bool) -> int:
+    """Holdings with no ticker (a plan's trust, a 529's portfolio) are funds: shows those
+    outside an account's Mutual funds strategy; --apply moves them there and rebuilds."""
+    from app.services.fund_placement import repair
+
+    db = SessionLocal()
+    try:
+        result = repair(db, apply)
+    finally:
+        db.close()
+    if not result["moves"]:
+        print("Every holding with no ticker is in its account's Mutual funds strategy.")
+        return 0
+    for item in result["moves"]:
+        print(f"{item['account']}: {', '.join(item['symbols'])} from {item['from']} to {item['to']}"
+              + (" (moved)" if apply else ""))
+    print("Moved and rebuilt." if apply else "Nothing changed. Add --apply to move them and rebuild.")
+    return 0
+
+
 def plaid_securities(client: Optional[str]) -> int:
     """Read only: what Plaid calls each security a login holds (name, type,
     ticker, CUSIP, ISIN) and whether the app reads it. A holding with no ticker
@@ -949,6 +969,11 @@ def main(argv=None) -> int:
     )
     reread.add_argument("--account", help="the account's last four; every linked investment account without it")
     reread.add_argument("--apply", action="store_true")
+    named = commands.add_parser(
+        "move-named-funds",
+        help="holdings with no ticker are funds: show those outside Mutual funds (--apply moves them and rebuilds)",
+    )
+    named.add_argument("--apply", action="store_true")
     reread.add_argument(
         "--add-new", action="store_true",
         help="also add rows Plaid has that are not on file (check first that no custodian's file holds them)",
@@ -1010,6 +1035,8 @@ def main(argv=None) -> int:
         return repair_bank_sweeps(args.apply)
     if args.command == "repair-plan-cash":
         return repair_plan_cash(args.apply)
+    if args.command == "move-named-funds":
+        return move_named_funds(args.apply)
     if args.command == "reread-plaid-history":
         return reread_plaid_history(args.account, args.apply, args.add_new)
     if args.command == "plaid-securities":

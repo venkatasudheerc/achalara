@@ -14,7 +14,7 @@ import { displayName } from '@/features/research/ui'
 
 const TYPES = [
   { value: '', label: 'All' }, { value: 'stock', label: 'Stocks' }, { value: 'etf', label: 'ETFs' },
-  { value: 'option', label: 'Options' }, { value: 'other', label: 'Other' },
+  { value: 'fund', label: 'Mutual funds' }, { value: 'option', label: 'Options' }, { value: 'other', label: 'Other' },
 ] as const
 
 interface Group {

@@ -131,6 +131,7 @@ TYPE_GROUPS: Dict[str, Tuple[str, ...]] = {
     "stock": ("STOCK", "ADR"),
     "etf": ("ETF",),
     "option": ("OPTION",),
+    "fund": ("MUTUAL_FUND",),
 }
 _KNOWN_TYPES = tuple(t for types in TYPE_GROUPS.values() for t in types)
 
@@ -156,6 +157,9 @@ class SleeveRef:
 
 
 def type_group(security_type: Optional[str], symbol: str) -> str:
+    # A holding kept under its name has no ticker: a fund, however its rows were typed.
+    if is_named_symbol(symbol):
+        return "fund"
     for group, types in TYPE_GROUPS.items():
         if security_type in types:
             return group

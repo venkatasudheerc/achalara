@@ -83,7 +83,7 @@ _ACCOUNTS = Query(
     None, description="Limit to these accounts in view (repeat the parameter for each)"
 )
 _STRATEGY = Query(None, description="Limit to one strategy")
-_TYPE = Query(None, pattern="^(stock|etf|option|other)$", alias="type")
+_TYPE = Query(None, pattern="^(stock|etf|option|fund|other)$", alias="type")
 _SYMBOL = Query(None, alias="q", max_length=50, description="Symbol contains")
 _FORMAT = Query("json", pattern="^(json|csv)$", alias="format")
 _CSV_ROW_LIMIT = 10000
