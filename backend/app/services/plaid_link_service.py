@@ -771,6 +771,7 @@ class PlaidLinkService:
             raise PlaidLinkError(502, error.message)
 
         link.cash_balance = figures.cash
+        link.latest_balance = figures.latest
         link.cash_balance_at = datetime.now(timezone.utc)
         link.available_balance = (
             plaid_reader.read_available(plaid) if link.plaid_type == "depository" else None

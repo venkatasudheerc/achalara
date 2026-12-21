@@ -124,6 +124,9 @@ class BrokerageAccount(BaseModel):
     # A bank account's balance with what is pending: what can be spent now
     # (Plaid's ``available``). Shown beside the balance, never recorded.
     available_balance = Column(Numeric(18, 2))
+    # A plan's (401(k), 529) balance when Plaid sends it newer than the holdings:
+    # shown beside the holdings' day, never recorded. None otherwise.
+    latest_balance = Column(Numeric(18, 2))
 
     __table_args__ = (
         UniqueConstraint(

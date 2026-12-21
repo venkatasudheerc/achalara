@@ -539,6 +539,7 @@ Plaid login's access key, kept encrypted.
 | cash_balance | Numeric(18,2) | nullable — cash the source last reported; NULL means cash is not tracked |
 | cash_balance_at | DateTime(tz) | nullable — when that was read |
 | available_balance | Numeric(18,2) | nullable — a bank account's balance with what is pending (Plaid's `available`, what can be spent now); shown beside the balance, never recorded or read by the ledger |
+| latest_balance | Numeric(18,2) | nullable — a plan's (401(k), 529) balance when Plaid sends it different from its holdings' total (newer); set at each refresh, None otherwise. Shown beside the holdings' day as `not_in_holdings` and in the account's value now; never recorded or read by the ledger |
 | persistent_account_id | String(255) | nullable — Plaid: the institution's id for the account that survives a relink |
 | mask | String(4) | nullable — Plaid: the real last four |
 | plaid_type, plaid_subtype | String(30), String(50) | nullable — Plaid: `investment`/`brokerage`, `depository`/`checking`, `credit`/`credit card`, `loan`/`mortgage`, … |

@@ -367,6 +367,7 @@ class PortalService:
             return float(value) if value is not None else None
 
         waiting = pending_activity.totals(pending_activity.for_accounts(self.db, ids))
+        newer = self._newer_balances(ids)
 
         cards = {
             card.account_id: card
@@ -421,6 +422,10 @@ class PortalService:
                 if reported[account.id]
                 else None,
                 "as_of": reported[account.id].as_of_date
+                if reported[account.id]
+                else None,
+                # A plan's newer balance beyond the day's holdings, already in ``value``.
+                "not_in_holdings": self._not_in_holdings(newer.get(account.id), reported[account.id])
                 if reported[account.id]
                 else None,
                 "source": (links[account.id].connection.institution or None)
@@ -581,6 +586,7 @@ class PortalService:
                 values.get(account_id, 0.0)
                 + (balance["options_value"] or 0.0)
                 + (balance["cash_value"] or 0.0)
+                + (balance["not_in_holdings"] or 0.0)
             )
         return values, held["live_prices_at"]
 
@@ -928,6 +934,7 @@ class PortalService:
         record yet is left out.
         """
         balances = []
+        newer = self._newer_balances([r.account.id for r in refs])
         for account_refs in self._by_account(refs):
             account = account_refs[0].account
             latest = self._last_reported(account.id)
@@ -958,6 +965,8 @@ class PortalService:
                     if latest.cash_value is not None
                     else None,
                     "options_value": options_value,
+                    # A plan's newer balance less the day's total: not yet in the holdings.
+                    "not_in_holdings": self._not_in_holdings(newer.get(account.id), latest),
                     # Premiums paid, less premiums received for options written.
                     "options_cost": option_costs.get(account.id)
                     if options_value is not None
@@ -965,6 +974,29 @@ class PortalService:
                 }
             )
         return balances
+
+    def _newer_balances(self, account_ids: Sequence[str]) -> Dict[str, Decimal]:
+        """Each plan's balance Plaid sent newer than its holdings, by account."""
+        if not account_ids:
+            return {}
+        return {
+            link.account_id: link.latest_balance
+            for link in self.db.query(BrokerageAccount).filter(
+                BrokerageAccount.account_id.in_(list(set(account_ids))),
+                BrokerageAccount.status == "mapped",
+                BrokerageAccount.latest_balance.isnot(None),
+            )
+        }
+
+    @staticmethod
+    def _not_in_holdings(newer: Optional[Decimal], day: DailyValuation) -> Optional[float]:
+        """What a plan's newer balance holds beyond the recorded day's total (a
+        contribution, a price move): part of the account now, not yet itemised.
+        None when there is no newer balance or the day already holds it."""
+        if newer is None or day.basis != "observed":
+            return None
+        rest = Decimal(str(newer)) - Decimal(str(day.total_value))
+        return float(rest) if abs(rest) >= Decimal("0.01") else None
 
     @staticmethod
     def _at_live_prices(rows: List[Dict]) -> Optional[datetime]:

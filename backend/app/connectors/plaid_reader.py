@@ -423,6 +423,9 @@ class DayFigures:
     positions: List[NormalizedPosition] = field(default_factory=list)
     cash: Decimal = Decimal(0)
     total: Decimal = Decimal(0)
+    # A plan's balance where it differs from its holdings (Plaid sent it newer):
+    # kept beside the day, never part of it. None for any other account.
+    latest: Optional[Decimal] = None
 
 
 def read_holdings(account: Dict, holdings: List[Dict], securities: Dict[str, Dict]) -> DayFigures:
@@ -448,7 +451,11 @@ def read_holdings(account: Dict, holdings: List[Dict], securities: Dict[str, Dic
     """
     held = [h for h in holdings if h.get("account_id") == account["account_id"]]
     if is_plan(account.get("subtype")):
-        return _plan_day(held, securities)
+        figures = _plan_day(held, securities)
+        current = (account.get("balances") or {}).get("current")
+        if current is not None and abs(_money(current) - figures.total) >= Decimal("0.01"):
+            figures.latest = _money(current)
+        return figures
     positions: List[NormalizedPosition] = []
     days: List[date] = []
     moved = Decimal(0)
