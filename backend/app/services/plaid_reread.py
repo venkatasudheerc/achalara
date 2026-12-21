@@ -20,6 +20,7 @@ from __future__ import annotations
 
 from collections import Counter
 from datetime import date, timedelta
+from decimal import Decimal
 from typing import Dict, List, Optional
 
 from sqlalchemy.orm import Session
@@ -69,7 +70,9 @@ def reread(
             r for r in history.get("investment_transactions", [])
             if r.get("account_id") == link.external_account_ref
         ]
-        batch = plaid_reader.read_investment_transactions(rows, securities)
+        batch = plaid_reader.read_investment_transactions(
+            rows, securities, plan=plaid_reader.is_plan(link.plaid_subtype)
+        )
         stored = {
             row.source_activity_id: row
             for row in db.query(BrokerageActivity).filter(BrokerageActivity.brokerage_account_id == link.id)
@@ -78,13 +81,25 @@ def reread(
         new_rows: List[Dict] = []
         for raw in batch.raw:
             before = stored.get(raw.source_id)
-            if before is None:
+            purchase = stored.get(plaid_reader.purchase_of(raw.source_id))
+            if before is None and purchase is not None:
+                # The money row a purchase on file now comes with (a plan's contribution
+                # or reinvested dividend): a new reading of a row on file, not a new row.
+                # A purchase the custodian's file holds keeps none, so it is no change.
+                if not _kept(purchase.outcome, "trade"):
+                    changed[("none", f"{raw.outcome} (its money)", raw.symbol or "")] += 1
+            elif before is None:
                 new_rows.append(
                     {"date": raw.occurred_on, "type": raw.type, "symbol": raw.symbol or "",
                      "outcome": raw.outcome, "cash": raw.cash_amount}
                 )
-            elif before.outcome != raw.outcome and not _kept(before.outcome, raw.outcome):
+            elif _kept(before.outcome, raw.outcome):
+                continue
+            elif before.outcome != raw.outcome:
                 changed[(before.outcome, raw.outcome, raw.symbol or "")] += 1
+            elif Decimal(str(before.cash_amount or 0)) != Decimal(str(raw.cash_amount or 0)):
+                changed[(f"{before.outcome}, cash {before.cash_amount}", f"cash {raw.cash_amount}",
+                         raw.symbol or "")] += 1
         account = db.get(Account, link.account_id)
         shown.append(
             {
@@ -107,11 +122,15 @@ def reread(
 
 def _on_file(batch, stored_ids: set):
     """The batch cut to rows already on file: their trades, cash and source rows."""
+    def on_file(source_id: str) -> bool:
+        # A purchase's money row is on file when its purchase is.
+        return source_id in stored_ids or plaid_reader.purchase_of(source_id) in stored_ids
+
     return batch.model_copy(
         update={
-            "trades": [t for t in batch.trades if t.external_id in stored_ids],
-            "cash": [c for c in batch.cash if c.external_id in stored_ids],
-            "raw": [r for r in batch.raw if r.source_id in stored_ids],
+            "trades": [t for t in batch.trades if on_file(t.external_id)],
+            "cash": [c for c in batch.cash if on_file(c.external_id)],
+            "raw": [r for r in batch.raw if on_file(r.source_id)],
         }
     )
 

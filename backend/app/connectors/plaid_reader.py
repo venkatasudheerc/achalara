@@ -157,11 +157,38 @@ def option_symbol(security: Dict) -> Optional[str]:
 # ----------------------------------------------------------------------
 
 
+# A plan's purchase that brings its own money: a contribution, or a dividend paid
+# and reinvested. Plaid sends it as one purchase row; it is stored as that row and
+# a companion row for the money, under the purchase's id and one of these endings.
+MONEY_IN = ":in"
+INCOME = ":income"
+
+
+def companions(source_id: str) -> List[str]:
+    """The ids a purchase's companion money row can have."""
+    return [source_id + MONEY_IN, source_id + INCOME]
+
+
+def purchase_of(source_id: str) -> str:
+    """The purchase a companion money row belongs to (itself for any other row)."""
+    for ending in (MONEY_IN, INCOME):
+        if source_id.endswith(ending):
+            return source_id[: -len(ending)]
+    return source_id
+
+
 def read_investment_transactions(
-    rows: List[Dict], securities: Dict[str, Dict], after: Optional[date] = None
+    rows: List[Dict], securities: Dict[str, Dict], after: Optional[date] = None,
+    plan: bool = False,
 ) -> ActivityBatch:
     """One account's investment transactions as trades and cash rows. Rows dated
-    on or before ``after`` are left out (already on file from another source)."""
+    on or before ``after`` are left out (already on file from another source).
+
+    In a plan (``plan``: a 401(k) or 529, which holds no cash), Plaid sends a
+    contribution and a reinvested dividend as one purchase each. Each is read as
+    the purchase and a companion money row (``MONEY_IN``: a contribution, money
+    from outside; ``INCOME``: a dividend or interest), so its cash nets to nothing
+    and the money is counted for what it is, as the custodian's own file does."""
     trades: List[NormalizedTrade] = []
     cash: List[NormalizedCashActivity] = []
     raw: List[RawActivity] = []
@@ -185,6 +212,7 @@ def read_investment_transactions(
             continue
         ext = ID_PREFIX + str(t["investment_transaction_id"])
         outcome, external, cash_amount = "skipped:unrecognized", False, Decimal(0)
+        companion: Optional[RawActivity] = None
 
         if name.startswith(("Sweep in", "Sweep out")) or (
             kind in ("buy", "sell") and is_cash_security
@@ -223,6 +251,30 @@ def read_investment_transactions(
                     )
                 )
                 outcome, cash_amount = "trade", holder
+                if plan and kind == "buy" and not option and (subtype == "contribution" or reinvest):
+                    paid = -holder  # what came in and bought the shares
+                    if subtype == "contribution":
+                        ending, money_type, from_outside, money_symbol = MONEY_IN, "CONTRIBUTION", True, None
+                    else:
+                        ending = INCOME
+                        money_type = "INTEREST" if "interest" in subtype else "DIVIDEND"
+                        from_outside, money_symbol = False, symbol
+                    cash.append(
+                        NormalizedCashActivity(
+                            external_id=ext + ending, type=money_type, amount=paid,
+                            occurred_at=_at(day), symbol=money_symbol,
+                            security_type=(
+                                SECURITY_TYPES.get(security.get("type") or "", "OTHER")
+                                if money_symbol else None
+                            ),
+                            source=SOURCE, notes=name,
+                        )
+                    )
+                    companion = RawActivity(
+                        source_id=ext + ending, type=f"PLAID {subtype} money".upper()[:50],
+                        occurred_on=day, symbol=ticker, outcome="cash", cash_amount=paid,
+                        is_external_flow=from_outside, payload=t,
+                    )
         elif kind in ("cash", "fee", "transfer") and subtype in _CASH_SUBTYPES:
             cash_type, external = _CASH_SUBTYPES[subtype]
             if is_cash_security and cash_type in ("DIVIDEND", "INTEREST") and reinvest:
@@ -253,6 +305,8 @@ def read_investment_transactions(
                 is_external_flow=external, payload=t,
             )
         )
+        if companion is not None:
+            raw.append(companion)
 
     return _drop_internal_transfers(
         ActivityBatch(trades=trades, cash=cash, raw=raw, skipped=dict(skipped),

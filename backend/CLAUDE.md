@@ -682,7 +682,18 @@ its accounts are `brokerage_accounts` rows. Rules:
   activity. **A sweep is a buy or sale of the account's own cash fund only** (`is_cash_holding`,
   the test the holdings reader makes): a money-market fund held as an investment (a 401(k)'s,
   which Plaid types a mutual fund and marks `is_cash_equivalent`) is a holding, and its buys,
-  sales and reinvested dividends are trades. Read as sweeps, its "Fund to Fund Out" sales were
+  sales and reinvested dividends are trades. **A plan's contribution or reinvested dividend
+  is the money and the purchase** (`read_investment_transactions(plan=True)`, callers pass
+  `is_plan`): Plaid sends each as one purchase row, where a brokerage account gets a separate
+  dividend row and the custodian's file a "Funds received" or "Dividend" row. Each such row is
+  stored with a companion money row under the purchase's id plus `plaid_reader.MONEY_IN`
+  (`:in`, a contribution, money from outside) or `INCOME` (`:income`, a dividend or interest,
+  named for its fund), so its cash nets to nothing and a contribution counts as money added,
+  never as a gain. A purchase the custodian's file already holds keeps no money row either
+  (`ConnectionService._ingest` marks both as the file's). Read alone, the purchase looked like
+  cash spent that never came in, and a plan's cash check failed on the first one after its
+  recorded days began. `reread-plaid-history` reports a purchase on file that gains its money
+  row, and a row whose cash reading changed, as a change. Read as sweeps, its "Fund to Fund Out" sales were
   lost while the purchases they paid for counted, so its shares never went down and the account
   seemed to spend cash it never had. `python -m app.cli reread-plaid-history [--account 5678]
   [--apply]` (`services/plaid_reread.py`) asks Plaid for an investment account's whole history
