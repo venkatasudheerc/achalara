@@ -45,7 +45,8 @@ function AccountsTable({ rows, ytd, seenBy }: {
                 </td>
                 <td className={td}>{k.label}</td>
                 <td className={tdNum}>{a.value == null ? '—' : formatCurrency(a.value)}</td>
-                <td className={tdNum}>{a.cash == null || a.owed ? '—' : formatCurrency(a.cash)}</td>
+                {/* A bank account's balance is its cash: the latest one read, as its value is. */}
+                <td className={tdNum}>{a.owed ? '—' : a.balance_at ? formatCurrency(a.value) : a.cash == null ? '—' : formatCurrency(a.cash)}</td>
                 <td className={`${tdNum} ${tone(year?.twr_pct)}`}>{year?.twr_pct == null ? '—' : formatPercent(year.twr_pct)}</td>
                 <td className={`${td} text-[14px] text-stone`}>
                   {a.source ?? '—'}{a.as_of ? `, ${formatDate(a.as_of)}` : ''}
