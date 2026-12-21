@@ -171,7 +171,9 @@ class PlaidRefreshService:
                     r for r in history.get("investment_transactions", [])
                     if r.get("account_id") == link.external_account_ref
                 ]
-                batch = plaid_reader.read_investment_transactions(rows, securities)
+                batch = plaid_reader.read_investment_transactions(
+                    rows, securities, plan=plaid_reader.is_plan(link.plaid_subtype)
+                )
                 figures = plaid_reader.read_holdings(
                     plaid, held.get("holdings", []),
                     {s["security_id"]: s for s in held.get("securities", [])},

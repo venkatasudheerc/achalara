@@ -17,6 +17,7 @@ from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.connectors.models import is_option_symbol
+from app.connectors import plaid_reader
 from app.models.brokerage_connection import BrokerageAccount, BrokerageActivity
 from app.models.position import Position
 from app.models.sleeve import Sleeve
@@ -101,6 +102,17 @@ class ConnectionService:
             result["duplicates"] += ingest["duplicates"]
             twins.extend(ingest.get("report_twins") or [])
             touched(sleeve_id, ingest["earliest_trade_date"])
+
+        # A purchase the custodian's file already holds keeps none of its own money
+        # row either (a plan's contribution or reinvested dividend): the file's
+        # "Funds received" or "Dividend" row counts it.
+        companion_twins = {c for t in twins for c in plaid_reader.companions(t)}
+        if companion_twins:
+            cash_by_sleeve = {
+                sleeve_id: [a for a in activities if a.external_id not in companion_twins]
+                for sleeve_id, activities in cash_by_sleeve.items()
+            }
+        twins.extend(companion_twins)
 
         cash_service = CashActivityService(self.db)
         for sleeve_id, activities in cash_by_sleeve.items():
