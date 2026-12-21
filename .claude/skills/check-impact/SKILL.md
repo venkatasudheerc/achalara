@@ -42,6 +42,32 @@ account again, and each fix looks like the last one failed. Before proposing any
   account whose first recorded day is recent hides earlier rows, and a row that posts later can
   undo it. Say which days the checks compared, and what is still unread.
 
+## 0b. The institution's figure is newer than the record
+
+Plaid often has a newer figure than the daily record holds: a bank or card balance read
+since the last recorded day (days are recorded on market-day mornings only), a plan's
+balance a day ahead of its holdings, a sale or assignment in the holdings before its
+transaction arrives. The screen must agree with the institution; the record must stay true
+to its own days. Keep the two apart:
+
+- **The value now is the institution's latest figure.** Show what it reports today (the
+  headline, the rail, net worth), never an older recorded day that lags it.
+- **The difference is said, never folded in.** Keep the newer figure beside the record
+  (`brokerage_accounts.cash_balance` with `balance_at`, `latest_balance` with
+  `not_in_holdings`, pending rows) and say on screen what it is and when it was read ("Balance
+  as <bank> reported it on <date> at <time>", "Includes $X … its holdings of <date> don't list
+  yet"). Every total built from it (a tile, a cash column, Analysis) either adds the same
+  difference or says it leaves it out, so no two figures on screen disagree silently.
+- **Never write it into the record.** Recorded days, returns, the ledger, the opening and the
+  health checks stay on the days the institution reported. Never turn the gap into cash, a
+  gain or a made-up holding; it clears by itself when the holdings or transactions catch up.
+- **Count nothing twice.** A newer total already holds the day's price move and new money;
+  anything else priced live must come off the difference (`PortalService.positions`' live move).
+- **A gap from timing is not a missing transaction.** Before reading a difference as history
+  missing, ask whether the institution has simply moved on (an expiry or assignment the feed
+  has not sent yet, a payday not yet recorded). Say so, and say what will close it (the next
+  refresh, or a custodian's file when the feed sends such rows without a symbol).
+
 ## 1. Say what changed
 
 ```sh
