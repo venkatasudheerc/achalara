@@ -7853,6 +7853,11 @@ components:
           type: number
           nullable: true
           description: A plan (401(k), 529) whose balance Plaid sent newer than its holdings - the difference, included in value, not yet in the holdings of as_of.
+        balance_at:
+          type: string
+          format: date-time
+          nullable: true
+          description: A bank, card or loan account - when the balance in value was read (the latest refresh). Its recorded days (as_of) can be days behind. Null for other accounts.
         source:
           type: string
           nullable: true
@@ -7902,6 +7907,7 @@ components:
       - cash
       - as_of
       - not_in_holdings
+      - balance_at
       - source
       - synced_at
       - card

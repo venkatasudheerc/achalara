@@ -296,7 +296,10 @@ Live tests must stay **read-only** and never loop a third-party API.
   from the brokerage's account name: taxable, retirement, kids, cash; a name that says nothing is
   taxable), its **value now** (`PortalService.live_values`, worked out exactly as the Holdings
   view's account tile: holdings at live prices, options and cash as the custodian last reported
-  them, so the rail and the tile always agree), the custodian's last reported total
+  them, so the rail and the tile always agree; **a bank, card or loan account's is the balance
+  the latest refresh read**, `brokerage_accounts.cash_balance`, with `balance_at` saying when
+  (`PortalService._latest_balance`, Plaid types `depository`, `credit`, `loan`): its recorded days
+  come only on market-day mornings and can be days behind, and its record is untouched), the custodian's last reported total
   (`recorded_value`) and cash with its day (`as_of`, the last *observed* row), and its source and
   last sync (`brokerage_accounts`). Bank, card, loan and property kinds come with Plaid.
 - `GET /portal/connections` (`PortalService.connections`) is where the viewer's figures come

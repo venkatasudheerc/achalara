@@ -127,6 +127,10 @@ MAX_PERIOD_ROWS = 400
 MAX_VALUE_POINTS = 400
 
 # How a trade's security type is grouped for the portal's Type filter.
+# Plaid's account types whose figure is a balance alone: banks, cash management
+# accounts, cards and loans. Their value now is the latest balance read.
+BALANCE_TYPES = ("depository", "credit", "loan")
+
 TYPE_GROUPS: Dict[str, Tuple[str, ...]] = {
     "stock": ("STOCK", "ADR"),
     "etf": ("ETF",),
@@ -416,7 +420,13 @@ class PortalService:
                 else None,
                 # How far its record can be trusted; screens and nudges read it.
                 "health": account_health(self.db, account),
-                "value": live.get(account.id),
+                # A bank or card account moves daily and holds nothing to price: its
+                # value now is the balance the latest refresh read (stored signed, a
+                # card's negative), not its last recorded day, which can be days behind.
+                "value": self._latest_balance(links.get(account.id), live.get(account.id)),
+                "balance_at": links[account.id].cash_balance_at
+                if self._latest_balance(links.get(account.id), None) is not None
+                else None,
                 "priced_at": priced_at,
                 "recorded_value": money(reported[account.id].total_value)
                 if reported[account.id]
@@ -991,6 +1001,14 @@ class PortalService:
                 }
             )
         return balances
+
+    @staticmethod
+    def _latest_balance(link: Optional[BrokerageAccount], otherwise: Optional[float]) -> Optional[float]:
+        """A bank, card or loan account's balance as the latest refresh read it, or
+        ``otherwise`` for any other account (or one never refreshed)."""
+        if link is None or link.plaid_type not in BALANCE_TYPES or link.cash_balance is None:
+            return otherwise
+        return float(link.cash_balance)
 
     def _newer_balances(self, account_ids: Sequence[str]) -> Dict[str, Decimal]:
         """Each plan's balance Plaid sent newer than its holdings, by account."""

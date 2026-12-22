@@ -97,6 +97,9 @@ export function DashboardView({ accounts, selection, lead, onKind, onGo, onUpdat
   const allCash = accounts.every((a) => !INVESTED.includes(a.kind))
   const latest = accounts.map((a) => a.as_of).filter(Boolean).sort().pop()
   const priced = accounts.map((a) => a.priced_at).filter(Boolean).sort().shift()
+  // Banks and cards are worth the balance the latest refresh read; say when that was,
+  // the oldest of them, since their recorded days can be several days behind it.
+  const balanceAt = allCash ? accounts.map((a) => a.balance_at).filter(Boolean).sort().shift() : undefined
 
   const incomplete = accounts.filter((a) => a.health?.state === 'incomplete')
 
@@ -133,8 +136,12 @@ export function DashboardView({ accounts, selection, lead, onKind, onGo, onUpdat
       <section aria-label="Summary" className="flex flex-col gap-[10px]">
         <span className="text-[14px] text-stone flex flex-wrap items-center gap-x-[10px] gap-y-[4px]">
           <span>
-            {priced ? `At prices of ${formatTime(priced)}` : 'At the last reported prices'}
-            {latest ? ` · holdings and cash as ${one?.source ?? 'your institution'} reported them on ${formatDate(latest)}` : ''}
+            {balanceAt
+              ? `${accounts.length === 1 ? 'Balance' : 'Balances'} as ${one?.source ?? 'your bank'} reported ${accounts.length === 1 ? 'it' : 'them'} on ${formatDate(balanceAt)} at ${formatTime(balanceAt)}`
+              : <>
+                  {priced ? `At prices of ${formatTime(priced)}` : 'At the last reported prices'}
+                  {latest ? ` · holdings and cash as ${one?.source ?? 'your institution'} reported them on ${formatDate(latest)}` : ''}
+                </>}
           </span>
           {accounts.some((a) => !a.shared && a.source) && <RefreshNow />}
         </span>

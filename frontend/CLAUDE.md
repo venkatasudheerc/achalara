@@ -116,7 +116,9 @@ phone a bottom bar (Home, Plan, Tax, Research, More). `LandingPage` is an **acco
   history), with "Update from a file" for the owner and "<Name> can repair it" for a shared account.
   Each account's figure, and every total built from them (the rail, the Dashboard's headline and
   kind tiles, the Accounts view), is `account.value`: the account now, exactly as the Holdings
-  view's tile adds it up, so the two never disagree. The Dashboard says both clocks: the live
+  view's tile adds it up, so the two never disagree; for a bank or card account it is the balance the
+  latest refresh read, and a Dashboard of such accounts says when ("Balance as <bank> reported it on
+  <date> at <time>", `balance_at`) in place of the two clocks. The Dashboard says both clocks: the live
   prices' time (`priced_at`) and the day the custodian last reported holdings and cash (`as_of`),
   with **Refresh** beside them when the viewer owns a linked account (`usePlaidRefresh`; it says
   "Updated just now", "Already up to date" or "Sign in again first").
