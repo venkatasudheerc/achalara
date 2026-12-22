@@ -706,7 +706,14 @@ its accounts are `brokerage_accounts` rows. Rules:
   (`ConnectionService._ingest` marks both as the file's). Read alone, the purchase looked like
   cash spent that never came in, and a plan's cash check failed on the first one after its
   recorded days began. `reread-plaid-history` reports a purchase on file that gains its money
-  row, and a row whose cash reading changed, as a change. Read as sweeps, its "Fund to Fund Out" sales were
+  row, a row whose cash reading changed, and a cash row whose type reads differently (a fee that is
+  margin interest), as a change. **Vanguard's own name for a cash or fee row says what it is**
+  (`plaid_reader._CASH_NAMES`, the names its activity report uses): it sends margin interest and
+  tax withheld as "miscellaneous fee" ("Interest charge", "Withholding") and a fee credited back as
+  "interest" ("Fee"), so these are read as margin interest, tax withheld and a fee, as the file
+  reads them; money moved in or out is never retyped by its name. A cash row already on file read
+  again under its own id takes the new type (`CashActivityService.ingest`); its amount and day stay
+  as stored. Read as sweeps, its "Fund to Fund Out" sales were
   lost while the purchases they paid for counted, so its shares never went down and the account
   seemed to spend cash it never had. `python -m app.cli reread-plaid-history [--account 5678]
   [--apply]` (`services/plaid_reread.py`) asks Plaid for an investment account's whole history

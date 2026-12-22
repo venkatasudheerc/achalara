@@ -28,6 +28,8 @@ from sqlalchemy.orm import Session
 from app.connectors import plaid_reader
 from app.models.account import Account
 from app.models.brokerage_connection import BrokerageAccount, BrokerageActivity, BrokerageConnection
+from app.models.cash_activity import CashActivity
+from app.models.sleeve import Sleeve
 from app.services.plaid_link_service import HISTORY_DAYS, PlaidLinkService
 
 
@@ -100,6 +102,20 @@ def reread(
             elif Decimal(str(before.cash_amount or 0)) != Decimal(str(raw.cash_amount or 0)):
                 changed[(f"{before.outcome}, cash {before.cash_amount}", f"cash {raw.cash_amount}",
                          raw.symbol or "")] += 1
+        # A cash row on file whose type reads differently now (a fee that is
+        # margin interest): same outcome and cash, so only its type tells.
+        types = dict(
+            db.query(CashActivity.external_id, CashActivity.type)
+            .join(Sleeve, Sleeve.id == CashActivity.sleeve_id)
+            .filter(
+                Sleeve.account_id == link.account_id,
+                CashActivity.external_id.in_([c.external_id for c in batch.cash]),
+            )
+        ) if batch.cash else {}
+        for row in batch.cash:
+            was = types.get(row.external_id)
+            if was is not None and was != row.type:
+                changed[(f"cash as {was}", f"cash as {row.type}", row.symbol or "")] += 1
         account = db.get(Account, link.account_id)
         shown.append(
             {

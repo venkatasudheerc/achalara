@@ -85,6 +85,15 @@ _CASH_SUBTYPES = {
     "send": ("TRANSFER", True),
     "request": ("TRANSFER", True),
 }
+# Vanguard files some rows under a subtype that is not what they are (margin
+# interest and tax withheld arrive as "miscellaneous fee", a fee credit as
+# "interest"); its own name for the row, the one its activity report uses
+# (``vanguard_report.CASH_KINDS``), says what it is.
+_CASH_NAMES = {
+    "Interest charge": MARGIN_INTEREST,
+    "Withholding": "WITHHOLDING",
+    "Fee": "FEE",
+}
 _REINVEST = ("reinvestment",)  # "dividend reinvestment", "interest reinvestment", …
 _EVENTS = {"assignment": ASSIGNMENT_NOTE, "expire": EXPIRY_NOTE}
 
@@ -290,6 +299,8 @@ def read_investment_transactions(
                     )
         elif kind in ("cash", "fee", "transfer") and subtype in _CASH_SUBTYPES:
             cash_type, external = _CASH_SUBTYPES[subtype]
+            if not external:
+                cash_type = _CASH_NAMES.get(name.strip(), cash_type)
             if is_cash_security and cash_type in ("DIVIDEND", "INTEREST") and reinvest:
                 outcome = SWEEP
             else:
