@@ -7806,6 +7806,14 @@ components:
           type: boolean
           default: false
           description: A card or loan, whose value is what is owed (negative)
+        tax_treatment:
+          type: string
+          enum: [taxable, deferred, tax_free]
+          nullable: true
+          description: >-
+            How it is taxed: what it earns each year (taxable), only when money is taken out
+            (deferred), or not at all (tax_free). From the institution's subtype, else the kind
+            and name; none for a card or loan.
         institution:
           type: string
           nullable: true
@@ -7895,6 +7903,7 @@ components:
       - display_name
       - number_last4
       - owed
+      - tax_treatment
       - institution
       - owners
       - held_for

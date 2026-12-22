@@ -8,7 +8,8 @@ from __future__ import annotations
 from datetime import date
 from typing import Callable, Dict, List, Optional, Sequence
 
-from app.services.account_kind import CASH, CHECKING, INVESTED, SAVINGS, TAXABLE
+from app.services.account_kind import CASH, CHECKING, INVESTED, SAVINGS
+from app.services.account_tax import TAXABLE as TAXABLE_TREATMENT
 
 CASH_LIKE = (CASH, CHECKING, SAVINGS)
 
@@ -40,6 +41,12 @@ class Context:
     @property
     def invested(self) -> List[Dict]:
         return self.of_kind(*INVESTED)
+
+    @property
+    def taxed(self) -> List[Dict]:
+        """Investment accounts whose gains are taxed each year, a custodial
+        account's included and a 529's or a retirement account's not."""
+        return [a for a in self.invested if a.get("tax_treatment") == TAXABLE_TREATMENT]
 
     @property
     def assets(self) -> float:
@@ -92,7 +99,7 @@ class Context:
         """Wash-sale losses and shares turning long-term, for taxable accounts
         only: a retirement account's lots are not taxed when sold."""
         if self._tax is None:
-            ids = [a["id"] for a in self.of_kind(TAXABLE)]
+            ids = [a["id"] for a in self.taxed]
             self._tax = (
                 self._narrowed(ids).tax_facts(self.today)
                 if ids

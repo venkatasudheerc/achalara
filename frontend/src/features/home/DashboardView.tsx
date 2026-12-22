@@ -16,6 +16,13 @@ import { InsightTiles } from './InsightTiles'
 
 type Chart = 'balances' | 'activity' | 'returns'
 
+// How an account is taxed, in words (PortalAccount.tax_treatment).
+const TAXED: Record<NonNullable<PortalAccount['tax_treatment']>, string> = {
+  taxable: 'Each year, on what it earns',
+  deferred: 'Only when money is taken out',
+  tax_free: 'Not taxed when used for its purpose',
+}
+
 const isoDaysAgo = (days: number) => {
   const d = new Date()
   d.setDate(d.getDate() - days)
@@ -274,6 +281,9 @@ export function DashboardView({ accounts, selection, lead, onKind, onGo, onUpdat
               </dd>
             </div>
             <div><dt className="text-[13px] text-stone">Kind</dt><dd>{KINDS.find((k) => k.kind === one.kind)?.label}</dd></div>
+            {one.tax_treatment ? (
+              <div><dt className="text-[13px] text-stone">Taxed</dt><dd>{TAXED[one.tax_treatment]}</dd></div>
+            ) : null}
             <div><dt className="text-[13px] text-stone">Cash in it</dt><dd className="tabular-nums">{one.cash == null ? '—' : formatCurrency(one.cash)}</dd></div>
             <div><dt className="text-[13px] text-stone">Figures from</dt><dd>{one.source ?? 'Entered by hand'}{one.synced_at ? `, last synced ${formatDate(one.synced_at)}` : ''}</dd></div>
             <div className="sm:col-span-2 border-t border-line pt-[10px]">

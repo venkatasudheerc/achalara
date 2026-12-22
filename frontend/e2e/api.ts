@@ -72,7 +72,7 @@ export const ME: MeResponse = {
 export function account(over: Partial<PortalAccount> & Pick<PortalAccount, 'id' | 'name'>): PortalAccount {
   return {
     client_id: 'client-1', number_last4: '1234', shared: false, owner_name: 'Pat Example',
-    kind: 'taxable', owed: false, institution: 'Example Brokerage',
+    kind: 'taxable', owed: false, tax_treatment: 'taxable', institution: 'Example Brokerage',
     needs_sign_in: false, login_id: null, health: { state: 'complete', reasons: [], download_from: null },
     value: 0, priced_at: '2026-03-02T15:30:00Z', recorded_value: 0, cash: 0, as_of: '2026-02-27',
     source: 'plaid', synced_at: '2026-03-02T11:30:00Z', sleeves: [],

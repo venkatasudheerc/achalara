@@ -14,11 +14,16 @@ NOW = datetime(2026, 11, 15, 9, 0, tzinfo=timezone.utc)
 COMPLETE = {"state": "complete", "reasons": [], "download_from": None}
 
 
+# What account_tax gives each kind when the institution's subtype says nothing.
+TREATMENT = {"retirement": "deferred", "kids": "taxable"}
+
+
 def account(id, kind, value, **more):
     owed = kind in ("credit_card", "mortgage", "car_loan", "loan")
     return {
         "id": id, "name": id, "display_name": None, "number_last4": None, "kind": kind,
-        "owed": owed, "value": value, "cash": None, "shared": False, "owner_name": "Pat Example",
+        "owed": owed, "tax_treatment": None if owed else TREATMENT.get(kind, "taxable"),
+        "value": value, "cash": None, "shared": False, "owner_name": "Pat Example",
         "health": COMPLETE, "as_of": TODAY, "card": None, **more,
     }
 
@@ -249,6 +254,17 @@ def test_tax_facts_read_taxable_accounts_only_and_only_what_is_near():
     # With only a retirement account in view there is nothing to tax.
     only_ira = run(Stub([ira], home=home()))["insights"]
     assert not {"turning_long_term", "carried_losses"} & set(keys(only_ira))
+
+
+def test_a_custodial_account_is_taxed_and_a_529_is_not_though_both_are_for_kids():
+    tax = {"carried_losses": 900.0, "turning_long_term": []}
+    utma = account("UTMA", "kids", 40000, cash=0)  # taxed each year, to the minor
+    college = account("529", "kids", 40000, cash=0, tax_treatment="tax_free")
+    found = run(Stub([utma, college], home=home(), tax=tax))["insights"]
+    [carried] = [f for f in found if f["rule"] == "carried_losses"]
+    assert carried["account_ids"] == ["UTMA"]
+    only_529 = run(Stub([college], home=home(), tax=tax))["insights"]
+    assert "carried_losses" not in keys(only_529)
 
 
 # -- the checks ---------------------------------------------------------------
