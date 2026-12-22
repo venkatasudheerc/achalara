@@ -187,6 +187,8 @@ phone a bottom bar (Home, Plan, Tax, Research, More). `LandingPage` is an **acco
   feeds with kind, value and record health. **Check for new accounts** (one button, `usePlaidDiscover().all`) checks all the viewer's own logins; a card whose login has accounts waiting (`waiting_accounts`) says so with **Review**, which opens `AddAccountDialog` with `review` set: it checks that login and offers only the accounts not yet added (already linked ones stay as they are), and when nothing is new offers "Share another account at <institution>" (Plaid update mode with account selection, `select_accounts`). **Sign in again** (`usePlaidRepair`) on the viewer's
   own login only; another's reads "<Name>'s login · <Name> signs in to it". "+ Connect another
   institution" opens `AddAccountDialog`. Read-only otherwise; a staff preview sees the same.
+- **About this account** says how it is taxed (`tax_treatment`: "Each year, on what it earns",
+  "Only when money is taken out", "Not taxed when used for its purpose"); a card or loan has no such line.
 - **An account's own name** (`AccountNameEditor`, the same `PATCH` with `display_name`): the
   owner (or a staff preview) renames an account in "About this account" and on Family; the
   custodian's name stays beneath in small text. `accountName` (`selection.ts`), `accountLabel`

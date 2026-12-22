@@ -27,6 +27,7 @@ from app.models.security_sector import SecuritySector
 from app.models.sleeve import Sleeve
 from app.models.trade import Trade
 from app.services import benchmarks, pending_activity
+from app.services.account_tax import tax_treatment
 from app.services.account_kind import OWED, kind_of
 from app.services.auth_service import AuthService, display_name, last_four
 from app.services.corporate_actions import ASSIGNMENT_NOTE, EXPIRY_NOTE, option_event
@@ -403,6 +404,9 @@ class PortalService:
                 **self._account_fields(account, shared),
                 "kind": kind_of(account),
                 "owed": kind_of(account) in OWED,
+                "tax_treatment": tax_treatment(
+                    account, links[account.id].plaid_subtype if account.id in links else None
+                ),
                 "institution": account.institution,
                 "owners": [
                     {"id": o.id, "name": o.name}

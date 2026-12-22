@@ -88,7 +88,7 @@ class TurningLongTerm(Rule):
             detail="Shares held for a year are taxed as long-term when sold."
                    + (f" {len(rest)} more pass a year within {LONG_TERM_WITHIN_DAYS} days." if rest else ""),
             foot="From your trade history",
-            account_ids=[a["id"] for a in ctx.of_kind("taxable")],
+            account_ids=[a["id"] for a in ctx.taxed],
         )]
 
 
@@ -106,5 +106,5 @@ class CarriedLosses(Rule):
             detail="Wash-sale losses sitting in the cost of shares you still hold. "
                    "They count when those shares are sold.",
             foot="From your trade history",
-            account_ids=[a["id"] for a in ctx.of_kind("taxable")],
+            account_ids=[a["id"] for a in ctx.taxed],
         )]

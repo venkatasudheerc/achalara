@@ -1,6 +1,6 @@
 """Client portal schemas. Percentages are decimal fractions (0.05 = 5%)."""
 from datetime import date, datetime
-from typing import List, Optional
+from typing import List, Literal, Optional
 
 from pydantic import BaseModel, Field
 
@@ -96,6 +96,8 @@ class PortalAccount(BaseModel):
     # mortgage | car_loan | loan: chosen when added, else read from its name
     kind: str
     owed: bool = False  # a card or loan: its value is what is owed, negative
+    # taxable | deferred | tax_free (account_tax.py); None for a card or loan
+    tax_treatment: Optional[Literal["taxable", "deferred", "tax_free"]] = None
     institution: Optional[str] = None
     # Every owner (joint accounts have several), and the minor it is held for.
     owners: List["AccountPerson"] = []

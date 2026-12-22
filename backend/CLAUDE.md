@@ -174,6 +174,7 @@ Request flow: **route → service → ORM model**. Routes are registered in `app
 | `app/services/market_pattern_copy.py`   | The daily copy of the S&P 500's record for this week and month, read by the market tile |
 | `app/services/portal_service.py`        | The client portal's views over every account a client may see, row by sleeve            |
 | `app/services/account_kind.py`          | An account's kind (taxable, retirement, kids, cash), read from the brokerage's account name |
+| `app/services/account_tax.py`           | How an account is taxed (`taxable`, `deferred`, `tax_free`, none for a card or loan): Plaid's subtype, else the kind and name |
 | `app/services/account_group_service.py` | A client's own named groups of accounts ("My groups")                                    |
 | `app/services/sharing_service.py`       | Owners, shares, hand-over to a minor, the Manage Access view                                   |
 | `tests/conftest.py`                     | Shared fixtures (DB session, `TestClient`)                                              |
@@ -302,6 +303,12 @@ Live tests must stay **read-only** and never loop a third-party API.
   come only on market-day mornings and can be days behind, and its record is untouched), the custodian's last reported total
   (`recorded_value`) and cash with its day (`as_of`, the last *observed* row), and its source and
   last sync (`brokerage_accounts`). Bank, card, loan and property kinds come with Plaid.
+  **How it is taxed is not its kind** (`tax_treatment`, `services/account_tax.py`): `taxable` (what it
+  earns is taxed each year: an ordinary investment account, a custodial UTMA, a bank account's
+  interest), `deferred` (taxed when money is taken out: a 401(k), a traditional IRA) or `tax_free`
+  (a Roth, a 529, an HSA); none for a card or loan. Plaid's subtype decides where it names a rule
+  (`_BY_SUBTYPE`; "brokerage" names none), else the kind and the account's name. A 529 and a UTMA are
+  both "kids" and are taxed differently, so every tax figure reads this, never the kind.
 - `GET /portal/connections` (`PortalService.connections`) is where the viewer's figures come
   from: the viewer's own Plaid logins (even one feeding nothing yet) and, read-only (`own`
   false), another's login (a spouse's, a minor's, a shared account's owner's) that feeds an
@@ -332,7 +339,8 @@ Live tests must stay **read-only** and never loop a third-party API.
   (`market_facts.rose_sentence`, the same words as the market tile) followed by "That is what
   happened, not what will." **It never says to invest**: seasonality is a weak signal and the
   rule above is no advice wording. `Context` reads holdings and tax facts only when a rule asks
-  (`PortalService.tax_facts` is for taxable accounts only). Nothing in `perf` or `md` reads it.
+  (`PortalService.tax_facts` is for investment accounts taxed each year, `Context.taxed`: a UTMA's
+  included, a 529's and a retirement account's not). Nothing in `perf` or `md` reads it.
 - **The market-pattern tile (`rules/markets.CashAndMarket`)** sets cash above a tenth of what is
   held beside the S&P 500's record for this week of the year and this month, a square per year
   (up to 20, at least 10 ended). It reads `market_pattern_copies`, the app's own copy, never market
