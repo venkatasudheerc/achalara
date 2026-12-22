@@ -43,20 +43,35 @@ class CashActivityService:
         """
         scope = dedup_sleeve_ids or [sleeve_id]
         existing = set()
+        stored_type: Dict[str, Tuple[str, str]] = {}
         # Rows a custodian's report added share no id with the feed: the same
         # amount on the same day is the same movement.
         from_report = set()
-        for external_id, day, amount in self.db.query(
-            CashActivity.external_id, CashActivity.activity_date, CashActivity.amount
+        for row_id, external_id, day, amount, kind in self.db.query(
+            CashActivity.id,
+            CashActivity.external_id,
+            CashActivity.activity_date,
+            CashActivity.amount,
+            CashActivity.type,
         ).filter(CashActivity.sleeve_id.in_(scope)):
             existing.add(external_id)
+            stored_type[external_id] = (row_id, kind)
             if external_id.startswith(REPORT_ID_PREFIX):
                 from_report.add((day, Decimal(str(amount))))
         imported = 0
         earliest: Optional[date] = None
         twins: List[str] = []
+        retyped = 0
         for activity in activities:
             if activity.external_id in existing:
+                # A row on file read again: the source's new reading of what it
+                # is (a fee that is margin interest) replaces the old one. Only
+                # the type: the amount and the day stay as stored.
+                row_id, kind = stored_type.get(activity.external_id, (None, activity.type))
+                if row_id is not None and kind != activity.type:
+                    self.db.get(CashActivity, row_id).type = activity.type
+                    stored_type[activity.external_id] = (row_id, activity.type)
+                    retyped += 1
                 continue
             day = activity.occurred_at.date()
             amount = Decimal(str(activity.amount)).quantize(Decimal("0.01"))
@@ -92,6 +107,7 @@ class CashActivityService:
         return {
             "imported": imported,
             "duplicates": len(activities) - imported,
+            "retyped": retyped,
             "earliest_activity_date": earliest,
             "report_twins": twins,
         }
