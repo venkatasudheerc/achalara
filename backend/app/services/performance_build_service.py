@@ -36,6 +36,7 @@ from app.models.position import Position
 from app.models.sleeve import Sleeve
 from app.models.trade import Trade
 from app.services.account_kind import CASH_LIKE, kind_of
+from app.utils.market_calendar import is_market_day
 from app.services.cash_activity_service import CashActivityService
 from app.services.cash_ledger import CashLedger
 from app.services.corporate_actions import MERGER_NOTE, adjusted_trades
@@ -93,9 +94,10 @@ def realized_factor(
 
 
 def last_market_day(today: Optional[date] = None) -> date:
-    """The most recent weekday on or before ``today``."""
+    """The most recent market day on or before ``today``: a weekday that is not one
+    of the exchange's holidays, the same test the rebuild makes."""
     day = today or date.today()
-    while day.weekday() >= 5:
+    while not is_market_day(day):
         day -= timedelta(days=1)
     return day
 

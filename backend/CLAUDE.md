@@ -422,6 +422,8 @@ performance tables go there, with `__table_args__ = (..., {"schema": "perf"})`. 
   the exchange's holidays (`utils/market_calendar.py`, worked out by rule). A holiday is never
   rebuilt as a day: one between two observed days would be valued from trades and read as a
   false gain and loss. Its trades and cash count on the next market day, as a weekend's do.
+  `last_market_day` makes the same test (weekends and holidays), so the day a rebuild works to, the
+  day a refresh records and a bank balance's day are never a holiday.
 - **An account opens at what it held before its history** (`services/opening_position.py`).
   A feed's history reaches back only so far (Plaid two years at most), so
   `rebuild_account` first calls `OpeningPositionService.refresh`: each security's shares before

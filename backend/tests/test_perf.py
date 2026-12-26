@@ -1374,3 +1374,11 @@ def test_an_option_assigned_the_day_it_was_written_closes_the_contracts_that_day
     # 200 shares at the $20 strike less the $300 premium received.
     assert shares["cost_basis"] == pytest.approx(D(3700))
     assert all(c["realized_gain"] == 0 for c in positions["closed"] if c["symbol"] == contract)
+
+
+def test_the_last_market_day_skips_the_exchanges_holidays():
+    # The rebuild never makes a holiday a day, so neither may the day it works to.
+    assert last_market_day(date(2026, 12, 25)) == date(2026, 12, 24)  # Christmas, a Friday
+    assert last_market_day(date(2026, 12, 27)) == date(2026, 12, 24)  # the Sunday after
+    assert last_market_day(date(2026, 12, 28)) == date(2026, 12, 28)
+    assert last_market_day(date(2027, 1, 1)) == date(2026, 12, 31)  # New Year's Day
