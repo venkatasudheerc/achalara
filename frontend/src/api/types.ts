@@ -189,3 +189,8 @@ export type PortalGainFigures = Pick<
   S['GainPeriod'],
   'count' | 'short_term' | 'long_term' | 'realized' | 'disallowed_loss' | 'dividends' | 'interest' | 'margin_interest'
 >
+
+// ── Tax: who files together, and the loss carried in ──
+export type TaxYearResponse = S['TaxYearResponse']
+export type TaxReturnPropose = S['TaxReturnPropose']
+export type TaxCarryoverSet = S['TaxCarryoverSet']

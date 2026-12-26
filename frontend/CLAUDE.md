@@ -163,7 +163,19 @@ phone a bottom bar (Home, Plan, Tax, Research, More). `LandingPage` is an **acco
   Holdings, Transactions, Performance and Cost basis are the portal's own pages, rendered inside
   `HomeSelection` (`portal/ui.tsx`), which narrows their account filter to the selection and
   hides their page titles. Views that cannot apply (Holdings for a cash account) are hidden.
-- Plan and Tax are "coming soon" pages; Research is `ResearchPage` as built.
+- Plan and Tax are "coming soon" pages; Research is `ResearchPage` as built. The Tax page's
+  first real section is **Your return for <year>** (`home/TaxFiling.tsx`, `useTaxYear` /
+  `useTaxChanges` in `hooks/useTax.ts`, `/portal/tax/*`; this year or last): "Do you and <spouse>
+  file one return for <year>?" with **Yes, ask <spouse> to confirm**, then "Waiting for <spouse>
+  to confirm" (Take back the request), or for the spouse "<Name> asked to file one return with
+  you" with **We file one return for <year>** and "No, we file separately", and once both have
+  confirmed "You and <spouse> file one return" (Stop filing together). Nothing is combined until
+  each confirms with their own sign-in. Under it: how many accounts taxed each year are on the
+  return and "N accounts on this return are not shared with you" (a count only), and the **loss
+  carried in** from the year before (short-term, long-term, entered as amounts lost and stored
+  as zero or less; "Not entered" otherwise). **A staff preview shows the same answer with no
+  buttons** (`can_act` false; the API refuses consent given for someone, 403), and says only the
+  person can answer.
 - An admin or advisor opens it as a client with "Preview <first name>'s view" on the person's page (`/home?as=<clientId>`);
   the banner says "Admin preview" or "Advisor preview".
 - **Manage Access is account first and private by default**: each of the viewer's accounts is a row
