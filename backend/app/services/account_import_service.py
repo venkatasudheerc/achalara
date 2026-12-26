@@ -315,7 +315,7 @@ class AccountImportService:
         ba, kind, plan = self._plan(account, filename, content)
         summary = self._summary(account, kind, plan)
         raised = self._record_through(ba, plan.through)
-        if plan.trades or plan.cash or plan.splits:
+        if plan.trades or plan.cash or plan.splits or plan.needs_a_look or plan.retaxed:
             result = self.importer.apply(ba, plan, self.last_holdings(account.id))
             summary["added_trades"] = result["imported"]
             summary["added_cash"] = result["cash_imported"]
@@ -533,6 +533,11 @@ class AccountImportService:
                     "date": r.traded,
                     "type": r.kind,
                     "symbol": r.symbol or r.name,
+                    # Kept with the cash it moved (as money in or out), unless a
+                    # feed's row on file already moved it.
+                    "amount": float(r.amount) if r.amount is not None else None,
+                    "on_file": r.line in plan.looked_on_file,
+                    "kept": r.line in plan.looked_kept,
                 }
                 for r in plan.needs_a_look
             ],

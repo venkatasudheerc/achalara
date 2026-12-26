@@ -76,9 +76,14 @@ TRADE_KINDS = {
     "Sell to close": TradeAction.SELL,
 }
 OPTION_EVENTS = {"Assignment": ASSIGNMENT_NOTE, "Expired": EXPIRY_NOTE}
-# Cash rows: our type, and whether the money came from outside the account.
+# Cash rows: our type, and whether the money came from outside the account. A
+# fund's capital-gain distribution is paid as a dividend is and counts as one in
+# returns; its ``tax_kind`` (``tax_kind_of``) keeps it apart for tax.
 CASH_KINDS = {
     "Dividend": ("DIVIDEND", False),
+    "Capital gain (LT)": ("DIVIDEND", False),
+    "Capital gain (ST)": ("DIVIDEND", False),
+    "Return of capital": ("DIVIDEND", False),
     "Withholding": ("WITHHOLDING", False),
     "Fee": ("FEE", False),
     "Interest charge": (MARGIN_INTEREST, False),
@@ -95,9 +100,70 @@ CASH_KINDS = {
 # exchanged for other shares, read as trades as the brokerage feed's were.
 SPLIT = "Stock split"
 MERGER = "Corp Action (Merger)"
+REINVESTMENT = "Reinvestment"
 # Cash moving between the account and its settlement fund: cash either way.
 SWEEPS = {"Sweep in", "Sweep out"}
 _TRANSFERS = {"Transfer (incoming)", "Transfer (Outgoing)"}
+# A row this cannot read is kept as it came, with the cash it moved, counted as
+# money in or out (never a gain, a loss or a trade), and listed for a person.
+NEEDS_A_LOOK = "skipped:needs a look"
+# The same, where a feed's row on file already moved its cash: kept with none.
+NEEDS_A_LOOK_ON_FILE = "skipped:needs a look, on file"
+
+
+def kind_key(text: str) -> str:
+    """A row type as compared: Vanguard writes "Transfer (Outgoing)" and
+    "Transfer (outgoing)" for the same thing, so case and spacing do not count."""
+    return " ".join(str(text or "").split()).casefold()
+
+
+_TRADE_KINDS = {kind_key(k): v for k, v in TRADE_KINDS.items()}
+_OPTION_EVENTS = {kind_key(k): v for k, v in OPTION_EVENTS.items()}
+_CASH_KINDS = {kind_key(k): v for k, v in CASH_KINDS.items()}
+_SWEEPS = {kind_key(k) for k in SWEEPS}
+_TRANSFER_KEYS = {kind_key(k) for k in _TRANSFERS}
+_SPLIT, _MERGER, _REINVESTMENT = kind_key(SPLIT), kind_key(MERGER), kind_key(REINVESTMENT)
+
+# What each cash row is for tax, as the file names it (``cash_activities.tax_kind``).
+_TAX_KINDS = {
+    "dividend": "dividend_unsplit",
+    "capital gain (lt)": "cap_gain_lt",
+    "capital gain (st)": "cap_gain_st",
+    "return of capital": "return_of_capital",
+    # Vanguard's "Income" is what its 1099-MISC reports as other income.
+    "income": "other_income",
+    "interest": "interest",
+    "interest charge": "margin_interest",
+    "withholding": "foreign_tax",
+}
+
+
+def cash_kind(kind: str) -> Optional[Tuple[str, bool]]:
+    """Our cash type for a row type, and whether its money came from outside;
+    None when it is not a cash row this reads. A dividend the file marks
+    qualified or ordinary ("Dividend (qualified)"), or a payment in lieu of one,
+    is a dividend."""
+    key = kind_key(kind)
+    if key in _CASH_KINDS:
+        return _CASH_KINDS[key]
+    if key.startswith("dividend (") or "in lieu of dividend" in key or key.startswith("payment in lieu"):
+        return ("DIVIDEND", False)
+    return None
+
+
+def tax_kind_of(kind: str) -> Optional[str]:
+    """What a cash row of this type is for tax, as the file says, or None."""
+    key = kind_key(kind)
+    if "in lieu of dividend" in key or key.startswith("payment in lieu"):
+        return "in_lieu"
+    if key.startswith("dividend ("):
+        words = key[len("dividend ("):].rstrip(")")
+        if "non" in words or "ordinary" in words:
+            return "ordinary"
+        if "qualified" in words:
+            return "qualified"
+        return "dividend_unsplit"
+    return _TAX_KINDS.get(key)
 
 
 class ReportError(ValueError):
@@ -119,6 +185,14 @@ class ReportRow:
     price: Optional[Decimal]
     fees: Decimal
     amount: Optional[Decimal]
+    # Our id for the row (``read_rows`` sets it): its content and its place
+    # among identical rows on the day.
+    external_id: str = ""
+
+    @property
+    def key(self) -> str:
+        """The row's type as compared (``kind_key``)."""
+        return kind_key(self.kind)
 
     def as_dict(self) -> Dict:
         return {
@@ -157,7 +231,14 @@ class Plan:
     # The day the file says it is complete through, where it says (set by the importer).
     through: Optional[date] = None
     # Rows this cannot represent (kinds not seen before, a row missing a part).
+    # Each is kept as it came, with its cash, and listed for a person.
     needs_a_look: List[ReportRow] = field(default_factory=list)
+    # Of those, the ones whose cash a feed's row on file already moved (by line).
+    looked_on_file: set = field(default_factory=set)
+    # Of those, the ones an earlier upload of a file already kept (by line).
+    looked_kept: set = field(default_factory=set)
+    # Cash rows on file from this report whose tax reading is new: (id, tax_kind).
+    retaxed: List[Tuple[str, Optional[str]]] = field(default_factory=list)
 
     @property
     def new_days(self) -> Dict[date, int]:
@@ -304,7 +385,7 @@ def _internal_transfers(rows: List[ReportRow]) -> set:
     paired = set()
     by_day: Dict[date, List[ReportRow]] = defaultdict(list)
     for row in rows:
-        if row.kind in _TRANSFERS and row.amount is not None:
+        if row.key in _TRANSFER_KEYS and row.amount is not None:
             by_day[row.traded].append(row)
     for day_rows in by_day.values():
         for row in day_rows:
@@ -359,7 +440,7 @@ def _symbol_by_name(name: str, rows: List[ReportRow]) -> str:
 def _undoes_a_split(row: ReportRow, rows: List[ReportRow]) -> bool:
     """A negative split row that takes back the shares an earlier one added."""
     return any(
-        other.kind == SPLIT
+        other.key == _SPLIT
         and other.symbol == row.symbol
         and other.quantity == -row.quantity
         and timedelta(0) < row.traded - other.traded <= timedelta(days=7)
@@ -382,19 +463,21 @@ def read_rows(rows: List[ReportRow]) -> Tuple[list, list, List[ReportRow], Count
                      row.quantity, row.price, row.amount)
         seen[signature] += 1
         ext = _external_id(row, seen[signature])
+        row.external_id = ext
+        key = row.key
 
-        if row.kind in SWEEPS:
+        if key in _SWEEPS:
             skipped["sweep"] += 1
         elif row.line in internal:
             skipped["internal transfer"] += 1
-        elif row.kind in TRADE_KINDS or (row.kind == "Reinvestment" and row.quantity):
+        elif key in _TRADE_KINDS or (key == _REINVESTMENT and row.quantity):
             if not row.symbol or not row.quantity or row.price is None:
                 needs_a_look.append(row)
                 continue
             option = is_option_symbol(row.symbol)
-            action = TRADE_KINDS.get(row.kind, TradeAction.BUY)
+            action = _TRADE_KINDS.get(key, TradeAction.BUY)
             notes = row.name
-            if row.kind == "Reinvestment":
+            if key == _REINVESTMENT:
                 notes = f"Dividend reinvestment: {row.name}"
             trades.append(
                 (
@@ -413,7 +496,7 @@ def read_rows(rows: List[ReportRow]) -> Tuple[list, list, List[ReportRow], Count
                     ),
                 )
             )
-        elif row.kind in OPTION_EVENTS:
+        elif key in _OPTION_EVENTS:
             if not row.symbol or not row.quantity:
                 needs_a_look.append(row)
                 continue
@@ -431,11 +514,11 @@ def read_rows(rows: List[ReportRow]) -> Tuple[list, list, List[ReportRow], Count
                         executed_at=_at(row.traded),
                         source=SOURCE,
                         security_type="OPTION",
-                        notes=f"{OPTION_EVENTS[row.kind]} {row.name}",
+                        notes=f"{_OPTION_EVENTS[key]} {row.name}",
                     ),
                 )
             )
-        elif row.kind == SPLIT:
+        elif key == _SPLIT:
             if not row.symbol or not row.quantity:
                 needs_a_look.append(row)
                 continue
@@ -447,7 +530,7 @@ def read_rows(rows: List[ReportRow]) -> Tuple[list, list, List[ReportRow], Count
                 needs_a_look.append(row)
                 continue
             splits.append(row)
-        elif row.kind == MERGER:
+        elif key == _MERGER:
             symbol = row.symbol or _symbol_by_name(row.name, rows)
             if not symbol or not row.quantity:
                 needs_a_look.append(row)
@@ -477,13 +560,13 @@ def read_rows(rows: List[ReportRow]) -> Tuple[list, list, List[ReportRow], Count
                     ),
                 )
             )
-        elif row.kind == "Reinvestment":
+        elif key == _REINVESTMENT:
             skipped["sweep"] += 1  # the settlement fund's own dividend, kept as cash
-        elif row.kind in CASH_KINDS:
+        elif cash_kind(row.kind) is not None:
             if row.amount is None:
                 needs_a_look.append(row)
                 continue
-            cash_type, _ = CASH_KINDS[row.kind]
+            cash_type, _ = cash_kind(row.kind)
             cash.append(
                 (
                     row,
@@ -495,11 +578,15 @@ def read_rows(rows: List[ReportRow]) -> Tuple[list, list, List[ReportRow], Count
                         symbol=row.symbol or None,
                         source=SOURCE,
                         notes=row.kind if not row.symbol else f"{row.kind}: {row.name}",
+                        tax_kind=tax_kind_of(row.kind),
                     ),
                 )
             )
         else:
             needs_a_look.append(row)
+    # Every row this could not read is counted, as well as listed.
+    if needs_a_look:
+        skipped["needs a look"] += len(needs_a_look)
     return trades, cash, splits, skipped, needs_a_look
 
 
@@ -645,7 +732,57 @@ class VanguardReportImport:
             else:
                 used_cash.add(match.id)
                 plan.held_cash += 1
+                # This report's own row on file, read before its tax kind was
+                # kept: filled in now, and nothing else about it changes.
+                if match.external_id == activity.external_id and match.tax_kind != activity.tax_kind:
+                    plan.retaxed.append((match.id, activity.tax_kind))
+        plan.looked_on_file = self._looked_on_file(ba, plan.needs_a_look)
+        if plan.needs_a_look:
+            kept = {
+                source_id
+                for (source_id,) in self.db.query(BrokerageActivity.source_activity_id).filter(
+                    BrokerageActivity.brokerage_account_id == ba.id,
+                    BrokerageActivity.source_activity_id.in_([r.external_id for r in plan.needs_a_look]),
+                )
+            }
+            plan.looked_kept = {r.line for r in plan.needs_a_look if r.external_id in kept}
         return plan
+
+    def _looked_on_file(self, ba: BrokerageAccount, rows: List[ReportRow]) -> set:
+        """Lines of rows this cannot read whose cash a feed's row on file already
+        moved (the same cash to the cent, within three days): kept with none, so
+        the money is counted once."""
+        if not any(r.amount for r in rows):
+            return set()
+        feed = [
+            (activity.id, Decimal(str(activity.cash_amount)), activity.activity_date)
+            for activity in self.db.query(BrokerageActivity).filter(
+                BrokerageActivity.brokerage_account_id == ba.id,
+                BrokerageActivity.activity_date.isnot(None),
+                BrokerageActivity.cash_amount.isnot(None),
+                BrokerageActivity.cash_amount != 0,
+                ~BrokerageActivity.source_activity_id.startswith(ID_PREFIX),
+            )
+        ]
+        used: set = set()
+        lines = set()
+        for row in rows:
+            if not row.amount:
+                continue
+            match = next(
+                (
+                    row_id
+                    for row_id, amount, day in feed
+                    if row_id not in used
+                    and abs(amount - row.amount) < Decimal("0.005")
+                    and abs((day - row.traded).days) <= _CASH_DAYS
+                ),
+                None,
+            )
+            if match is not None:
+                used.add(match)
+                lines.add(row.line)
+        return lines
 
     @staticmethod
     def _several_for_one_feed_row(pending, on_file, used: set, plan: "Plan", changes=None):
@@ -686,8 +823,17 @@ class VanguardReportImport:
         for row, trade in plan.trades:
             raw.append(self._raw(row, trade.external_id, row.amount or Decimal(0), False))
         for row, activity in plan.cash:
-            external = CASH_KINDS[row.kind][1]
+            external = cash_kind(row.kind)[1]
             raw.append(self._raw(row, activity.external_id, activity.amount, external))
+        # A row this cannot read keeps the cash it moved, as money in or out:
+        # what it is is not known, so it is never read as a gain or a loss.
+        for row in plan.needs_a_look:
+            on_file = row.line in plan.looked_on_file
+            kept = self._raw(row, row.external_id, Decimal(0) if on_file else row.amount or Decimal(0), not on_file)
+            kept.outcome = NEEDS_A_LOOK_ON_FILE if on_file else NEEDS_A_LOOK
+            raw.append(kept)
+        for row_id, tax_kind in plan.retaxed:
+            self.db.get(CashActivity, row_id).tax_kind = tax_kind
         # A split moves no cash; record_splits reads the shares it added.
         for row in plan.splits:
             split = self._raw(row, _external_id(row, 1), Decimal(0), False)
@@ -743,7 +889,7 @@ class VanguardReportImport:
             type=f"VANGUARD REPORT {row.kind}".upper()[:50],
             occurred_on=row.traded,
             symbol=row.symbol or None,
-            outcome="trade" if row.kind not in CASH_KINDS else "cash",
+            outcome="cash" if cash_kind(row.kind) is not None else "trade",
             cash_amount=cash_amount,
             is_external_flow=external,
             payload=row.as_dict(),

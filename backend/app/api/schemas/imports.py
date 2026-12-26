@@ -26,10 +26,19 @@ class ImportDay(BaseModel):
 
 
 class ImportNotRead(BaseModel):
+    """A row this cannot read: kept as it came, with the cash it moved counted as
+    money in or out, and listed on System status for a person."""
+
     line: int
     date: date
     type: str
     symbol: str
+    # The cash the row moved, as the file gives it (None when it gives none).
+    amount: Optional[float]
+    # A feed's row on file already moved that cash, so this one keeps none.
+    on_file: bool
+    # An earlier upload already kept it; adding the file again changes nothing.
+    kept: bool
 
 
 class ImportDifference(BaseModel):
@@ -78,7 +87,7 @@ class ImportPreview(BaseModel):
     to_add_trades: int
     to_add_cash: int
     days: List[ImportDay]
-    # Rows this cannot represent (splits, mergers): the feed records those.
+    # Rows this cannot represent (a type not known, a row missing a part).
     not_read: List[ImportNotRead]
 
 

@@ -43,19 +43,20 @@ class CashActivityService:
         """
         scope = dedup_sleeve_ids or [sleeve_id]
         existing = set()
-        stored_type: Dict[str, Tuple[str, str]] = {}
+        stored_type: Dict[str, Tuple[str, str, Optional[str]]] = {}
         # Rows a custodian's report added share no id with the feed: the same
         # amount on the same day is the same movement.
         from_report = set()
-        for row_id, external_id, day, amount, kind in self.db.query(
+        for row_id, external_id, day, amount, kind, tax_kind in self.db.query(
             CashActivity.id,
             CashActivity.external_id,
             CashActivity.activity_date,
             CashActivity.amount,
             CashActivity.type,
+            CashActivity.tax_kind,
         ).filter(CashActivity.sleeve_id.in_(scope)):
             existing.add(external_id)
-            stored_type[external_id] = (row_id, kind)
+            stored_type[external_id] = (row_id, kind, tax_kind)
             if external_id.startswith(REPORT_ID_PREFIX):
                 from_report.add((day, Decimal(str(amount))))
         imported = 0
@@ -65,12 +66,16 @@ class CashActivityService:
         for activity in activities:
             if activity.external_id in existing:
                 # A row on file read again: the source's new reading of what it
-                # is (a fee that is margin interest) replaces the old one. Only
-                # the type: the amount and the day stay as stored.
-                row_id, kind = stored_type.get(activity.external_id, (None, activity.type))
-                if row_id is not None and kind != activity.type:
-                    self.db.get(CashActivity, row_id).type = activity.type
-                    stored_type[activity.external_id] = (row_id, activity.type)
+                # is (a fee that is margin interest, a dividend that is
+                # qualified) replaces the old one. Only the type and the tax
+                # kind: the amount and the day stay as stored.
+                row_id, kind, tax_kind = stored_type.get(
+                    activity.external_id, (None, activity.type, activity.tax_kind)
+                )
+                if row_id is not None and (kind, tax_kind) != (activity.type, activity.tax_kind):
+                    row = self.db.get(CashActivity, row_id)
+                    row.type, row.tax_kind = activity.type, activity.tax_kind
+                    stored_type[activity.external_id] = (row_id, activity.type, activity.tax_kind)
                     retyped += 1
                 continue
             day = activity.occurred_at.date()
@@ -97,6 +102,7 @@ class CashActivityService:
                     symbol=activity.symbol,
                     amount=activity.amount,
                     notes=activity.notes,
+                    tax_kind=activity.tax_kind,
                     external_id=activity.external_id,
                 )
             )

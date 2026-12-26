@@ -84,3 +84,25 @@ test('a file with nothing to add and no date just says so', async ({ page, api }
   await expect(dialog.getByText('Nothing to add: everything in this file is already here.')).toBeVisible()
   await expect(dialog.getByRole('button', { name: /Record complete through/ })).toHaveCount(0)
 })
+
+test('a row the file has that cannot be read is shown, kept for a look', async ({ page, api }) => {
+  const unread = {
+    ...PREVIEW, to_add_trades: 0, to_add_cash: 0, days: [],
+    not_read: [{ line: 7, date: '2026-01-22', type: 'Something new', symbol: '', amount: 7, on_file: false, kept: false }],
+  }
+  signedIn(api)
+    .on(`GET ${imports}/check`, HOLDINGS_DIFFER)
+    .on(`POST ${imports}/preview`, unread)
+    .on(`POST ${imports}`, { ...IMPORTED, ...unread, added_trades: 0, added_cash: 0 })
+  await page.goto(`/home?sel=account:${BROKERAGE.id}`)
+  await page.getByRole('button', { name: 'Update from a file' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Update from a file' })
+  await dialog.locator('input[type=file]').setInputFiles({
+    name: 'activity.csv', mimeType: 'text/csv', buffer: Buffer.from('Date,Type\n2026-01-22,Buy\n'),
+  })
+  await expect(dialog.getByText('1 row could not be read')).toBeVisible()
+  await expect(dialog.getByText(/“Something new” · \$7\.00/)).toBeVisible()
+  await dialog.getByRole('button', { name: 'Add these' }).click()
+  await expect(dialog.getByText(/kept for a look/).first()).toBeVisible()
+  expect(api.count(`POST ${imports}`)).toBe(1)
+})

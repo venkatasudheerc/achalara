@@ -12,6 +12,25 @@ from app.models.base import BaseModel
 MARGIN_INTEREST = "MARGIN_INTEREST"
 INCOME_TYPES = ("DIVIDEND", "INTEREST", "FEE", MARGIN_INTEREST, "WITHHOLDING")
 
+# What a cash row is for tax, as the source said when it was read
+# (``cash_activities.tax_kind``). Set by the readers from the row as received,
+# so it can be read again from ``brokerage_activities``; NULL for a row read
+# before it was kept, or one that is not income (a deposit, a fee). Nothing in
+# returns reads it: a capital-gain distribution is a DIVIDEND there.
+TAX_KINDS = (
+    "qualified",  # a qualified dividend
+    "ordinary",  # a dividend the source says is not qualified
+    "dividend_unsplit",  # a dividend the source has not split into the two yet
+    "cap_gain_lt",  # a fund's long-term capital-gain distribution
+    "cap_gain_st",  # a fund's short-term capital-gain distribution
+    "return_of_capital",
+    "in_lieu",  # a payment in lieu of a dividend (shares lent out)
+    "other_income",  # 1099-MISC other income
+    "foreign_tax",  # tax withheld
+    "interest",
+    "margin_interest",
+)
+
 
 class CashActivity(BaseModel):
     """A non-trade money movement in a sleeve: dividends, fees, transfers.
@@ -31,6 +50,7 @@ class CashActivity(BaseModel):
     symbol = Column(String(50))
     amount = Column(Numeric(18, 2), nullable=False)
     notes = Column(Text)
+    tax_kind = Column(String(20))
     external_id = Column(String(255), nullable=False, index=True)
 
     __table_args__ = (

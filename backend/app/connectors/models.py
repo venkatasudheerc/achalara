@@ -125,6 +125,8 @@ class NormalizedCashActivity(BaseModel):
     source: str
     notes: str = ""
     raw: dict = Field(default_factory=dict)
+    # What the row is for tax, as the source said (``cash_activity.TAX_KINDS``).
+    tax_kind: Optional[str] = None
 
 
 class RawActivity(BaseModel):

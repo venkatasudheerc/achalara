@@ -5376,12 +5376,19 @@ components:
 
     ImportNotRead:
       type: object
-      required: [line, date, type, symbol]
+      description: >-
+        A row the reader cannot read (a type it does not know, or one missing its symbol or
+        amount). It is kept as it came, with the cash it moved counted as money in or out
+        (never a gain, a loss or a trade), and listed on System status for a person.
+      required: [line, date, type, symbol, amount, on_file, kept]
       properties:
         line: {type: integer}
         date: {type: string, format: date}
         type: {type: string}
         symbol: {type: string}
+        amount: {type: number, nullable: true, description: The cash the row moved, as the file gives it}
+        on_file: {type: boolean, description: A feed's row on file already moved that cash, so this row keeps none}
+        kept: {type: boolean, description: An earlier upload already kept this row}
 
     ImportDifference:
       type: object
@@ -5439,7 +5446,7 @@ components:
         to_add_trades: {type: integer}
         to_add_cash: {type: integer}
         days: {type: array, items: {$ref: "#/components/schemas/ImportDay"}}
-        not_read: {type: array, items: {$ref: "#/components/schemas/ImportNotRead"}, description: Splits and mergers, which the feed records}
+        not_read: {type: array, items: {$ref: "#/components/schemas/ImportNotRead"}, description: Rows the reader cannot read, kept with their cash and listed for a person}
 
     ImportResult:
       allOf:

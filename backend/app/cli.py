@@ -774,7 +774,7 @@ def import_vanguard_report(
             for (theirs, ours_symbol), row in list(shown.items())[:12]:
                 print(f"    {theirs or row.name} = {ours_symbol}")
         if plan.needs_a_look:
-            print("  not read (splits and mergers come from the feed; look only if a holding is off):")
+            print("  not read (kept with their cash as money in or out, and listed on System status):")
             for row in plan.needs_a_look:
                 print(
                     f"    line {row.line}: {row.traded} {row.kind} {row.symbol or row.name} "
@@ -783,7 +783,7 @@ def import_vanguard_report(
         if not apply:
             print("\nNothing written. Add --apply to add these rows.")
             return 0
-        if not plan.trades and not plan.cash:
+        if not (plan.trades or plan.cash or plan.splits or plan.needs_a_look or plan.retaxed):
             print("\nNothing to add.")
             return 0
         holdings = AccountImportService(db).last_holdings(ba.account_id)

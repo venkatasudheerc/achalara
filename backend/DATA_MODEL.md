@@ -484,9 +484,20 @@ as 40 at 100), which every position, value and return calculation goes through.
 | symbol | String(50) | nullable — the security the money relates to |
 | amount | Numeric(18,2) | signed; positive is cash received |
 | notes | Text | nullable |
+| tax_kind | String(20) | nullable — what the row is for tax, as its source said: `qualified` / `ordinary` / `dividend_unsplit` / `cap_gain_lt` / `cap_gain_st` / `return_of_capital` / `in_lieu` / `other_income` / `foreign_tax` / `interest` / `margin_interest` (`cash_activity.TAX_KINDS`) |
 | external_id | String(255) | not null, indexed — source-derived idempotency key |
 
 Constraints: `UNIQUE(sleeve_id, external_id)`.
+
+`tax_kind` is set by the readers from the row as received (Vanguard's report: its type, so
+"Dividend" is `dividend_unsplit` unless the file says qualified or ordinary, "Capital gain
+(LT)" / "(ST)" are `cap_gain_lt` / `cap_gain_st`, "Income" is 1099-MISC `other_income`,
+"Withholding" `foreign_tax`; Plaid: its subtype, `plaid_reader.tax_kind_of`), so it can be read
+again from `brokerage_activities`. A fund's capital-gain distribution is a `DIVIDEND` for returns
+and only `tax_kind` keeps it apart. Rows stored before the column (migration `e7b3d9a1c4f2`) are
+NULL until read again: `reread-plaid-history --apply` fills a Plaid row, uploading the same
+custodian's file again fills one of its rows; neither changes an amount or a date. Deposits,
+transfers and fees have none. Nothing in `perf` reads it; it is for the Tax page.
 
 Non-trade money movements. Performance is securities-only (no cash balance), so only some of
 these are returns: `FEE` and `MARGIN_INTEREST` (interest paid on money borrowed, a cost of
@@ -570,7 +581,7 @@ with no symbol goes to `sleeve_routes["CASH"]`.
 | activity_date | Date | nullable |
 | type | String(50) | the source's type string, unmapped (`BUY`, `SPLIT`, `REI`, …) |
 | symbol | String(50) | nullable |
-| outcome | String(40) | `trade` / `cash` / `skipped:<reason>` |
+| outcome | String(40) | `trade` / `cash` / `skipped:<reason>` (`skipped:needs a look` for a file's row the reader cannot read, kept with its cash as money in or out; `…, on file` when a feed's row already moved that cash) |
 | cash_amount | Numeric(18,2) | signed effect on the account's cash; 0 for a move between cash and its sweep fund |
 | is_external_flow | Boolean | true for a deposit, withdrawal or transfer across the account boundary |
 | payload | JSON | the row exactly as received |
