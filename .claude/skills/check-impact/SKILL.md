@@ -71,7 +71,8 @@ to its own days. Keep the two apart:
 ## 1. Say what changed
 
 ```sh
-git fetch mine main 2>/dev/null; git diff --stat mine/main...HEAD; git status --short
+R=$(git remote | grep -x mine || echo origin); git fetch $R main; git diff --stat $R/main...HEAD; git status --short
+python3 smriti/in_flight.py    # other branches touching the same files
 ```
 
 Read the diff, not just the names. List each change in **behaviour**: a column added or its
@@ -96,6 +97,7 @@ grep -rn "<column|function|constant|route path>" backend/app backend/tests
 | A route or its request/response | `openapi.yaml` (the contract test fails otherwise), every caller in `frontend/src/api/`, the access rule for it |
 | A job or its schedule | `scheduler.py`, `status_service.JOBS` and System status, what it writes and what reads that, a server that was down at that time |
 | A setting | `config.py`, `deploy/.env.example`, `docker-compose.yml`, what happens when it is empty |
+| Anything `saa/` reads or writes (an `md` view, the `saa` schema, its database login) | Both sides of `smriti/decisions/2026-12-26-saa-is-its-own-project.md`: the engine still reads what it expects, still cannot reach `public` or `perf`, and Achalara still works with the engine stopped |
 | Deleting anything (data, a column, a route, a feature) | Everything that referenced it (backend, frontend, tests, docs, `openapi.yaml`); production data the deploy will touch, with a dry run against a copy of the local database inside a rolled-back transaction |
 
 Then prove it:

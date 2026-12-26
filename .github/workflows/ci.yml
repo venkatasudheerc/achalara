@@ -13,6 +13,20 @@ permissions:
   contents: read
 
 jobs:
+  guardrails:
+    name: Guardrails
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      # Standard library only, so there is nothing to install.
+      - name: The checks refuse what they should
+        run: python -m unittest discover smriti
+      - name: No secrets, private files or code shared across the saa boundary
+        run: python smriti/check.py
+
   backend:
     name: Backend tests
     runs-on: ubuntu-latest

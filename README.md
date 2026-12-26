@@ -12,6 +12,7 @@ securities, index membership and sectors.
 | You want to | Read |
 |---|---|
 | Understand the model and the rules every change follows | [CLAUDE.md](CLAUDE.md), then [backend/CLAUDE.md](backend/CLAUDE.md) and [frontend/CLAUDE.md](frontend/CLAUDE.md) |
+| Know how we work together, the guardrails, and why things were decided | [Smriti, the team brain](smriti/README.md) |
 | Run it on your machine | [backend/INFRA.md](backend/INFRA.md) |
 | Run it on a server | [deploy/DEPLOY.md](deploy/DEPLOY.md) |
 | Know the tables | [backend/DATA_MODEL.md](backend/DATA_MODEL.md) |
