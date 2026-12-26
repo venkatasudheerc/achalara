@@ -197,3 +197,47 @@ def test_the_repair_sets_aside_sweeps_stored_as_money(db, owner, plaid_keys):
     assert all(outcomes[s] == (plaid_reader.SWEEP, 0) for s in SWEEPS)
     # Safe to repeat.
     assert bank_sweeps.repair(db, apply=True)["accounts"] == []
+
+
+def _as_fund_dividend(db, account):
+    """Read the 2.50 dated 6 Nov as the cash fund's own dividend, as a brokerage
+    account's month-end settlement-fund dividend is."""
+    row = _cash_rows(db, account)["plaid:s5"]
+    row.type, row.symbol = "DIVIDEND", "XYZXX"
+    account.kind = "taxable"
+    db.commit()
+
+
+def test_income_shown_a_day_late_on_the_first_day_compared_agrees(db, owner, plaid_keys):
+    account = _link(db, owner)
+    _as_fund_dividend(db, account)
+    # The history works back to 1,500 at the close of 6 Nov, which holds the 2.50
+    # dividend dated that day. The institution's 6 Nov figure, the first one
+    # compared, does not have it yet (as a settlement fund's month-end dividend
+    # shows the next morning); 9 Nov agrees.
+    _observe(db, account, date(2026, 11, 6), D("1497.50"))
+    _observe(db, account, date(2026, 11, 9), D("1500.00"))
+
+    assert cash_check(db, account, date(2026, 12, 1))["state"] == "complete"
+
+
+def test_a_figure_off_the_days_income_is_still_a_gap(db, owner, plaid_keys):
+    account = _link(db, owner)
+    _as_fund_dividend(db, account)
+    # Ten cents from the close less the dividend: more than the cent of rounding allowed.
+    _observe(db, account, date(2026, 11, 6), D("1497.40"))
+    _observe(db, account, date(2026, 11, 9), D("1500.00"))
+
+    check = cash_check(db, account, date(2026, 12, 1))
+    assert check["state"] == "incomplete" and check["last_differed"] == date(2026, 11, 6)
+
+
+def test_the_same_amount_missing_on_a_day_with_no_income_is_still_a_gap(db, owner, plaid_keys):
+    account = _link(db, owner)
+    _as_fund_dividend(db, account)
+    # 5 Nov has no income on file; 2.50 short of its close is a movement missing.
+    _observe(db, account, date(2026, 11, 5), D("1445.00"))
+    _observe(db, account, date(2026, 11, 9), D("1500.00"))
+
+    check = cash_check(db, account, date(2026, 12, 1))
+    assert check["state"] == "incomplete" and check["last_differed"] == date(2026, 11, 5)

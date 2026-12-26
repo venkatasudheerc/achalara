@@ -925,7 +925,12 @@ day on each side is not a gap (`account_health._past_timing`): an institution's 
 movement a day or a weekend apart from the date its transaction carries (a bank's weekend deposit;
 a settlement fund's month-end dividend, dated the last day and in the cash the next), and the
 movements between the two agreeing days are all on file. The check changes no figure, so the rule
-holds for investment accounts too. The record is worked
+holds for investment accounts too. **A day also agrees when its figure is its close less exactly
+that day's dividends and interest** (`account_health._income_by_day`, to the cent): income the
+institution dates one day and shows in its cash the next, such as a settlement fund's month-end
+dividend reinvested into itself. It holds on the first day compared, where the timing run cannot
+(it needs an agreeing day before), and the opening, which never works back through a cash
+difference, reads the same check. The record is worked
 back from today, so the latest day always agrees and an earlier day that differs means a movement
 after it is missing; every day before it is out by that amount, so **an opening is never worked
 back through a cash difference**. A rebuilt day worth less than nothing in an account not owed
