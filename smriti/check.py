@@ -35,6 +35,8 @@ SETTING = re.compile(r"^\s*(\w*(?:KEY|SECRET|PASSWORD|TOKEN))\s*=\s*([^#\s]+)")
 PRIVATE_FILES = re.compile(
     r"(^|/)(\.env(\.(?!example$)[^/]*)?|[^/]*\.(pem|key|p12|dump|sqlite3?|db|xlsx?|ofx|qfx))$", re.I
 )
+# The one place a data file may be committed. What is inside must be invented: this cannot tell.
+FIXTURES = re.compile(r"^(backend|saa)/tests/fixtures/.*\.(sqlite3?|db|xlsx?|ofx|qfx)$", re.I)
 
 DECISION = re.compile(r"\d{4}-\d{2}-\d{2}-[a-z0-9-]+\.md")
 STATUS = re.compile(r"^Status: (Proposed|Accepted|Replaced by \S+\.md)$", re.M)
@@ -43,7 +45,7 @@ STATUS = re.compile(r"^Status: (Proposed|Accepted|Replaced by \S+\.md)$", re.M)
 def check_path(path):
     if path.startswith("docs/"):
         yield "docs/ is local only and never committed"
-    if PRIVATE_FILES.search(path):
+    if PRIVATE_FILES.search(path) and not FIXTURES.search(path):
         yield "this kind of file can hold secrets or client data and is never committed"
 
 

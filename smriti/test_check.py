@@ -46,6 +46,14 @@ class Checks(unittest.TestCase):
         for path in ("deploy/.env.example", "backend/app/config.py", "backend/app/md/keys.py"):
             self.assertEqual(list(check.check_path(path)), [], path)
 
+    def test_data_files_only_among_the_fixtures(self):
+        for path in ("backend/tests/fixtures/report.xlsx", "saa/tests/fixtures/closes.db"):
+            self.assertEqual(list(check.check_path(path)), [], path)
+        for path in ("backend/tests/report.xlsx", "backend/fixtures/report.xlsx",
+                     "backend/tests/fixtures/.env", "backend/tests/fixtures/k.pem",
+                     "backend/tests/fixtures/live.dump"):
+            self.assertTrue(list(check.check_path(path)), path)
+
     def test_boundary(self):
         def found(path, code):
             return lines(check.check_boundary(path, code))

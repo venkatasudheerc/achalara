@@ -41,7 +41,7 @@ This page is loaded into every Claude session, so keep it short.
 | `main` changes only through a pull request | Checked: GitHub ruleset |
 | Only Sai merges. Claude never merges, even where its GitHub login could | Agreed |
 | No keys, passwords, `.env` files, database dumps or real email addresses in the repository | Checked: `smriti/check.py` in CI, for the shapes it knows |
-| No real client's name, account, holdings, trades or figures, in code, tests, docs or pull requests | Agreed: invent every example |
+| No real client's name, account, holdings, trades or figures, in code, tests, docs or pull requests | Agreed: invent every example. Excel and database files are refused outside `tests/fixtures/`, but nothing can tell whether their contents are real |
 | `backend/` and `saa/` share no code; market data stays apart from the app | Checked: `smriti/check.py`, `backend/tests/test_md_separation.py` |
 | Research never writes, and never reads client data | Checked: `backend/tests/test_research_guardrails.py` |
 | Tests never reach an outside service | Checked: `pytest.ini` leaves out `live` tests |
