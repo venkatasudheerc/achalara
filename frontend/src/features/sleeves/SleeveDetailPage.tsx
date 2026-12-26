@@ -141,7 +141,7 @@ export function SleeveDetailPage() {
         <span className={gain >= 0 ? 'text-gain' : 'text-loss'}>
           {formatCurrency(gain)}
           {(r.disallowed_loss ?? 0) > 0 && (
-            <span title={`Wash sale: ${formatCurrency(r.disallowed_loss)} of this loss is carried in the replacement shares' cost`}
+            <span title={`Wash sale${r.wash_rule === 'custodian' ? ' as the custodian reports it' : ''}: ${formatCurrency(r.disallowed_loss)} of this loss is carried in the replacement's cost`}
               className="ml-1.5 px-1.5 py-0.5 rounded bg-mist text-summit-ink text-[11px] font-sans font-semibold">W</span>
           )}
         </span>

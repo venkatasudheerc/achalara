@@ -314,6 +314,19 @@ here (it is the account's recorded value); nothing in `perf` reads this table. R
 daily Plaid refresh (`services/card_details.py`) and when a card is first linked. It holds no
 account number and no credentials. (Migration `f3b8d6e0a2c5`.)
 
+### `basis_adjustments`
+Changes to a holding's cost that the custodian reports only on its 1099, never in the activity a
+feed sends: `id` (UUID), `account_id` (FK to `accounts`, deleted with it), `symbol`,
+`effective_date`, `kind` (`return_of_capital` for now), `amount_per_share` (in the shares of
+`effective_date`; a later split or ticker change is applied on reading, as for trades), `source`
+(`1099 supplement` or `custodian file`), `entered_by_user_id` (FK to `users`, nullable, cleared
+if the login is deleted) and `entered_at`. Indexed on (`account_id`, `symbol`). Read by
+`services/tax_lots` through `PortfolioCalculationService` in the brokerage's reading only: the
+shares held at the end of `effective_date` cost `amount_per_share` less (`tax_cost`, a lot's
+`cost`), and what goes past nothing is a gain on that day (a `return_of_capital` entry among the
+reported gains). It changes no cash, no `realized_gain` and nothing in `perf`. Nothing writes it
+yet: a route to enter them comes later. (Migration `e5b9d3f7a2c4`.)
+
 ### `security_sectors`
 The sector of each symbol the app holds, copied from market data so that the portal never depends on
 market data being reachable. `symbol` (PK, the app's spelling), `kind` (market data's:

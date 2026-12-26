@@ -22,6 +22,7 @@ from app.models.job_run import JobRun
 from app.models.card_detail import CardDetail
 from app.models.market_pattern import MarketPatternCopy
 from app.models.security_sector import SecuritySector
+from app.models.basis_adjustment import BasisAdjustment
 
 from app.models.perf import (
     CorporateAction,
@@ -37,6 +38,7 @@ __all__ = [
     "JobRun",
     "CardDetail",
     "SecuritySector",
+    "BasisAdjustment",
     "Client",
     "Account",
     "AccountOwner",

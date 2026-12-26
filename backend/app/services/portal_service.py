@@ -200,6 +200,7 @@ def _reported(lot: Dict, days: Optional[int]) -> Dict:
             "realized_gain": gain,
             "realized_gain_pct": gain / cost if cost > 0 else None,
             "adjustments": list(lot["adjustments"]),
+            "wash_rule": lot.get("wash_rule"),
         }
     gain = float(lot["realized_gain"])
     is_long = days is not None and days > LONG_TERM_DAYS
@@ -216,6 +217,7 @@ def _reported(lot: Dict, days: Optional[int]) -> Dict:
         # Stored as a whole-number percentage; the portal speaks fractions.
         "realized_gain_pct": float(pct) / 100 if pct is not None else None,
         "adjustments": [],
+        "wash_rule": None,
     }
 
 
@@ -2080,8 +2082,11 @@ class PortalService:
         for ref in refs:
             for pos in self._matched(ref.sleeve.id)["open"]:
                 if pos["quantity"] > 0 and "tax_cost" in pos:
-                    carried += Decimal(str(pos["tax_cost"])) - Decimal(
-                        str(pos["cost_basis"])
+                    # A return of capital lowered the cost too; it is no loss.
+                    carried += (
+                        Decimal(str(pos["tax_cost"]))
+                        + Decimal(str(pos.get("returned_capital", 0)))
+                        - Decimal(str(pos["cost_basis"]))
                     )
         return float(max(carried, Decimal(0)))
 

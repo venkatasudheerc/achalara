@@ -422,8 +422,11 @@ class PortalClosedLot(RowPlace):
     long_term_gain: float = 0
     realized_gain: float  # proceeds less cost, plus the disallowed loss
     realized_gain_pct: Optional[float] = None
-    # wash | mark | unmarked | index_option | written_option
+    # wash | mark | unmarked | index_option | written_option | return_of_capital
     adjustments: List[str] = []
+    # Whose reading a wash sale on this lot is: "law", or "custodian" where
+    # the custodian applies one the law is less settled on. None: no wash sale.
+    wash_rule: Optional[str] = None
 
 
 class GainFigures(BaseModel):

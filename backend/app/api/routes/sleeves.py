@@ -379,6 +379,7 @@ def get_sleeve_closed_positions(
             **{field: _number(pos.get(field)) for field in _REPORTED},
             term=pos.get("term"),
             adjustments=pos.get("adjustments", []),
+            wash_rule=pos.get("wash_rule"),
         )
         for pos in closed
     ]
