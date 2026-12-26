@@ -1,8 +1,7 @@
 # Shared knowledge and guardrails live in the repository
 
-Status: Proposed
-Decided by: nobody yet. Merging the pull request that adds this file accepts it; set the status to
-Accepted in that pull request.
+Status: Accepted
+Decided by: the project owner, 2026-12-26
 
 ## Decision
 

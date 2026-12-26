@@ -24,7 +24,8 @@ This page is loaded into every Claude session, so keep it short.
    area, and run `python3 smriti/in_flight.py`. It lists unmerged branches and the files they share
    with yours. It sees only what has been pushed, so ask about anything unpushed.
 2. **If someone else is in the same files,** say so and agree who goes first. Never push to,
-   rebase or delete a branch another person or session started.
+   rebase or delete a branch another person or session started, unless Sai asks for it. Claude's
+   settings refuse the usual force-push commands, so Sai runs that step.
 3. **While working:** when Sai settles a question that later work must follow, write it down as a
    decision in the same pull request. Do not leave it in a chat or a code comment alone.
 4. **Before a pull request:** run `check-impact`, `update-docs` and `python3 smriti/check.py`.
