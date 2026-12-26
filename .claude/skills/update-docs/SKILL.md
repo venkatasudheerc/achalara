@@ -16,7 +16,7 @@ touches, backend and frontend; the docs then describe all of it.
 ## 1. Find what changed
 
 ```sh
-git fetch mine main 2>/dev/null; git diff --stat mine/main...HEAD; git status --short
+R=$(git remote | grep -x mine || echo origin); git fetch $R main; git diff --stat $R/main...HEAD; git status --short
 ```
 
 Read the diff itself, not only the file names. List each change in behaviour: new or changed
@@ -42,6 +42,9 @@ limits, user-visible screens.
 | An item done, found or deferred | `docs/OPEN_ITEMS.md` *(local)*: tick it off or add it, and its "Last updated" date |
 | A phase finished or a plan changed | `ROADMAP.md`; for market data, the status table in `docs/MARKET_DATA.md` § 1 *(local)* |
 | Start-up or developer commands | `backend/INFRA.md` (the one local runbook), `backend/CLAUDE.md` § Commands; `README.md` only if the quick start changes |
+| A question Sai settled that later work must follow | A new file in `smriti/decisions/` (`smriti/README.md` § "Writing a decision") |
+| A guardrail added, changed or newly checked by a machine | The table in `smriti/README.md`, with `smriti/check.py` and its test |
+| `saa/**` (the portfolio engine) | `saa/CLAUDE.md` |
 | A new doc | Add it to this table, and point to it from the nearest `CLAUDE.md` |
 | A planned `md` table or column | `PLANNED_TABLES` in `backend/app/md/status_report.py`, which the Market data page lists as not built |
 
@@ -74,7 +77,7 @@ Before saving any doc:
   `docs/OPEN_ITEMS.md` or `docs/DATABASE_MODEL.md`. The whole `docs/` folder is listed in
   `.git/info/exclude` and never committed; check `git status` shows nothing under `docs/` staged.
 
-Then scan the changed docs:
+Run `python3 smriti/check.py` (CI runs it too), then scan the changed docs for what it cannot judge:
 
 ```sh
 git diff -U0 -- '*.md' '*.yaml' '*.example' | grep -nEi '@[a-z0-9-]+\.[a-z]{2,}|[0-9]{1,3}(\.[0-9]{1,3}){3}|key=|token=|secret|password=' || echo "nothing found"

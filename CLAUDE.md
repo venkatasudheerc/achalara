@@ -4,6 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 @backend/CLAUDE.md
 @frontend/CLAUDE.md
+@smriti/README.md
 
 ## Project Overview
 
@@ -33,6 +34,7 @@ Achalara/
 ├── openapi.yaml           # OpenAPI 3.0 spec — source of truth for the API contract
 ├── README.md              # what Achalara is, and where to read next
 ├── ROADMAP.md             # built, next, deferred, technical debt
+├── smriti/                # Smriti, the team brain: what every person and session shares: how we work, guardrails, decisions
 ├── docs/                  # local only, never in GitHub (the folder is git-excluded)
 │   ├── OPEN_ITEMS.md      # action items, and gaps the frontend works around
 │   ├── DATABASE_MODEL.md  # the full database model, indexes, performance concerns
@@ -47,9 +49,11 @@ Achalara/
 │   ├── bruno/             # Bruno API collection
 │   ├── INFRA.md           # running it locally: first run, start/stop, troubleshooting
 │   └── ...
-└── frontend/
-    ├── CLAUDE.md          # frontend-specific guidance (read before touching frontend code)
-    └── ...                # React + TypeScript app (Phase 5)
+├── frontend/
+│   ├── CLAUDE.md          # frontend-specific guidance (read before touching frontend code)
+│   └── ...                # React + TypeScript app (Phase 5)
+└── saa/                   # the portfolio engine, a separate project (not built yet)
+    └── CLAUDE.md          # its boundaries (read before touching saa code)
 ```
 
 **`openapi.yaml` at the root is the contract between frontend and backend.** The backend exposes it at `/docs`; the frontend generates a typed API client from it. Never duplicate endpoint definitions — update `openapi.yaml` when the backend API changes.
@@ -94,10 +98,13 @@ This hierarchy must be reflected consistently in both the backend API routes and
 
 ## Git and pull requests
 
+- **`mine` is the GitHub remote on Sai's computer. In a fresh clone or a cloud session the same
+  remote is `origin`:** read `mine` as `origin` there, here and in the skills.
 - Work on a branch, push it to the `mine` remote, never to `main`; a ruleset makes `main`
   pull-request only, and only Sai merges. Ask before pushing a branch or opening a pull request.
 - **Before every push to a branch with a pull request, check that it is still open:**
-  `gh pr view <number> --json state -q .state`. Once it is `MERGED` or `CLOSED`, commits pushed to
+  `gh pr view <number> --json state -q .state` (where only GitHub's REST API works,
+  `gh api repos/<owner>/<repo>/pulls/<number> -q '.state, .merged'`). Once it is `MERGED` or `CLOSED`, commits pushed to
   that branch reach nobody. Put the follow-up on a new branch from the latest `main`
   (`git fetch mine && git switch -c <new> mine/main`, then `git cherry-pick` the commits) and open a
   new pull request.
