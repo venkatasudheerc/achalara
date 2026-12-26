@@ -41,7 +41,7 @@ from app.models.cash_activity import CashActivity
 from app.models.perf import DailyHolding, DailyValuation
 from app.models.sleeve import Sleeve
 from app.models.trade import Trade
-from app.services.account_health import INCOMPLETE, cash_check
+from app.services.account_health import CASH_HELD_BACK, INCOMPLETE, cash_check
 from app.services.account_kind import OWED, kind_of
 from app.services.cash_ledger import CashLedger
 from app.services.corporate_actions import (
@@ -294,9 +294,7 @@ class OpeningPositionService:
             # earlier day: the opening is only as good as the history after it.
             cash = cash_check(self.db, account)
             if cash and cash["state"] == INCOMPLETE:
-                opening.problems.append(
-                    f"cash differs from the institution's record on {cash['last_differed'].isoformat()}"
-                )
+                opening.problems.append(f"{CASH_HELD_BACK}{cash['last_differed'].isoformat()}")
         if opening.problems:
             if opening.shares:
                 self.db.query(Trade).filter(
