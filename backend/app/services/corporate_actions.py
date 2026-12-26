@@ -22,7 +22,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date, timedelta
 from decimal import Decimal
-from typing import Dict, Iterable, List, Optional, Set, Tuple
+from typing import Dict, Iterable, List, Optional, Tuple
 
 from sqlalchemy.orm import Session
 
@@ -76,6 +76,13 @@ class TradeView:
     # False for a trade that did not happen at a market price: shares that
     # changed hands at a strike because an option was assigned.
     at_market: bool = True
+    # The option that delivered these shares (its assignment or exercise),
+    # for a trade that is such a delivery; the tax-lot reading needs to know
+    # a written put's assignment from a purchase.
+    delivered_by: Optional[str] = None
+    # An option that left by assignment or exercise and is read at its
+    # premium (``assignment_adjustments``): it has no gain of its own.
+    option_assigned: bool = False
 
 
 def split_factors(db: Session) -> Dict[str, List[Tuple[date, Decimal]]]:
@@ -140,6 +147,25 @@ def _factor(splits: List[Tuple[date, Decimal]], traded_on: date) -> Decimal:
     return factor
 
 
+def restated_per_share(
+    symbol: str,
+    on: date,
+    amount: Decimal,
+    factors: Dict[str, List[Tuple[date, Decimal]]],
+    changes: Dict[str, List[Tuple[date, str]]],
+) -> Tuple[str, Decimal]:
+    """An amount per share of ``symbol`` on ``on`` (a return of capital), as
+    ``adjusted_trades`` reads that day's trades: under today's symbol and per
+    one of today's shares."""
+    current, renamed_on = symbol, on
+    if changes and not is_option_symbol(symbol):
+        current, renamed_on = current_symbol(symbol, on, changes)
+    factor = _factor(factors.get(symbol, []), on)
+    if current != symbol:
+        factor *= _factor(factors.get(current, []), renamed_on)
+    return current, amount / factor
+
+
 def adjusted_trades(db: Session, trades: Iterable[Trade]) -> List[TradeView]:
     """``trades`` as the calculations should read them, in the order given.
 
@@ -178,6 +204,8 @@ def adjusted_trades(db: Session, trades: Iterable[Trade]) -> List[TradeView]:
                 commission=Decimal(str(trade.commission or 0)),
                 security_type=trade.security_type,
                 at_market=trade.id not in deliveries,
+                delivered_by=deliveries.get(trade.id),
+                option_assigned=trade.id in prices and is_option_symbol(trade.symbol),
             )
         )
     return views
@@ -195,7 +223,7 @@ def option_event(trade) -> Optional[str]:
 
 def assignment_adjustments(
     db: Session, sleeve_ids: Iterable[str]
-) -> Tuple[Dict[str, Decimal], Set[str]]:
+) -> Tuple[Dict[str, Decimal], Dict[str, str]]:
     """How an assigned option changes the way its trades are read.
 
     When an option is assigned, the brokerage reports the option leaving at
@@ -217,8 +245,14 @@ def assignment_adjustments(
     sold to close, is untouched: its gain or loss is its own.
 
     Returns ``(prices, deliveries)``: the price each affected trade should be
-    read at, by trade id, and the ids of the share trades that were deliveries
-    (which did not happen at a market price). The adjustment is made only
+    read at, by trade id, and the share trades that were deliveries (which did
+    not happen at a market price), each with the option that delivered it.
+
+    The premium is spread evenly over every share one assignment delivered:
+    an assignment of many contracts written at different premiums moves the
+    contracts' total premium over all the shares (total premium / shares),
+    which is how the custodian states their cost, not each contract's own
+    premium onto its own hundred shares. The adjustment is made only
     when the delivery is found, in full, among the account's trades, so the
     cash of the two legs together is never changed. It is worked out across
     all sleeves of the account, because the option and the shares usually sit
@@ -226,7 +260,7 @@ def assignment_adjustments(
     """
     sleeve_ids = [s for s in set(sleeve_ids) if s]
     if not sleeve_ids:
-        return {}, set()
+        return {}, {}
     account_ids = [
         row[0]
         for row in db.query(Sleeve.account_id)
@@ -247,7 +281,7 @@ def assignment_adjustments(
         if is_option_symbol(t.symbol) and option_event(t) != "expired"
     ]
     if not closes:
-        return {}, set()
+        return {}, {}
 
     symbols = {t.symbol for t in closes}
     option_trades = (
@@ -268,7 +302,7 @@ def assignment_adjustments(
     claimed: Dict[str, Decimal] = {}  # share trade id -> shares already spoken for
 
     prices: Dict[str, Decimal] = {}
-    deliveries: Set[str] = set()
+    deliveries: Dict[str, str] = {}
     longs: Dict[str, List[list]] = {}
     shorts: Dict[str, List[list]] = {}
     close_ids = {t.id for t in closes}
@@ -329,14 +363,16 @@ def assignment_adjustments(
         total = quantity * OPTION_CONTRACT_SHARES
         for share, take in legs:
             claimed[share.id] = claimed.get(share.id, Decimal(0)) + take
-            deliveries.add(share.id)
+            deliveries[share.id] = trade.symbol
             moved = (premium * take / total) / Decimal(str(share.quantity))
             base = prices.get(share.id, Decimal(str(share.price)))
             prices[share.id] = base + moved if raises_price else base - moved
     return prices, deliveries
 
 
-def duplicate_splits(db: Session) -> List[Tuple[CorporateAction, List[CorporateAction]]]:
+def duplicate_splits(
+    db: Session,
+) -> List[Tuple[CorporateAction, List[CorporateAction]]]:
     """Splits recorded more than once: the same symbol within a few days. Each
     entry is the one to keep (the first recorded; of two recorded together, the
     later date, the day the split took effect) and the ones that repeat it."""
@@ -351,7 +387,14 @@ def duplicate_splits(db: Session) -> List[Tuple[CorporateAction, List[CorporateA
 
     def close() -> None:
         if len(group) > 1:
-            first = sorted(group, key=lambda a: (a.created_at is None, a.created_at, -a.effective_date.toordinal()))
+            first = sorted(
+                group,
+                key=lambda a: (
+                    a.created_at is None,
+                    a.created_at,
+                    -a.effective_date.toordinal(),
+                ),
+            )
             found.append((first[0], first[1:]))
 
     for row in rows:
@@ -369,7 +412,8 @@ def duplicate_splits(db: Session) -> List[Tuple[CorporateAction, List[CorporateA
 def repair_duplicate_splits(db: Session, apply: bool = False) -> Dict:
     """Remove the splits recorded twice, then rebuild the accounts that traded
     the symbol so their positions read the split once. Shows only unless
-    ``apply``. Returns what was (or would be) removed and how many accounts were rebuilt."""
+    ``apply``. Returns what was (or would be) removed and how many accounts were rebuilt.
+    """
     from app.models.perf import DailyHolding
     from app.services.performance_build_service import PerformanceBuildService
 

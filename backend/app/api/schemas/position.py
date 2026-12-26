@@ -79,6 +79,9 @@ class ClosedPositionResponse(BaseModel):
     long_term_gain: Optional[float] = None
     term: Optional[str] = None  # short | long | mixed (an index option: 60/40)
     adjustments: List[str] = []
+    # Whose reading a wash sale on this lot is: "law", or "custodian" where
+    # the custodian applies one the law is less settled on. None: no wash sale.
+    wash_rule: Optional[str] = None
 
     model_config = ConfigDict(from_attributes=True)
 

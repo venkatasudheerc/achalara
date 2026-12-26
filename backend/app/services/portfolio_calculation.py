@@ -11,8 +11,23 @@ from app.models.position import Position
 from app.models.account import Account
 from app.models.perf import MANUAL_SOURCE, DailyPrice
 from app.models.sleeve import Sleeve
-from app.services.corporate_actions import MERGER_NOTE, adjusted_trades, day_order
-from app.services.tax_lots import FIFO, carried_lots, is_index_option, match_lots
+from app.connectors.models import is_option_symbol
+from app.models.basis_adjustment import RETURN_OF_CAPITAL, BasisAdjustment
+from app.services.corporate_actions import (
+    MERGER_NOTE,
+    adjusted_trades,
+    day_order,
+    renames,
+    restated_per_share,
+    split_factors,
+)
+from app.services.tax_lots import (
+    FIFO,
+    carried_lots,
+    is_index_option,
+    match_lots,
+    option_root,
+)
 
 
 def _as_sleeve_ids(sleeve_ids) -> List[str]:
@@ -122,23 +137,123 @@ class PortfolioCalculationService:
         )
         given_up, received = self._share_exchanges(sleeve_id, as_of_date)
         views = adjusted_trades(self.db, trades)
+        own = {t.symbol for t in views}
+        account_id, method = (
+            self.db.query(Account.id, Account.cost_basis_method)
+            .join(Sleeve, Sleeve.account_id == Account.id)
+            .filter(Sleeve.id == sleeve_id)
+            .first()
+        ) or (None, None)
+        companions = self._put_companions(sleeve_id, account_id, views, as_of_date)
+        for other in {t.sleeve_id for t in companions}:
+            more_given, more_received = self._share_exchanges(other, as_of_date)
+            given_up = set(given_up) | more_given
+            received = {**received, **more_received}
+        views = views + companions
         # Buys before sells within a day: the source reports dates, not times,
         # so a same-day round trip must not see its sell first.
         views.sort(key=day_order)
-        method = (
-            self.db.query(Account.cost_basis_method)
-            .join(Sleeve, Sleeve.account_id == Account.id)
-            .filter(Sleeve.id == sleeve_id)
-            .scalar()
-        )
-        return match_lots(
+        result = match_lots(
             views,
             as_of=as_of_date,
             method=method or FIFO,
             given_up=given_up,
             received=received,
             marks=self._year_end_marks({t.symbol for t in views}),
+            basis_adjustments=self._basis_adjustments(account_id, own),
         )
+        return self._only(result, own) if companions else result
+
+    def _put_companions(
+        self, sleeve_id: str, account_id: str, views: List, as_of_date: date
+    ) -> List:
+        """Trades from the account's other sleeves that this sleeve's lots
+        depend on: a written put's loss can go into the cost of shares a put's
+        assignment delivered (see ``tax_lots``), and the put and the shares
+        usually sit in different sleeves. So a sleeve writing puts reads the
+        shares of their underlying, and a sleeve holding shares a put delivered
+        reads the puts on them; only those trades, and only when such a
+        delivery is on file."""
+        own = {t.symbol for t in views}
+        roots = {
+            option_root(t.symbol)
+            for t in views
+            if is_option_symbol(t.symbol) and t.symbol[-9] == "P"
+        }
+        delivered = {
+            t.symbol
+            for t in views
+            if t.action == "BUY" and t.delivered_by and t.delivered_by[-9] == "P"
+        }
+        roots.discard("")
+        if not roots and not delivered:
+            return []
+        others = [
+            row[0]
+            for row in self.db.query(Sleeve.id).filter(
+                Sleeve.account_id == account_id, Sleeve.id != sleeve_id
+            )
+        ]
+        if not others:
+            return []
+        stored = [
+            t
+            for t in self.db.query(Trade)
+            .filter(Trade.sleeve_id.in_(others), Trade.trade_date <= as_of_date)
+            .order_by(Trade.trade_date, Trade.id)
+            if (t.symbol in roots and not is_option_symbol(t.symbol))
+            or (
+                is_option_symbol(t.symbol)
+                and t.symbol[-9] == "P"
+                and option_root(t.symbol) in delivered
+            )
+        ]
+        found = [t for t in adjusted_trades(self.db, stored) if t.symbol not in own]
+        if roots and not delivered:
+            # Shares of the underlying matter only when a put delivered some.
+            if not any(t.delivered_by and t.delivered_by[-9] == "P" for t in found):
+                return []
+        return found
+
+    @staticmethod
+    def _only(result: Dict, symbols) -> Dict:
+        """A match over more trades than the sleeve's, cut back to its symbols."""
+        open_positions = [p for p in result["open"] if p["symbol"] in symbols]
+        return {
+            "open": open_positions,
+            "closed": [p for p in result["closed"] if p["symbol"] in symbols],
+            "marked": [p for p in result["marked"] if p["symbol"] in symbols],
+            "lots": {s: v for s, v in result["lots"].items() if s in symbols},
+            "unmatched_sells": sum(1 for p in open_positions if p["quantity"] < 0),
+        }
+
+    def _basis_adjustments(self, account_id: str, symbols) -> Dict:
+        """The account's returns of capital for ``symbols``, read as the trades
+        are: under today's symbol and per one of today's shares."""
+        rows = (
+            self.db.query(BasisAdjustment)
+            .filter(
+                BasisAdjustment.account_id == account_id,
+                BasisAdjustment.kind == RETURN_OF_CAPITAL,
+            )
+            .order_by(BasisAdjustment.effective_date)
+            .all()
+        )
+        if not rows:
+            return {}
+        factors, changes = split_factors(self.db), renames(self.db)
+        found: Dict[str, List] = {}
+        for row in rows:
+            symbol, amount = restated_per_share(
+                row.symbol,
+                row.effective_date,
+                Decimal(str(row.amount_per_share)),
+                factors,
+                changes,
+            )
+            if symbol in symbols:
+                found.setdefault(symbol, []).append((row.effective_date, amount))
+        return found
 
     def _share_exchanges(self, sleeve_id: str, as_of_date: date):
         """Share-for-share merger legs that touch this sleeve.

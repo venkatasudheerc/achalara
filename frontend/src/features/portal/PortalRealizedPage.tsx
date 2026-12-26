@@ -414,6 +414,8 @@ export function PortalRealizedPage() {
                               {p.strategy_name}
                               {p.event && ` · ${EVENT_LABEL[p.event]}`}
                               {p.adjustments.includes('unmarked') && ' · no year-end price'}
+                              {p.adjustments.includes('return_of_capital') && ' · capital returned beyond its cost'}
+                              {p.wash_rule === 'custodian' && p.disallowed_loss === 0 && ' · cost includes a loss deferred as the custodian reports it'}
                             </div>
                           </td>
                           <td className={`${cell} font-mono whitespace-nowrap`}>
@@ -430,6 +432,7 @@ export function PortalRealizedPage() {
                             {p.disallowed_loss > 0 && (
                               <div className="font-sans text-[15px] text-summit-ink/70 whitespace-normal max-w-[240px] ml-auto">
                                 {formatCurrency(p.disallowed_loss)} deferred, wash sale
+                                {p.wash_rule === 'custodian' && ' as the custodian reports it'}
                               </div>
                             )}
                           </td>
@@ -453,7 +456,10 @@ export function PortalRealizedPage() {
 
       <div className="flex flex-col gap-[6px] text-[15px] text-summit-ink/70 max-w-5xl">
         <p>
-          Wash sale: a loss on shares bought back within 30 days is deferred into the new shares' cost.
+          Wash sale: a loss on shares bought back within 30 days is deferred into the new shares' cost, and
+          a loss closing a short sale into a new short of the same stock. Where the law is less settled (an
+          option written again, or a put's loss moved into shares another put delivered), a wash sale is
+          shown as the custodian reports it. A return of capital lowers the shares' cost.
           Index options count as 60% long-term and 40% short-term. Margin interest is a cost, shown in its own column.
         </p>
         <p>Not a tax document; use your custodian's forms. Transactions arrive with a lag of 1–2 business days.</p>

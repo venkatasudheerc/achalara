@@ -477,9 +477,29 @@ performance tables go there, with `__table_args__ = (..., {"schema": "perf"})`. 
   `realized_gain` is what happened and is what performance, returns and totals read.
   `cost` / `proceeds` / `disallowed_loss` / `reported_gain` / `short_term_gain` /
   `long_term_gain` are what the brokerage reports: wash sales, the 60/40 split and year-end
-  mark of index options, written options as short-term. These move gain between lots and
-  years and never change cash, so nothing in the `perf` schema may read them; only the
-  realised-gains screens do. Add a tax rule in `tax_lots.py`, never in a route or the portal.
+  mark of index options, written options as short-term, returns of capital. These move gain
+  between lots and years and never change cash, so nothing in the `perf` schema may read them;
+  only the realised-gains screens do. Add a tax rule in `tax_lots.py`, never in a route or the portal.
+  **Each wash sale says whose reading it is** (`wash_rule` on the lot and in both closed-lot
+  responses): `law` for shares (or an option) bought back within 30 days either side of a loss,
+  and for a short sale of stock closed at a loss with another short of it opened within 30 days
+  either side (IRC 1091(e); the loss comes off the new short's proceeds); `custodian` where the
+  law is less settled and the custodian applies it anyway: a written option bought back at a loss
+  with the **same contract** (the same option symbol, the test every wash rule here uses) written
+  again within 30 days either side, and a written put bought back at a loss with shares of its
+  underlying **received by another put's assignment** within 30 days either side (each contract's
+  loss into the cost of 100 of those shares). The Cost basis page says "as the custodian reports
+  it" for the second. Day 30 counts, day 31 does not. Index options (60/40) are never washed. An
+  assigned or exercised option's lots (`TradeView.option_assigned`) report no gain of their own
+  and are never a wash-sale loss: their premium is in the shares, spread evenly over every share
+  the assignment delivered (`assignment_adjustments`), and a wash-sale loss is a second amount in
+  the same shares' cost. The put and its shares usually sit in different sleeves, so a sleeve's
+  match reads the account's other sleeves' puts on its shares, or shares of its puts'
+  underlying, when a put's assignment delivered some (`PortfolioCalculationService._put_companions`),
+  and lists only its own symbols. **A return of capital** (`basis_adjustments`, entered from a
+  1099) lowers the brokerage's cost of the shares held at the end of its day; past nothing, the
+  rest is a gain that day (a `return_of_capital` entry with the year-end marks). Nothing enters
+  them yet.
 - **Which lots a sale closes** is the account's `cost_basis_method` (`FIFO` or `MIN_TAX`), set
   to match the brokerage. The source gives days, not times: a same-day purchase is read as
   bought after the sale. Positions and the assignment rule read a day's trades in one order
