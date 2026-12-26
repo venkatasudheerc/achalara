@@ -254,6 +254,8 @@ sleeves. Relationships: `account`, `strategy` (N→1); `trades`, `positions` (1�
 | lot_method | String(10) | nullable; `FIFO` or `MIN_TAX` (check constraint): for a sale, which lots the brokerage closed, fixed when the sale was made. Set from the account's `cost_basis_method` when the sale is stored (`stamp_lot_methods`); corrected from the brokerage's lot details (the Cost basis tab, or `set-lot-method`); NULL (a purchase) reads as the account's |
 | lot_method_set_by_id | String(36) | nullable FK → users (SET NULL): who set `lot_method` by hand on the Cost basis tab |
 | lot_method_set_at | DateTime(tz) | nullable: when it was set by hand (the tab or `set-lot-method`); NULL: the account's method as stored |
+| day_position | Integer | nullable, above 0 (check constraint): where the trade came in its day among the same symbol's trades on the same side, from the brokerage's lot details (`set-day-order`), 1 first; NULL: the order stored. No source gives a time of day; lot matching reads it through `corporate_actions.day_order` |
+| day_position_set_at | DateTime(tz) | nullable: when `day_position` was set or cleared by hand |
 
 `external_id` is the source-derived idempotency key from
 `connectors/models.NormalizedTrade`, persisted so `UNIQUE(sleeve_id, external_id)`

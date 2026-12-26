@@ -39,6 +39,9 @@ python -m app.cli create-admin --email you@example.com --name "Your Name"
 # The lot method a brokerage ran past sales with, from its realised lot details (shows only; --apply writes and rebuilds)
 python -m app.cli set-lot-method --account 5678 --method MIN_TAX [--symbol XYZ] [--from 2026-10-16] [--to 2026-12-31] [--apply]
 
+# The order a brokerage took one symbol's same-day trades in, from its lot details (lists them numbered; --order 2,1 --apply stores it and rebuilds; --clear forgets it)
+python -m app.cli set-day-order --account 5678 --symbol XYZ --date 2026-02-19 [--side BUY] [--order 2,1 | --clear] [--apply]
+
 # Year-end price of an index option (per share, as quoted), for its year-end mark
 python -m app.cli set-price --symbol SPX271217P06000000 --date 2026-12-31 --close 312.40
 
@@ -540,9 +543,14 @@ performance tables go there, with `__table_args__ = (..., {"schema": "perf"})`. 
   method (`sale_id`, `lot_method`, `lot_method_set_by`, `lot_method_set_at`). Neither Plaid
   nor the custodian's activity file says which method a sale used. A sale with none reads as the
   account's. **The order of two trades on one day is not known** from any source (the file lists
-  them in no fixed order, Plaid stamps every trade midnight), so same-day lots are taken in id
-  order, and a wash sale's loss can go into a different one of two same-day replacement lots than
-  the custodian's; its lot details are the record then. The source gives days, not times: a same-day purchase is read as
+  them in no fixed order, Plaid stamps every trade midnight), so same-day trades are read in the
+  order they were stored, and a sale can close, or a wash sale's loss go into, a different one of
+  two same-day purchases than the custodian's. **The custodian's order is set by hand** from its
+  lot details (`set-day-order`, `services/same_day_order.py`: lists the day's trades of one symbol
+  and side, `--order 2,1` gives them first to last, `--apply` stores it and rebuilds, `--clear`
+  forgets it), kept on the trades (`trades.day_position`, with `day_position_set_at`) and read by
+  `day_order`; it is never worked out, since no rule (the file's order, the cheaper first) has held
+  for every case. The source gives days, not times: a same-day purchase is read as
   bought after the sale. Positions and the assignment rule read a day's trades in one order
   (`corporate_actions.day_order`): buys before sells, and an option leaving at no price
   (assigned, exercised, expired) after everything else that day, so it closes the contracts

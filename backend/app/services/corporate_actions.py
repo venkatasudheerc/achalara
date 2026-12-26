@@ -85,6 +85,8 @@ class TradeView:
     option_assigned: bool = False
     # A sale's own lot method (``Trade.lot_method``), as its brokerage ran it.
     lot_method: Optional[str] = None
+    # Where it came in its day, set by hand (``Trade.day_position``).
+    day_position: Optional[int] = None
 
 
 def split_factors(db: Session) -> Dict[str, List[Tuple[date, Decimal]]]:
@@ -104,9 +106,19 @@ def split_factors(db: Session) -> Dict[str, List[Tuple[date, Decimal]]]:
 def day_order(trade) -> tuple:
     """The order lot matching reads a day's trades in: buys before sells, and
     an option leaving at no price (assigned, exercised or expired) after
-    everything else that day, so it closes the contracts the day opened."""
+    everything else that day, so it closes the contracts the day opened.
+
+    Within that, a trade's ``day_position`` where one was set by hand from the
+    brokerage's lot details; otherwise the order they were read in (callers
+    read trades by date and id, and sort stably), since no source gives a time.
+    """
     closes_at_no_price = is_option_symbol(trade.symbol) and Decimal(str(trade.price)) == 0
-    return (trade.trade_date, closes_at_no_price, trade.action != "BUY")
+    return (
+        trade.trade_date,
+        closes_at_no_price,
+        trade.action != "BUY",
+        getattr(trade, "day_position", None) or 0,
+    )
 
 
 def renames(db: Session) -> Dict[str, List[Tuple[date, str]]]:
@@ -209,6 +221,7 @@ def adjusted_trades(db: Session, trades: Iterable[Trade]) -> List[TradeView]:
                 delivered_by=deliveries.get(trade.id),
                 option_assigned=trade.id in prices and is_option_symbol(trade.symbol),
                 lot_method=getattr(trade, "lot_method", None),
+                day_position=getattr(trade, "day_position", None),
             )
         )
     return views

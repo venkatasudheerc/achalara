@@ -6,6 +6,7 @@ from sqlalchemy import (
     Numeric,
     Date,
     DateTime,
+    Integer,
     ForeignKey,
     CheckConstraint,
     UniqueConstraint,
@@ -59,6 +60,14 @@ class Trade(BaseModel):
     # no login.
     lot_method_set_by_id = Column(String(36), ForeignKey("users.id", ondelete="SET NULL"))
     lot_method_set_at = Column(DateTime(timezone=True))
+    # Where this trade came in its day, among the same symbol's trades of the
+    # same side, as the brokerage's lot details show it (1 first). No source
+    # gives a time of day, so trades of one day are otherwise read in the order
+    # they were stored; the order decides which of two same-day purchases a
+    # sale closes and which one a wash sale's loss goes into. Set by hand only
+    # (``set-day-order``), with when; None is the order stored.
+    day_position = Column(Integer, nullable=True)
+    day_position_set_at = Column(DateTime(timezone=True))
 
     __table_args__ = (
         CheckConstraint("action IN ('BUY', 'SELL')", name="valid_action"),
@@ -69,6 +78,7 @@ class Trade(BaseModel):
         CheckConstraint(
             "lot_method IS NULL OR lot_method IN ('FIFO', 'MIN_TAX')", name="valid_lot_method"
         ),
+        CheckConstraint("day_position IS NULL OR day_position > 0", name="positive_day_position"),
         UniqueConstraint("sleeve_id", "external_id", name="uq_trade_sleeve_external"),
     )
 
