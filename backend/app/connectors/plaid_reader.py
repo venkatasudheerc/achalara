@@ -94,6 +94,44 @@ _CASH_NAMES = {
     "Withholding": "WITHHOLDING",
     "Fee": "FEE",
 }
+# What each cash subtype is for tax (``cash_activity.TAX_KINDS``), as Plaid
+# says it. A subtype not listed keeps none, unless the row's type says it (below).
+_TAX_SUBTYPES = {
+    "dividend": "dividend_unsplit",
+    "qualified dividend": "qualified",
+    "non-qualified dividend": "ordinary",
+    # Plaid does not say which; left for the custodian's 1099 to settle.
+    "unqualified gain": "dividend_unsplit",
+    "long-term capital gain": "cap_gain_lt",
+    "short-term capital gain": "cap_gain_st",
+    "return of principal": "return_of_capital",
+    "interest": "interest",
+    "interest receivable": "interest",
+    "tax": "foreign_tax",
+    "tax withheld": "foreign_tax",
+    "non-resident tax": "foreign_tax",
+    "margin expense": "margin_interest",
+}
+
+
+def tax_kind_of(subtype: str, cash_type: str) -> Optional[str]:
+    """What a cash row is for tax, from Plaid's subtype and the type we read it
+    as. The type wins where the row's own name corrected it (Vanguard sends
+    margin interest and tax withheld as "miscellaneous fee")."""
+    if cash_type == MARGIN_INTEREST:
+        return "margin_interest"
+    if cash_type == "WITHHOLDING":
+        return "foreign_tax"
+    if cash_type == "FEE":
+        return None
+    found = _TAX_SUBTYPES.get(subtype)
+    if found is None and cash_type == "DIVIDEND":
+        return "dividend_unsplit"
+    if found is None and cash_type == "INTEREST":
+        return "interest"
+    return found
+
+
 _REINVEST = ("reinvestment",)  # "dividend reinvestment", "interest reinvestment", …
 _EVENTS = {"assignment": ASSIGNMENT_NOTE, "expire": EXPIRY_NOTE}
 
@@ -290,6 +328,7 @@ def read_investment_transactions(
                                 if money_symbol else None
                             ),
                             source=SOURCE, notes=name,
+                            tax_kind=None if from_outside else tax_kind_of(subtype, money_type),
                         )
                     )
                     companion = RawActivity(
@@ -316,6 +355,7 @@ def read_investment_transactions(
                             else None
                         ),
                         source=SOURCE, notes=name,
+                        tax_kind=None if external else tax_kind_of(subtype, cash_type),
                     )
                 )
                 outcome, cash_amount = "cash", holder
@@ -444,6 +484,7 @@ def read_bank_transactions(
             NormalizedCashActivity(
                 external_id=ext, type=kind, amount=holder, occurred_at=_at(day),
                 source=SOURCE, notes=description,
+                tax_kind="interest" if kind == "INTEREST" else None,
             )
         )
         raw.append(

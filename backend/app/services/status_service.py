@@ -17,7 +17,7 @@ from sqlalchemy.orm import Session, aliased
 from app.config import settings
 from app.connectors.models import is_option_symbol
 from app.models.account import Account
-from app.models.brokerage_connection import BrokerageAccount, BrokerageConnection
+from app.models.brokerage_connection import BrokerageAccount, BrokerageActivity, BrokerageConnection
 from app.models.client import Client
 from app.models.index_bar import IndexBar
 from app.models.perf import DailyHolding, DailyPrice, DailyValuation
@@ -29,6 +29,7 @@ from app.md import read as md_read
 from app.md.schedule import MD_JOBS
 from app.services.account_health import account_health
 from app.services.performance_build_service import last_market_day
+from app.services.vanguard_report import NEEDS_A_LOOK, NEEDS_A_LOOK_ON_FILE
 
 # Each scheduled job: its id, its name, and when it runs in plain words (US
 # Eastern). ``tests/test_status.py`` checks the ids against ``scheduler._schedule``,
@@ -330,10 +331,24 @@ class StatusService:
             for ba, c, _account, _owner, lo in rows
             if ba.status == "mapped" and ba.mask
         }
+        # Rows of a custodian's file the reader could not read, kept with their cash.
+        not_read = dict(
+            self.db.query(BrokerageActivity.brokerage_account_id, func.count(BrokerageActivity.id))
+            .filter(BrokerageActivity.outcome.in_((NEEDS_A_LOOK, NEEDS_A_LOOK_ON_FILE)))
+            .group_by(BrokerageActivity.brokerage_account_id)
+        )
         accounts = []
         for ba, connection, account, owner, owner_of_login in rows:
             # Never the full account number, which the brokerage puts in the name.
             name = display_name(account or ba)
+            if not_read.get(ba.id):
+                count = not_read[ba.id]
+                attention.append(
+                    f"{name}: {count} row{'s' if count != 1 else ''} of a custodian's file could not "
+                    f"be read. {'Their' if count != 1 else 'Its'} cash is kept as money in or out "
+                    "until the reader knows the row's type.",
+                    alert="Rows of a custodian's file could not be read and need a look.",
+                )
             last = _aware(ba.last_synced_at)
             reconciliation = ba.reconciliation or {}
             through = ba.transactions_synced_through

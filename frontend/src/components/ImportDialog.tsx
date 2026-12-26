@@ -19,6 +19,8 @@ function headline(p: ImportPreview): string {
     p.to_add_cash ? plural(p.to_add_cash, 'cash entry', 'cash entries') : '',
   ].filter(Boolean)
   if (!parts.length) {
+    const unread = p.not_read.filter((r) => !r.kept).length
+    if (unread) return `Nothing to add but ${plural(unread, 'row')} that cannot be read yet, to keep for a look.`
     return p.complete_through
       ? `Nothing to add, but the file says it is complete through ${formatDate(p.complete_through)}.`
       : 'Nothing to add: everything in this file is already here.'
@@ -70,16 +72,42 @@ function Preview({ p }: { p: ImportPreview }) {
       {p.days.length > 0 && (
         <div className="max-h-[260px] overflow-y-auto border border-line rounded-[14px] p-[16px]"><DayList days={p.days} /></div>
       )}
-      {(p.on_file_a_day_later > 0 || p.on_file_other_symbol > 0 || p.not_read.length > 0) && (
+      {p.not_read.length > 0 && <NotRead p={p} />}
+      {(p.on_file_a_day_later > 0 || p.on_file_other_symbol > 0) && (
         <details className="text-[14px] text-stone">
           <summary className="cursor-pointer min-h-[44px] flex items-center">How the file was matched</summary>
           <ul className="flex flex-col gap-[6px] pl-[4px] pb-[4px] leading-relaxed">
             {p.on_file_a_day_later > 0 && <li>{plural(p.on_file_a_day_later, 'trade')} found dated a trading day later: option expiries and assignments, and the shares they delivered.</li>}
             {p.on_file_other_symbol > 0 && <li>{plural(p.on_file_other_symbol, 'trade')} found under another symbol: a company since renamed or taken over.</li>}
-            {p.not_read.length > 0 && <li>{plural(p.not_read.length, 'row')} not read: a kind of row this cannot read yet, or one missing its symbol or amount ({p.not_read.slice(0, 4).map((r) => `${r.type} ${r.symbol}, ${formatDate(r.date)}`).join('; ')}{p.not_read.length > 4 ? '; …' : ''}).</li>}
           </ul>
         </details>
       )}
+    </div>
+  )
+}
+
+/** Rows the file has that cannot be read yet: kept as they came, never dropped. */
+function NotRead({ p }: { p: ImportPreview }) {
+  const shown = p.not_read.slice(0, 4)
+  return (
+    <div className="text-[14px] leading-relaxed border border-line rounded-[14px] p-[16px] flex flex-col gap-[8px]">
+      <p>
+        <span className="font-semibold">{plural(p.not_read.length, 'row')} could not be read</span>: a kind of row this
+        does not know yet, or one missing its symbol or amount. {p.not_read.length === 1 ? 'It is' : 'They are'} kept
+        as {p.not_read.length === 1 ? 'it came' : 'they came'}, and any money moved is counted as money in or out, never
+        as a gain or a loss, until {p.not_read.length === 1 ? 'it' : 'they'} can be read. Achalara’s System status lists
+        {p.not_read.length === 1 ? ' it' : ' them'} for a look.
+      </p>
+      <ul className="flex flex-col gap-[4px] text-stone">
+        {shown.map((r) => (
+          <li key={r.line}>
+            {formatDate(r.date)} · “{r.type}”{r.symbol ? ` ${securityLabel(r.symbol)}` : ''}
+            {r.amount != null && r.amount !== 0 ? ` · ${formatCurrency(r.amount)}` : ''}
+            {r.on_file ? ' · its money is already here' : r.kept ? ' · already kept' : ''}
+          </li>
+        ))}
+        {p.not_read.length > shown.length && <li>and {plural(p.not_read.length - shown.length, 'more row')}</li>}
+      </ul>
     </div>
   )
 }
@@ -126,8 +154,11 @@ function Result({ r }: { r: ImportResult }) {
           ? `Added ${added}. The account’s history has been rebuilt.`
           : r.complete_through
             ? `Nothing was added. The account is now known to be complete through ${formatDate(r.complete_through)}, and its history has been rebuilt.`
-            : 'Nothing was added: everything was already here.'}
+            : r.not_read.some((n) => !n.kept)
+              ? `Nothing was added but ${plural(r.not_read.filter((n) => !n.kept).length, 'row')} that cannot be read yet, kept for a look.`
+              : 'Nothing was added: everything was already here.'}
       </p>
+      {r.not_read.length > 0 && <NotRead p={r} />}
       {r.check && (r.check.differences.length === 0 ? (
         <p className="text-[15px] leading-relaxed">
           <span className="text-gain font-semibold">Holdings match.</span>{' '}
@@ -232,7 +263,7 @@ export function ImportDialog({ open, onClose, door, accountName }: {
           ) : preview.data && file ? (
             <>
               <button type="button" onClick={reset} className={`${button} border border-stone/40 hover:bg-line`}>Choose another file</button>
-              {preview.data.to_add_trades + preview.data.to_add_cash > 0 ? (
+              {preview.data.to_add_trades + preview.data.to_add_cash > 0 || preview.data.not_read.some((r) => !r.kept) ? (
                 <button type="button" onClick={() => apply.mutate(file)} disabled={apply.isPending}
                   className={`${button} bg-pine text-on-dark disabled:opacity-50`}>
                   {apply.isPending ? 'Adding…' : 'Add these'}

@@ -4,7 +4,9 @@ The daily refresh reads only the last ``REFRESH_DAYS`` again, so a row stored
 before a reader was corrected keeps its old reading. ``reread`` asks Plaid for
 the account's whole investment history (``HISTORY_DAYS``, what a link asks
 for), reads it as a refresh would, and shows each stored row that would read
-differently and each row not on file. With ``apply`` it hands the rows
+differently and each row not on file. A cash row on file
+whose tax kind is new (one stored before ``cash_activities.tax_kind`` was kept)
+counts as reading differently, so ``apply`` fills it. With ``apply`` it hands the rows
 already on file to ``ConnectionService.ingest_batch``, the path every refresh
 takes: source rows are replaced by their new reading, trades and cash already
 on file are skipped by their ids, and the account is rebuilt. Safe to repeat.
@@ -103,19 +105,28 @@ def reread(
                 changed[(f"{before.outcome}, cash {before.cash_amount}", f"cash {raw.cash_amount}",
                          raw.symbol or "")] += 1
         # A cash row on file whose type reads differently now (a fee that is
-        # margin interest): same outcome and cash, so only its type tells.
-        types = dict(
-            db.query(CashActivity.external_id, CashActivity.type)
+        # margin interest), or whose tax kind does (one read before it was kept):
+        # same outcome and cash, so only its type and tax kind tell.
+        types = {
+            external_id: (kind, tax_kind)
+            for external_id, kind, tax_kind in db.query(
+                CashActivity.external_id, CashActivity.type, CashActivity.tax_kind
+            )
             .join(Sleeve, Sleeve.id == CashActivity.sleeve_id)
             .filter(
                 Sleeve.account_id == link.account_id,
                 CashActivity.external_id.in_([c.external_id for c in batch.cash]),
             )
-        ) if batch.cash else {}
+        } if batch.cash else {}
         for row in batch.cash:
             was = types.get(row.external_id)
-            if was is not None and was != row.type:
-                changed[(f"cash as {was}", f"cash as {row.type}", row.symbol or "")] += 1
+            if was is None:
+                continue
+            if was[0] != row.type:
+                changed[(f"cash as {was[0]}", f"cash as {row.type}", row.symbol or "")] += 1
+            elif was[1] != row.tax_kind:
+                changed[(f"tax kind {was[1] or 'none'}", f"tax kind {row.tax_kind or 'none'}",
+                         row.symbol or "")] += 1
         account = db.get(Account, link.account_id)
         shown.append(
             {

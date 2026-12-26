@@ -569,6 +569,23 @@ through Plaid (below), their earlier history from the custodian's own files.
   feed's row is marked `connection_service.ON_FILE` with none; a later refresh leaves it so.
 - Rows a reader cannot represent are skipped **and counted**, never dropped silently, and every
   row is stored verbatim.
+- **A custodian's file never drops a row** (`vanguard_report.read_rows`). Row types are compared
+  without case or extra spaces (`kind_key`: Vanguard writes "Transfer (Outgoing)" and "Transfer
+  (outgoing)"). A row it cannot read (a type it does not know, or one missing its symbol, quantity
+  or amount) is listed (`Plan.needs_a_look`, the preview's `not_read`), counted (`set_aside`
+  "needs a look") and, when the file is applied, stored in `brokerage_activities` as it came with
+  outcome `vanguard_report.NEEDS_A_LOOK`, **keeping the cash it moved as money in or out**
+  (`is_external_flow`): what it is is not known, so it is never read as a gain, a loss or a trade,
+  and the ledger's balance stays right. No `cash_activities` row is made for it. Where a feed's
+  row on file already moved the same cash (to the cent, within three days) it is kept with none
+  (`NEEDS_A_LOOK_ON_FILE`). Uploading the file again keeps it once (its id is its content). Each
+  account with such rows is a "needs a look" line on System status (its alert names no
+  account). "Capital gain (LT)" / "(ST)" and "Return of capital" are read as `DIVIDEND` (income in
+  returns, never a deposit), kept apart by `cash_activities.tax_kind`, which every reader sets
+  from the row as received (`vanguard_report.tax_kind_of`, `plaid_reader.tax_kind_of`;
+  `DATA_MODEL.md`). A cash row on file read again under its own id takes the new type and tax
+  kind, never a new amount or day (`CashActivityService.ingest`); a file's row on file from the
+  same file gets its tax kind when the file is uploaded again (`Plan.retaxed`).
 - **A custodian's own file brings the history** (`services/vanguard_report.py`, through
   `services/account_import_service.py`). The account's owner (`POST /portal/accounts/{id}/imports`)
   or the advisor (`POST /clients/{client_id}/accounts/{id}/imports`) uploads Vanguard's activity
@@ -577,7 +594,8 @@ through Plaid (below), their earlier history from the custodian's own files.
   on its economics, never on ids: side, quantity, price within a cent a share, on the same day
   and symbol; else within two weekdays; else under another spelling of the symbol; an expiry or
   assignment matches its own contract only; cash matches on amount within 3 days. Sweeps and
-  same-day transfer pairs between the account's cash and margin sides are not activity. Added
+  same-day transfer pairs between the account's cash and margin sides are not activity (money,
+  or shares moved with no money: the same symbol and number of shares out of one side and in to the other). Added
   rows are stored under ids starting `vanguard:` (`REPORT_ID_PREFIX`), and ingestion recognises a
   Plaid trade or cash row that matches one, so a day is never counted twice: a trade on side,
   symbol and quantity with the price within a cent a share and the day within two weekdays (a
