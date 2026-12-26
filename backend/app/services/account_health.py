@@ -15,7 +15,9 @@ institution's own record:
   before it is out by that amount. A day that left options unlisted is not
   compared (see ``cash_check``). In any account, a few days that differ and
   then agree again are the balance and the transactions' dates out of step,
-  not a gap (``_past_timing``).
+  not a gap (``_past_timing``). A day whose figure is its close less exactly
+  that day's dividends and interest agrees too (``_income_by_day``): the income
+  is dated the day and shows in the institution's cash the next.
 
 A difference in the last ``SETTLE_DAYS`` days may still clear as transactions
 post, so it makes the account provisional, not incomplete. Nothing here changes
@@ -33,7 +35,9 @@ from sqlalchemy.orm import Session
 
 from app.models.account import Account
 from app.models.brokerage_connection import BrokerageAccount
+from app.models.cash_activity import CashActivity
 from app.models.perf import DailyValuation
+from app.models.sleeve import Sleeve
 from app.services.cash_ledger import CashLedger
 
 COMPLETE = "complete"
@@ -78,12 +82,32 @@ def _past_timing(recorded: List[Tuple[date, Decimal]], differing: List[date]) ->
     return kept
 
 
+# Income an institution dates one day and puts in its cash the next: a settlement
+# fund's month-end dividend, reinvested into the fund itself, is the case seen.
+_LATE_INCOME = ("DIVIDEND", "INTEREST")
+
+
+def _income_by_day(db: Session, account: Account) -> Dict[date, Decimal]:
+    """The account's dividends and interest on file, added up by the day they carry."""
+    rows = (
+        db.query(CashActivity.activity_date, func.sum(CashActivity.amount))
+        .join(Sleeve, Sleeve.id == CashActivity.sleeve_id)
+        .filter(Sleeve.account_id == account.id, CashActivity.type.in_(_LATE_INCOME))
+        .group_by(CashActivity.activity_date)
+    )
+    return {day: Decimal(str(total)) for day, total in rows if total}
+
+
 def cash_check(db: Session, account: Account, today: Optional[date] = None) -> Optional[Dict]:
     """Each day the institution recorded the account's cash, against the balance
     the transactions on file work back to. None when there is nothing to compare.
 
     A day's figure may be taken before that day's movements show, so a day
-    agrees when it matches the balance at its close or at the close before.
+    agrees when it matches the balance at its close or at the close before, or
+    its close less exactly the dividends and interest dated that day (income the
+    institution dates one day and adds to its cash the next). This holds on any
+    day, the first one compared included, where ``_past_timing`` cannot help:
+    it needs an agreeing day before the difference.
 
     A day that left part of its total unlisted (``unpriced_value``: options,
     before contracts were listed one by one) is not compared: its cash was read
@@ -110,10 +134,14 @@ def cash_check(db: Session, account: Account, today: Optional[date] = None) -> O
         return None
     differing: List[date] = []
     figures: Dict[date, Tuple[Decimal, Decimal]] = {}
+    income = _income_by_day(db, account)
     for day, cash in recorded:
         at_close = ledger.balance_on(day) - ledger.pending
         before = ledger.balance_on(day - timedelta(days=1)) - ledger.pending
-        if min(abs(cash - at_close), abs(cash - before)) > _CENT:
+        readings = [at_close, before]
+        if day in income:
+            readings.append(at_close - income[day])
+        if min(abs(cash - ours) for ours in readings) > _CENT:
             differing.append(day)
             # The nearer of the two readings is the one the difference is stated against.
             figures[day] = (cash, min(at_close, before, key=lambda ours: abs(cash - ours)))
