@@ -114,6 +114,59 @@ def set_lot_method(last_four: str, method: str, symbol, since, until, apply: boo
     return 0
 
 
+def set_day_order(last_four: str, symbol: str, day: str, side: str, order, clear: bool, apply: bool) -> int:
+    """Record the order a brokerage took one symbol's same-day trades in, from its
+    lot details. Lists the day's trades numbered as they are read now; --order
+    gives those numbers first to last, --clear forgets a by-hand order, and
+    --apply stores it and rebuilds."""
+    from app.models.account import Account
+    from app.services import same_day_order
+
+    try:
+        on = date.fromisoformat(day)
+    except ValueError:
+        print("Give the date as YYYY-MM-DD.", file=sys.stderr)
+        return 1
+    try:
+        wanted = [int(n) for n in order.split(",")] if order else None
+    except ValueError:
+        print("Give --order as numbers from the list, such as 2,1.", file=sys.stderr)
+        return 1
+    db = SessionLocal()
+    try:
+        accounts = db.query(Account).filter(Account.last_four == last_four).all()
+        if len(accounts) != 1:
+            print(f"{len(accounts)} accounts end in {last_four}; give one that is unique.", file=sys.stderr)
+            return 1
+        trades = same_day_order.trades_on(db, accounts[0], symbol, on, side)
+        print(f"{side} {symbol} on {on}, in the order they are read now:")
+        for number, t in enumerate(trades, 1):
+            mark = f" (set by hand {t.day_position_set_at:%Y-%m-%d})" if t.day_position else ""
+            print(f"  {number}. {float(t.quantity):g} @ {float(t.price):.4f}{mark}")
+        if len(trades) < 2:
+            print("Nothing to order.")
+            return 0
+        if wanted is None and not clear:
+            print("Give --order with these numbers first to last (such as 2,1) to change it.")
+            return 0
+        if wanted is not None:
+            if sorted(wanted) != list(range(1, len(trades) + 1)):
+                print(f"Give each of the numbers 1 to {len(trades)} once.", file=sys.stderr)
+                return 1
+            print("New order: " + ", ".join(
+                f"{float(trades[n - 1].quantity):g} @ {float(trades[n - 1].price):.4f}" for n in wanted))
+        else:
+            print("The by-hand order is forgotten: read in the order they were stored.")
+        if apply:
+            same_day_order.set_order(db, accounts[0], trades, None if clear else wanted)
+            print("Stored, and the account rebuilt.")
+        else:
+            print("Nothing written. Add --apply to store it.")
+    finally:
+        db.close()
+    return 0
+
+
 def add_ticker_change(old: str, new: str, on: str) -> int:
     """Record that ``old`` trades as ``new`` from ``on``, then rebuild the
     accounts that traded or held either, so their openings and records follow."""
@@ -905,6 +958,18 @@ def main(argv=None) -> int:
     lots.add_argument("--from", dest="since", help="sales on or after this day, YYYY-MM-DD")
     lots.add_argument("--to", dest="until", help="sales on or before this day, YYYY-MM-DD")
     lots.add_argument("--apply", action="store_true")
+    day_order = commands.add_parser(
+        "set-day-order",
+        help="record the order a brokerage took one symbol's same-day trades in, from its lot details (lists; --order and --apply write)",
+    )
+    day_order.add_argument("--account", required=True, help="the account's last four")
+    day_order.add_argument("--symbol", required=True)
+    day_order.add_argument("--date", required=True, help="YYYY-MM-DD")
+    day_order.add_argument("--side", default="BUY", choices=["BUY", "SELL"])
+    order_or_clear = day_order.add_mutually_exclusive_group()
+    order_or_clear.add_argument("--order", help="the listed numbers, first to last, such as 2,1")
+    order_or_clear.add_argument("--clear", action="store_true", help="forget a by-hand order")
+    day_order.add_argument("--apply", action="store_true")
     indices = commands.add_parser(
         "load-index-history", help="load or top up the market indices' daily bars"
     )
@@ -1132,6 +1197,8 @@ def main(argv=None) -> int:
         return set_price(args.symbol, args.date, args.close)
     if args.command == "set-lot-method":
         return set_lot_method(args.account, args.method, args.symbol, args.since, args.until, args.apply)
+    if args.command == "set-day-order":
+        return set_day_order(args.account, args.symbol, args.date, args.side, args.order, args.clear, args.apply)
     if args.command == "load-index-file":
         return load_index_file(args.symbol, args.file, args.source, args.replace)
     if args.command == "load-index-history":
