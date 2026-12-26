@@ -218,3 +218,19 @@ def test_the_preview_says_which_rows_are_not_read_and_their_cash(db, account):
     service.apply(acct, "report.csv", out.getvalue().encode())
     (row,) = service.preview(acct, "report.csv", out.getvalue().encode())["not_read"]
     assert row["kept"] is True
+
+
+def test_shares_moved_between_the_cash_and_margin_sides_are_not_activity():
+    # The custodian moves a holding from one side of the account to the other as
+    # two rows with shares and no money; neither is a row to look at.
+    from app.services.vanguard_report import read_rows
+    rows = parse_rows(_sheet(
+        _row("11/17/2025", "XYZ", "XYZ CORP", "Transfer (Outgoing)", "CASH", "-12.5000"),
+        _row("11/17/2025", "XYZ", "XYZ CORP", "Transfer (incoming)", "MARGIN", "12.5000"),
+        _row("11/17/2025", "AAA", "AAA CORP", "Transfer (incoming)", "MARGIN", "3.0000"),
+    ))
+    trades, cash, _, skipped, look = read_rows(rows)
+    assert not trades and not cash
+    assert skipped["internal transfer"] == 2
+    # A transfer with no twin on the other side is still kept for a look.
+    assert [r.symbol for r in look] == ["AAA"]

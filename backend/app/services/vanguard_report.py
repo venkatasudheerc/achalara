@@ -403,6 +403,28 @@ def _internal_transfers(rows: List[ReportRow]) -> set:
             )
             if twin is not None:
                 paired |= {row.line, twin.line}
+    # Shares moved between the two sides carry a quantity and no amount: the
+    # same symbol and number of shares out of one side and into the other.
+    moved: Dict[Tuple[date, str], List[ReportRow]] = defaultdict(list)
+    for row in rows:
+        if row.key in _TRANSFER_KEYS and row.amount is None and row.quantity:
+            moved[(row.traded, row.symbol)].append(row)
+    for day_rows in moved.values():
+        for row in day_rows:
+            if row.line in paired or row.quantity <= 0:
+                continue
+            twin = next(
+                (
+                    other
+                    for other in day_rows
+                    if other.line not in paired
+                    and other.quantity == -row.quantity
+                    and other.account_type != row.account_type
+                ),
+                None,
+            )
+            if twin is not None:
+                paired |= {row.line, twin.line}
     return paired
 
 

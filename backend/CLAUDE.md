@@ -594,7 +594,8 @@ through Plaid (below), their earlier history from the custodian's own files.
   on its economics, never on ids: side, quantity, price within a cent a share, on the same day
   and symbol; else within two weekdays; else under another spelling of the symbol; an expiry or
   assignment matches its own contract only; cash matches on amount within 3 days. Sweeps and
-  same-day transfer pairs between the account's cash and margin sides are not activity. Added
+  same-day transfer pairs between the account's cash and margin sides are not activity (money,
+  or shares moved with no money: the same symbol and number of shares out of one side and in to the other). Added
   rows are stored under ids starting `vanguard:` (`REPORT_ID_PREFIX`), and ingestion recognises a
   Plaid trade or cash row that matches one, so a day is never counted twice: a trade on side,
   symbol and quantity with the price within a cent a share and the day within two weekdays (a
