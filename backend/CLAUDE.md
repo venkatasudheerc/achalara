@@ -111,7 +111,7 @@ Request flow: **route → service → ORM model**. Routes are registered in `app
 | `/api/v1/trades`     | `trades`                                                |
 | `/api/v1/admin`      | `admin` (status, market-data status, ticker changes, rebuild-performance) and `invitations` (the requests' list) |
 | `/api/v1/auth`       | `auth` (sign-in, invite/reset links, users) and `/clients/{id}/account-access` |
-| `/api/v1/portal`     | `portal` (a client's accounts read together: accounts, overview, positions, trades, realised gains, performance; CSV; the client's own account groups; where the data comes from, `connections`) |
+| `/api/v1/portal`     | `portal` (a client's accounts read together: accounts, overview, positions, trades, realised gains, performance; CSV; the client's own account groups; where the data comes from, `connections`) and `portal_tax` at `/api/v1/portal/tax` (who files together, the carried loss) |
 | `/api/v1`            | `performance` (periods by grain, statistics, account report)            |
 | `/api/v1/research`   | `research` (market insights from `md`, for every signed-in user; read-only) |
 
@@ -175,6 +175,7 @@ Request flow: **route → service → ORM model**. Routes are registered in `app
 | `app/services/portal_service.py`        | The client portal's views over every account a client may see, row by sleeve            |
 | `app/services/account_kind.py`          | An account's kind (taxable, retirement, kids, cash), read from the brokerage's account name |
 | `app/services/account_tax.py`           | How an account is taxed (`taxable`, `deferred`, `tax_free`, none for a card or loan): Plaid's subtype, else the kind and name |
+| `app/services/tax_return_service.py`    | Who files one tax return together (confirmed by each person), the taxable accounts on it, the loss carried in |
 | `app/services/account_group_service.py` | A client's own named groups of accounts ("My groups")                                    |
 | `app/services/sharing_service.py`       | Owners, shares, hand-over to a minor, the Manage Access view                                   |
 | `tests/conftest.py`                     | Shared fixtures (DB session, `TestClient`)                                              |
@@ -354,6 +355,28 @@ Live tests must stay **read-only** and never loop a third-party API.
   themselves: a group belongs to the viewer's client, members must be accounts in view, and an
   admin or advisor previewing (`as_client`) sees and may change them exactly as the client can: a
   preview is what the client sees.
+- **Tax returns: who files together is confirmed by each person, never inferred**
+  (`services/tax_return_service.py`, `/api/v1/portal/tax`, tables in `DATA_MODEL.md`). Sharing an
+  account, `spouse_id` / `PersonLink` and joint ownership never combine anything for tax. A joint
+  return for a year is proposed by one person and is in force only once **every member has
+  confirmed it with their own sign-in**; either may withdraw it (proposed or in force; the row is
+  kept), and with none in force each person files alone (no row). Only a spouse, as both record it
+  (`spouse_id` in pairs), may be proposed (422 otherwise, the same answer for any other id), and
+  only once they have a sign-in (409); a person is on at most one open return per year (409).
+  **This is the one exception to "a preview is what the client does":** a staff preview
+  (`as_client`) reads exactly what the client sees, but proposing, confirming, withdrawing and
+  entering the carried loss need the client's own login (`TaxReturnService._own_sign_in`, 403:
+  the request is understood and refused for who is asking, not a conflict of state), since this is
+  consent and a joint return's figures reach the spouse. The accounts on a return
+  (`accounts_on_return`) are those `account_tax.tax_treatment` calls `taxable`, owned by anyone on
+  it (counted once), plus accounts held for a member as a minor; a custodial account is on the
+  minor's own return, never the custodian's. Filing alone, it is the viewer's own accounts, never
+  one merely shared with them. The viewer sees what `PortalService` would show (an advisor's
+  preview: only what is shared with the advisor) and the rest only as a count (`hidden`), never a
+  name, number or figure. The loss carried in (`tax_carryovers`, zero or less) is entered by hand
+  from the prior return, for the joint return in force (any member) or the viewer's own;
+  `carryover` null is "not entered", never zero and never worked out. The spouse learns of a
+  proposal from the same answer (`waiting_for_you`); no email or nudge.
 - Portal rows are built **per sleeve**, so each can name its account and strategy. Positions
   come from the custodian's latest recorded holdings (`perf.daily_holding`) where they exist,
   cost included (`avg_cost`; the trade history's average is the fallback when the custodian

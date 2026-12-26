@@ -1,10 +1,16 @@
+import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { usePreviewClient } from '@/hooks/usePortal'
+import { TaxFiling } from './TaxFiling'
 
-interface Props { title: string; lead: string; items: [string, string][]; meanwhile: string }
+interface Props {
+  title: string; lead: string; items: [string, string][]; meanwhile: string
+  /** What is built already, shown first */
+  children?: ReactNode
+}
 
 /** A place in the menu that is not built yet: what it will do, and where to look until then. */
-function ComingSoon({ title, lead, items, meanwhile }: Props) {
+function ComingSoon({ title, lead, items, meanwhile, children }: Props) {
   const preview = usePreviewClient()
   return (
     <main className="w-full max-w-[760px] mx-auto px-[24px] pt-[48px] pb-[72px] flex flex-col gap-[28px]">
@@ -13,6 +19,7 @@ function ComingSoon({ title, lead, items, meanwhile }: Props) {
         <h1 className="font-display text-[40px] leading-tight">{title}</h1>
         <p className="text-[18px] leading-relaxed text-summit-ink/80">{lead}</p>
       </div>
+      {children}
       <section aria-labelledby="what" className="border border-line rounded-[20px] p-[24px] flex flex-col gap-[16px]">
         <h2 id="what" className="font-display text-[20px]">What it will do</h2>
         <ul className="flex flex-col gap-[14px]">
@@ -63,6 +70,8 @@ export function TaxPage() {
         ['Room left to contribute', 'What can still go into a 401(k), IRA or HSA this year.'],
         ['The year-end pack', 'A checklist of the forms to expect, and exports ready for your accountant.'],
       ]}
-      meanwhile="Gains and losses on sales are on the home page, under the Cost basis tab." />
+      meanwhile="Gains and losses on sales are on the home page, under the Cost basis tab.">
+      <TaxFiling />
+    </ComingSoon>
   )
 }

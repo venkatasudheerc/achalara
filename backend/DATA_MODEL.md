@@ -752,6 +752,27 @@ previewing that client's portal sees the same groups. Grouping grants nothing: a
 an account the client can already see, and one they stop seeing drops out when the group is read
 (`AccountGroupService`).
 
+### `tax_returns`, `tax_return_members` and `tax_carryovers`
+Who files together for a tax year (`models/tax_return.py`, `services/tax_return_service.py`).
+Nothing is combined for tax by itself: a share, a spouse link or joint ownership never puts two
+people on one return, and with no joint return in force everyone files alone, which needs no row.
+
+- `tax_returns`: a joint return proposed for `tax_year` (indexed), `proposed_by_user_id` (SET NULL),
+  `withdrawn_at` (set when either member withdraws; the row is kept).
+- `tax_return_members`: `return_id` (CASCADE) and `client_id` (CASCADE, indexed) together the
+  key; `confirmed_at` and `confirmed_by_user_id` (SET NULL), the person's own login. A return is
+  **in force** when it is not withdrawn and every member has confirmed it; the proposer is
+  confirmed by proposing. A person is on at most one open (proposed or in force) return per year.
+  No index holds that, since the year and the withdrawal are on `tax_returns` and the person on
+  `tax_return_members` and a partial index cannot span two tables: the service checks it with both
+  people's `clients` rows locked (`SELECT … FOR UPDATE`).
+- `tax_carryovers`: the capital loss carried into `tax_year`, entered by hand from the prior
+  return (never worked out by chaining years). Exactly one of `return_id` (a joint return,
+  CASCADE) and `client_id` (one person filing alone, CASCADE) is set (`tax_carryover_one_owner`);
+  `short_term` and `long_term` are `Numeric(18,2)`, zero or less (`tax_carryover_is_a_loss`);
+  `UNIQUE(tax_year, return_id)` and `UNIQUE(tax_year, client_id)`; `entered_by_user_id`,
+  `entered_at`, `note`. No row is "not entered".
+
 ### Who may call what
 Applied in one place, `app/api/deps.py::require_access`, where each router is mounted:
 

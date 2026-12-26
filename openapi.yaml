@@ -5218,6 +5218,124 @@ paths:
               schema: {$ref: '#/components/schemas/Relative'}
         '409': {description: A client with that email already exists}
         '422': {description: Not allowed}
+  /api/v1/portal/tax/returns:
+    get:
+      tags: [portal]
+      summary: Tax Return
+      description: >-
+        Who the viewer files with for the year (a joint return only once each person on it has
+        confirmed it with their own sign-in), the taxable accounts on it (those not shared with
+        the viewer counted, never named) and the capital loss carried in (null: not entered).
+      operationId: tax_return_api_v1_portal_tax_returns_get
+      parameters:
+      - {name: year, in: query, required: true, description: The tax year, schema: {type: integer, minimum: 2000, maximum: 2100, description: The tax year}}
+      - $ref: '#/components/parameters/TaxAsClient'
+      responses:
+        '200':
+          description: The year's filing
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TaxYearResponse'}
+        '401': {description: Not signed in}
+    post:
+      tags: [portal]
+      summary: Propose Tax Return
+      description: >-
+        Propose one return for the year with the viewer's spouse (both record each other as spouse,
+        and the spouse has a sign-in). The proposer is confirmed by proposing; the spouse's place
+        waits. Needs the client's own sign-in: a staff preview is refused (403).
+      operationId: propose_tax_return_api_v1_portal_tax_returns_post
+      parameters:
+      - $ref: '#/components/parameters/TaxAsClient'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/TaxReturnPropose'}
+      responses:
+        '201':
+          description: The year's filing, with the proposal
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TaxYearResponse'}
+        '403': {description: Not the client's own sign-in (a staff preview)}
+        '409': {description: Either person is already on a return for the year, or the spouse has no sign-in}
+        '422': {description: Not the viewer's spouse}
+  /api/v1/portal/tax/returns/{return_id}/confirm:
+    post:
+      tags: [portal]
+      summary: Confirm Tax Return
+      description: The viewer's own confirmation; the return is in force once every member has confirmed it.
+      operationId: confirm_tax_return_api_v1_portal_tax_returns__return_id__confirm_post
+      parameters:
+      - {name: return_id, in: path, required: true, schema: {type: string}}
+      - $ref: '#/components/parameters/TaxAsClient'
+      responses:
+        '200':
+          description: The year's filing
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TaxYearResponse'}
+        '403': {description: Not the client's own sign-in (a staff preview)}
+        '404': {description: Not a return the viewer is on}
+        '409': {description: Withdrawn, or already confirmed}
+  /api/v1/portal/tax/returns/{return_id}/withdraw:
+    post:
+      tags: [portal]
+      summary: Withdraw Tax Return
+      description: Either person ends a joint return, proposed or in force; each is then on their own. The row is kept.
+      operationId: withdraw_tax_return_api_v1_portal_tax_returns__return_id__withdraw_post
+      parameters:
+      - {name: return_id, in: path, required: true, schema: {type: string}}
+      - $ref: '#/components/parameters/TaxAsClient'
+      responses:
+        '200':
+          description: The year's filing
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TaxYearResponse'}
+        '403': {description: Not the client's own sign-in (a staff preview)}
+        '404': {description: Not a return the viewer is on}
+        '409': {description: Already withdrawn}
+  /api/v1/portal/tax/carryover:
+    put:
+      tags: [portal]
+      summary: Set Tax Carryover
+      description: >-
+        The capital loss carried into the year, entered from the prior return (zero or less):
+        for the joint return when one is in force (any member may enter it), else the viewer's own.
+        Needs the client's own sign-in.
+      operationId: set_tax_carryover_api_v1_portal_tax_carryover_put
+      parameters:
+      - $ref: '#/components/parameters/TaxAsClient'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/TaxCarryoverSet'}
+      responses:
+        '200':
+          description: The year's filing
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TaxYearResponse'}
+        '403': {description: Not the client's own sign-in (a staff preview)}
+        '422': {description: An amount above zero}
+    delete:
+      tags: [portal]
+      summary: Clear Tax Carryover
+      description: The carried loss back to "not entered". Needs the client's own sign-in.
+      operationId: clear_tax_carryover_api_v1_portal_tax_carryover_delete
+      parameters:
+      - {name: year, in: query, required: true, description: The tax year, schema: {type: integer, minimum: 2000, maximum: 2100, description: The tax year}}
+      - $ref: '#/components/parameters/TaxAsClient'
+      responses:
+        '200':
+          description: The year's filing
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TaxYearResponse'}
+        '403': {description: Not the client's own sign-in (a staff preview)}
 components:
   securitySchemes:
     sessionCookie:
@@ -5226,6 +5344,12 @@ components:
       name: achalara_session
 
   parameters:
+    TaxAsClient:
+      name: as_client
+      in: query
+      required: false
+      description: 'Admin or advisor: the client whose portal to preview (reading only)'
+      schema: {type: string, nullable: true}
     brokerage_account_id:
       name: brokerage_account_id
       in: path
@@ -11166,3 +11290,87 @@ components:
       - cost_basis
       - unrealized_gain
       description: The custodian's value for the options listed without a price, together.
+    TaxSpouse:
+      type: object
+      description: The one person the viewer may file with, their spouse as both record it.
+      properties:
+        id: {type: string}
+        first_name: {type: string}
+        has_login: {type: boolean, description: Without a sign-in they cannot confirm a joint return}
+      required: [id, first_name, has_login]
+    TaxReturnMemberView:
+      type: object
+      properties:
+        client_id: {type: string}
+        first_name: {type: string}
+        confirmed: {type: boolean}
+        is_you: {type: boolean}
+      required: [client_id, first_name, confirmed, is_you]
+    TaxJointReturn:
+      type: object
+      description: A joint return proposed for the year and not withdrawn.
+      properties:
+        id: {type: string}
+        in_force: {type: boolean, description: Every member has confirmed it}
+        proposed_by_you: {type: boolean}
+        members:
+          type: array
+          items: {$ref: '#/components/schemas/TaxReturnMemberView'}
+      required: [id, in_force, proposed_by_you, members]
+    TaxReturnAccounts:
+      type: object
+      description: The taxable accounts on the viewer's return; those not shared with the viewer only counted.
+      properties:
+        account_ids:
+          type: array
+          items: {type: string}
+        visible: {type: integer}
+        hidden: {type: integer}
+      required: [account_ids, visible, hidden]
+    TaxCarryoverView:
+      type: object
+      description: The capital loss carried into the year, as entered from the prior return (zero or less).
+      properties:
+        short_term: {type: number}
+        long_term: {type: number}
+        note: {type: string, nullable: true}
+        entered_at: {type: string, format: date-time, nullable: true}
+        entered_by: {type: string, nullable: true, description: A first name}
+      required: [short_term, long_term, note, entered_at, entered_by]
+    TaxYearResponse:
+      type: object
+      properties:
+        tax_year: {type: integer}
+        can_act: {type: boolean, description: False in a staff preview; consent is the person's own}
+        spouse:
+          allOf: [{$ref: '#/components/schemas/TaxSpouse'}]
+          nullable: true
+        joint:
+          allOf: [{$ref: '#/components/schemas/TaxJointReturn'}]
+          nullable: true
+        filing: {type: string, enum: [joint, own], description: joint only once a joint return is in force}
+        waiting_for_you: {type: boolean}
+        can_propose: {type: boolean}
+        cannot_propose: {type: string, nullable: true, description: Why a joint return cannot be proposed, in plain words}
+        can_confirm: {type: boolean}
+        can_withdraw: {type: boolean}
+        accounts: {$ref: '#/components/schemas/TaxReturnAccounts'}
+        carryover:
+          allOf: [{$ref: '#/components/schemas/TaxCarryoverView'}]
+          nullable: true
+          description: Null when not entered
+      required: [tax_year, can_act, spouse, joint, filing, waiting_for_you, can_propose, cannot_propose, can_confirm, can_withdraw, accounts, carryover]
+    TaxReturnPropose:
+      type: object
+      properties:
+        tax_year: {type: integer, minimum: 2000, maximum: 2100}
+        partner_id: {type: string}
+      required: [tax_year, partner_id]
+    TaxCarryoverSet:
+      type: object
+      properties:
+        tax_year: {type: integer, minimum: 2000, maximum: 2100}
+        short_term: {type: number, maximum: 0}
+        long_term: {type: number, maximum: 0}
+        note: {type: string, nullable: true, maxLength: 255}
+      required: [tax_year, short_term, long_term]

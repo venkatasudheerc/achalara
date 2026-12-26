@@ -23,6 +23,7 @@ from app.models.card_detail import CardDetail
 from app.models.market_pattern import MarketPatternCopy
 from app.models.security_sector import SecuritySector
 from app.models.basis_adjustment import BasisAdjustment
+from app.models.tax_return import TaxCarryover, TaxReturn, TaxReturnMember
 
 from app.models.perf import (
     CorporateAction,
@@ -39,6 +40,9 @@ __all__ = [
     "CardDetail",
     "SecuritySector",
     "BasisAdjustment",
+    "TaxReturn",
+    "TaxReturnMember",
+    "TaxCarryover",
     "Client",
     "Account",
     "AccountOwner",

@@ -29,6 +29,7 @@ from app.api.routes import (
     invitations,
     performance,
     portal,
+    portal_tax,
     research,
     sleeves,
     strategies,
@@ -89,6 +90,7 @@ app.include_router(auth.router, prefix="/api/v1/auth", tags=["auth"])
 app.include_router(invitations.public_router, prefix="/api/v1", tags=["invitations"])
 # The portal answers only for its viewer (see deps.portal_viewer).
 app.include_router(portal.router, prefix="/api/v1/portal", tags=["portal"])
+app.include_router(portal_tax.router, prefix="/api/v1/portal/tax", tags=["portal"])
 app.include_router(
     auth.access_router, prefix="/api/v1", tags=["auth"], dependencies=_guarded
 )
