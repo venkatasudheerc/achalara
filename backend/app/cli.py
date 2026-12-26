@@ -77,6 +77,43 @@ def set_price(symbol: str, on: str, close: str) -> int:
     return 0
 
 
+def set_lot_method(last_four: str, method: str, symbol, since, until, apply: bool) -> int:
+    """Record the method a brokerage ran past sales with (FIFO or MIN_TAX), from
+    its realised lot details. Shows the sales it would change; --apply sets them
+    and rebuilds."""
+    from app.models.account import Account
+    from app.services import lot_methods
+
+    try:
+        start = date.fromisoformat(since) if since else None
+        end = date.fromisoformat(until) if until else None
+    except ValueError:
+        print("Give the dates as YYYY-MM-DD.", file=sys.stderr)
+        return 1
+    db = SessionLocal()
+    try:
+        accounts = db.query(Account).filter(Account.last_four == last_four).all()
+        if len(accounts) != 1:
+            print(f"{len(accounts)} accounts end in {last_four}; give one that is unique.", file=sys.stderr)
+            return 1
+        try:
+            changes = lot_methods.plan(db, accounts[0], method, symbol, start, end)
+        except ValueError as error:
+            print(error, file=sys.stderr)
+            return 1
+        for c in changes:
+            print(f"{c.day} SELL {c.symbol} {c.quantity:g}: {c.was or 'account default'} -> {method}")
+        print(f"{len(changes)} sale(s) read another way now.")
+        if apply:
+            lot_methods.apply(db, changes, method)
+            print("Stored, and the account rebuilt.")
+        elif changes:
+            print("Nothing written. Add --apply to store them.")
+    finally:
+        db.close()
+    return 0
+
+
 def add_ticker_change(old: str, new: str, on: str) -> int:
     """Record that ``old`` trades as ``new`` from ``on``, then rebuild the
     accounts that traded or held either, so their openings and records follow."""
@@ -858,6 +895,16 @@ def main(argv=None) -> int:
     price.add_argument("--symbol", required=True)
     price.add_argument("--date", required=True, help="YYYY-MM-DD")
     price.add_argument("--close", required=True, help="per share, as quoted")
+    lots = commands.add_parser(
+        "set-lot-method",
+        help="record the lot method (FIFO or MIN_TAX) a brokerage ran past sales with, from its lot details (shows only; --apply writes)",
+    )
+    lots.add_argument("--account", required=True, help="the account's last four")
+    lots.add_argument("--method", required=True, choices=["FIFO", "MIN_TAX"])
+    lots.add_argument("--symbol", help="one security's sales only")
+    lots.add_argument("--from", dest="since", help="sales on or after this day, YYYY-MM-DD")
+    lots.add_argument("--to", dest="until", help="sales on or before this day, YYYY-MM-DD")
+    lots.add_argument("--apply", action="store_true")
     indices = commands.add_parser(
         "load-index-history", help="load or top up the market indices' daily bars"
     )
@@ -1083,6 +1130,8 @@ def main(argv=None) -> int:
         return create_admin(args.email, args.name)
     if args.command == "set-price":
         return set_price(args.symbol, args.date, args.close)
+    if args.command == "set-lot-method":
+        return set_lot_method(args.account, args.method, args.symbol, args.since, args.until, args.apply)
     if args.command == "load-index-file":
         return load_index_file(args.symbol, args.file, args.source, args.replace)
     if args.command == "load-index-history":

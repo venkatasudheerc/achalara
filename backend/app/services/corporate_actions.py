@@ -83,6 +83,8 @@ class TradeView:
     # An option that left by assignment or exercise and is read at its
     # premium (``assignment_adjustments``): it has no gain of its own.
     option_assigned: bool = False
+    # A sale's own lot method (``Trade.lot_method``), as its brokerage ran it.
+    lot_method: Optional[str] = None
 
 
 def split_factors(db: Session) -> Dict[str, List[Tuple[date, Decimal]]]:
@@ -206,6 +208,7 @@ def adjusted_trades(db: Session, trades: Iterable[Trade]) -> List[TradeView]:
                 at_market=trade.id not in deliveries,
                 delivered_by=deliveries.get(trade.id),
                 option_assigned=trade.id in prices and is_option_symbol(trade.symbol),
+                lot_method=getattr(trade, "lot_method", None),
             )
         )
     return views

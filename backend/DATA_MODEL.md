@@ -177,7 +177,8 @@ Relationships: `client` (N→1), `sleeves` (1→N, cascade delete).
 `cost_basis_method` is which lots a sale closes first in the account's `FIFO` sleeves: oldest
 first, or `MIN_TAX` (short-term losses, long-term losses, long-term gains, short-term gains;
 largest loss and smallest gain first). It is set per account to match the brokerage
-(`PATCH /clients/{id}/accounts/{id}`), so realised gains and cost agree with theirs.
+(`PATCH /clients/{id}/accounts/{id}`), and is the method a **new** sale is stored with
+(`trades.lot_method`): a sale keeps its own, so a change moves only the sales made after.
 
 ### `strategies`  *(firm-wide definition)*
 | Column | Type | Notes |
@@ -250,6 +251,7 @@ sleeves. Relationships: `account`, `strategy` (N→1); `trades`, `positions` (1�
 | google_sheet_row_id | String(255) | **unique**; null for CSV-sourced trades |
 | external_id | String(255) | indexed, nullable; **unique per sleeve** — see below |
 | security_type | String(20) | nullable — `ETF` / `STOCK` / `ADR` / `MUTUAL_FUND` / … as the source reported it; NULL for CSV, Sheets and manual trades |
+| lot_method | String(10) | nullable; `FIFO` or `MIN_TAX` (check constraint): for a sale, which lots the brokerage closed, fixed when the sale was made. Set from the account's `cost_basis_method` when the sale is stored (`stamp_lot_methods`); corrected by `set-lot-method`; NULL (a purchase) reads as the account's |
 
 `external_id` is the source-derived idempotency key from
 `connectors/models.NormalizedTrade`, persisted so `UNIQUE(sleeve_id, external_id)`

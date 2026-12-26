@@ -45,6 +45,13 @@ class Trade(BaseModel):
     # What kind of security this is (ETF, STOCK, ADR, ...), as the source
     # reported it. NULL for sources that do not say (CSV, Sheets, manual).
     security_type = Column(String(20), nullable=True)
+    # For a sale: which lots the brokerage closed, FIFO or MIN_TAX, as it was set
+    # when the sale was made. A brokerage fixes this at settlement and never
+    # changes it, so a sale keeps its own: it is set from the account's method
+    # when the sale is stored (``stamp_lot_methods``) and changing the account's
+    # method later moves only sales made after. None (a purchase, or a sale
+    # stored before this was kept) reads as the account's method.
+    lot_method = Column(String(10), nullable=True)
 
     __table_args__ = (
         CheckConstraint("action IN ('BUY', 'SELL')", name="valid_action"),
@@ -52,6 +59,9 @@ class Trade(BaseModel):
         # Zero is a real price: an option that expires or is assigned leaves
         # the account for nothing.
         CheckConstraint("price >= 0", name="non_negative_price"),
+        CheckConstraint(
+            "lot_method IS NULL OR lot_method IN ('FIFO', 'MIN_TAX')", name="valid_lot_method"
+        ),
         UniqueConstraint("sleeve_id", "external_id", name="uq_trade_sleeve_external"),
     )
 
@@ -59,3 +69,34 @@ class Trade(BaseModel):
 
     def __repr__(self):
         return f"<Trade(id={self.id}, symbol={self.symbol}, action={self.action}, qty={self.quantity})>"
+
+
+
+from sqlalchemy import event, select  # noqa: E402
+from sqlalchemy.orm import Session  # noqa: E402
+
+
+@event.listens_for(Session, "before_flush")
+def stamp_lot_methods(session, flush_context, instances):
+    """A sale stored without a method takes its account's, as the account is set
+    now: a brokerage fixes the method of each sale when it is made, so a later
+    change of the account's method must never reach it."""
+    sales = [
+        t for t in session.new
+        if isinstance(t, Trade) and t.action == "SELL" and t.lot_method is None and t.sleeve_id
+    ]
+    if not sales:
+        return
+    from app.models.account import Account
+    from app.models.sleeve import Sleeve
+
+    with session.no_autoflush:
+        methods = dict(
+            session.execute(
+                select(Sleeve.id, Account.cost_basis_method)
+                .join(Account, Account.id == Sleeve.account_id)
+                .where(Sleeve.id.in_({t.sleeve_id for t in sales}))
+            ).all()
+        )
+    for sale in sales:
+        sale.lot_method = methods.get(sale.sleeve_id)

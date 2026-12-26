@@ -427,8 +427,12 @@ def match_lots(
                 replace_in(book, loss, on, sign=-1)
             pending_short[symbol] = [loss for loss in waiting if loss.quantity > 0]
 
-    def sale_order(book: List[_Lot], unit_proceeds: Decimal, on: date) -> List[_Lot]:
-        if method != MIN_TAX:
+    def sale_order(
+        book: List[_Lot], unit_proceeds: Decimal, on: date, own: Optional[str] = None
+    ) -> List[_Lot]:
+        # A sale's own method, as the brokerage fixed it when it was made, else
+        # the account's.
+        if (own or method) != MIN_TAX:
             return list(book)
 
         def rank(lot: _Lot):
@@ -533,7 +537,8 @@ def match_lots(
         # A bought option exercised leaves at its premium (see ``buy``).
         exercised = getattr(trade, "option_assigned", False)
         losses: List[_Pending] = []
-        for lot in sale_order(book, unit_proceeds, trade.trade_date):
+        own = getattr(trade, "lot_method", None)
+        for lot in sale_order(book, unit_proceeds, trade.trade_date, own):
             if remaining <= 0:
                 break
             matched = min(remaining, lot.quantity)
