@@ -551,6 +551,10 @@ def match_lots(
                 trade.trade_date,
                 matched * (unit_proceeds - lot.unit),
             )
+            # Which sale closed the lot, and by which method, so a person can
+            # correct it from the brokerage's lot details.
+            row["sale_id"] = trade.id
+            row["lot_method"] = own or method
             term = term_of(symbol, lot.held_from, trade.trade_date)
             proceeds = lot.unit if exercised else unit_proceeds
             closed.append(

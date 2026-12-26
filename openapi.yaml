@@ -3527,6 +3527,55 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
 
+  /api/v1/portal/accounts/{account_id}/sales/{sale_id}/lot-method:
+    put:
+      tags: [portal]
+      summary: Set which lots one sale closed
+      description: Which lots one sale of the viewer's own account closed (FIFO or MinTax), as the brokerage's realised lot details say; no feed sends it. The sale's lots are matched again and the account rebuilt. Only the brokerage's reading of the lots changes (realised gains as reported, wash sales); cash and returns do not. Shared accounts are read-only. An admin or advisor previewing may do what the client can.
+      operationId: portalSetSaleLotMethod
+      parameters:
+        - name: account_id
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: sale_id
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: as_client
+          in: query
+          required: false
+          schema:
+            type: string
+            nullable: true
+          description: Admin or advisor only, the client whose portal is previewed
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SaleLotMethodChange"
+      responses:
+        "200":
+          description: The sale's method now, and who set it
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SaleLotMethod"
+        "404":
+          description: Account not found, or no such sale in it
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "422":
+          description: Not FIFO or MIN_TAX
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
   /api/v1/portal/accounts/{account_id}/imports:
     post:
       tags: [portal]
@@ -8163,6 +8212,24 @@ components:
           nullable: true
           enum: [law, custodian]
           description: Whose reading a wash sale on this lot is. "law" is the tax law's; "custodian" is a wash sale the custodian applies where the law is less settled (a written option bought back at a loss and written again, or a put's loss carried into shares another put's assignment delivered). Null when no wash sale touched the lot.
+        sale_id:
+          type: string
+          nullable: true
+          description: The sale that closed this lot (null for a lot no single sale closed, such as a year-end mark)
+        lot_method:
+          type: string
+          nullable: true
+          enum: [FIFO, MIN_TAX]
+          description: Which lots the sale closed, as the brokerage ran it. Set from the account's method when the sale was stored, or by a person from the brokerage's lot details (no feed sends it).
+        lot_method_set_by:
+          type: string
+          nullable: true
+          description: First name of who set the method by hand; null when it is the account's method as stored, or set from the command line
+        lot_method_set_at:
+          type: string
+          format: date-time
+          nullable: true
+          description: When the method was set by hand; null when it never was
       type: object
       required:
       - account_id
@@ -8191,6 +8258,35 @@ components:
       - realized_gain_pct
       - adjustments
       - wash_rule
+      - sale_id
+      - lot_method
+      - lot_method_set_by
+      - lot_method_set_at
+    SaleLotMethodChange:
+      type: object
+      required: [method]
+      properties:
+        method:
+          type: string
+          enum: [FIFO, MIN_TAX]
+          description: Which lots the sale closed, as the brokerage's lot details say
+    SaleLotMethod:
+      type: object
+      required: [sale_id, lot_method, lot_method_set_by, lot_method_set_at]
+      properties:
+        sale_id:
+          type: string
+        lot_method:
+          type: string
+          enum: [FIFO, MIN_TAX]
+        lot_method_set_by:
+          type: string
+          nullable: true
+          description: First name of who set it by hand
+        lot_method_set_at:
+          type: string
+          format: date-time
+          nullable: true
     PortalMonth:
       properties:
         year:

@@ -1,6 +1,6 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useSearchParams } from 'react-router-dom'
-import type { RelativeCreate } from '@/api/types'
+import type { LotMethod, RelativeCreate } from '@/api/types'
 import {
   portalApi,
   type PerformanceFilters, type PortalScope, type PositionFilters, type RealizedFilters, type ActivityFilters,
@@ -148,6 +148,21 @@ export function useGroupChanges() {
     }),
     remove: useMutation({ mutationFn: (id: string) => portalApi.deleteGroup(id, asClient), onSuccess: refresh }),
   }
+}
+
+/** Which lots one sale of the viewer's own account closed, as the brokerage's lot
+ * details say. The sale's lots are matched again, so the realised lists refresh. */
+export function useSetSaleLotMethod() {
+  const asClient = usePreviewClient()
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (v: { accountId: string; saleId: string; method: LotMethod }) =>
+      portalApi.setSaleLotMethod(v.accountId, v.saleId, v.method, asClient),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['portal', 'realized'] })
+      qc.invalidateQueries({ queryKey: ['portal', 'home'] })
+    },
+  })
 }
 
 /** Give one of the viewer's own accounts a name of their own, or clear it. */

@@ -251,7 +251,9 @@ sleeves. Relationships: `account`, `strategy` (N→1); `trades`, `positions` (1�
 | google_sheet_row_id | String(255) | **unique**; null for CSV-sourced trades |
 | external_id | String(255) | indexed, nullable; **unique per sleeve** — see below |
 | security_type | String(20) | nullable — `ETF` / `STOCK` / `ADR` / `MUTUAL_FUND` / … as the source reported it; NULL for CSV, Sheets and manual trades |
-| lot_method | String(10) | nullable; `FIFO` or `MIN_TAX` (check constraint): for a sale, which lots the brokerage closed, fixed when the sale was made. Set from the account's `cost_basis_method` when the sale is stored (`stamp_lot_methods`); corrected by `set-lot-method`; NULL (a purchase) reads as the account's |
+| lot_method | String(10) | nullable; `FIFO` or `MIN_TAX` (check constraint): for a sale, which lots the brokerage closed, fixed when the sale was made. Set from the account's `cost_basis_method` when the sale is stored (`stamp_lot_methods`); corrected from the brokerage's lot details (the Cost basis tab, or `set-lot-method`); NULL (a purchase) reads as the account's |
+| lot_method_set_by_id | String(36) | nullable FK → users (SET NULL): who set `lot_method` by hand on the Cost basis tab |
+| lot_method_set_at | DateTime(tz) | nullable: when it was set by hand (the tab or `set-lot-method`); NULL: the account's method as stored |
 
 `external_id` is the source-derived idempotency key from
 `connectors/models.NormalizedTrade`, persisted so `UNIQUE(sleeve_id, external_id)`

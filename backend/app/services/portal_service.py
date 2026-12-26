@@ -19,7 +19,7 @@ from app.models.account import Account
 from app.models.brokerage_connection import BrokerageAccount, BrokerageConnection
 from app.models.card_detail import CardDetail
 from app.models.client import Client
-from app.models.user import AccountAccess
+from app.models.user import AccountAccess, User
 from app.models.cash_activity import INCOME_TYPES, MARGIN_INTEREST, CashActivity
 from app.models.perf import DailyHolding, DailyValuation
 from app.models.position import Position
@@ -201,6 +201,8 @@ def _reported(lot: Dict, days: Optional[int]) -> Dict:
             "realized_gain_pct": gain / cost if cost > 0 else None,
             "adjustments": list(lot["adjustments"]),
             "wash_rule": lot.get("wash_rule"),
+            "sale_id": lot.get("sale_id"),
+            "lot_method": lot.get("lot_method"),
         }
     gain = float(lot["realized_gain"])
     is_long = days is not None and days > LONG_TERM_DAYS
@@ -1529,6 +1531,19 @@ class PortalService:
                         **figures,
                     }
                 )
+        # Who set a sale's method by hand, and when, for the lots it closed.
+        sale_ids = {lot["sale_id"] for lot in lots if lot.get("sale_id")}
+        set_by: Dict[str, Tuple[Optional[str], Optional[datetime]]] = {}
+        if sale_ids:
+            for sale_id, name, at in (
+                self.db.query(Trade.id, User.name, Trade.lot_method_set_at)
+                .outerjoin(User, User.id == Trade.lot_method_set_by_id)
+                .filter(Trade.id.in_(sale_ids), Trade.lot_method_set_at.isnot(None))
+            ):
+                set_by[sale_id] = ((name or "").split(" ")[0] or None, at)
+        for lot in lots:
+            who, at = set_by.get(lot.get("sale_id"), (None, None))
+            lot["lot_method_set_by"], lot["lot_method_set_at"] = who, at
         return lots
 
     def realized(

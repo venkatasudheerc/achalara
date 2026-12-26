@@ -5,6 +5,7 @@ from sqlalchemy import (
     Text,
     Numeric,
     Date,
+    DateTime,
     ForeignKey,
     CheckConstraint,
     UniqueConstraint,
@@ -52,6 +53,12 @@ class Trade(BaseModel):
     # method later moves only sales made after. None (a purchase, or a sale
     # stored before this was kept) reads as the account's method.
     lot_method = Column(String(10), nullable=True)
+    # Who set ``lot_method`` by hand, and when (from the brokerage's lot details,
+    # which no feed sends). Both empty: it is the account's method as it was when
+    # the sale was stored. A by-hand change from the command line has a time and
+    # no login.
+    lot_method_set_by_id = Column(String(36), ForeignKey("users.id", ondelete="SET NULL"))
+    lot_method_set_at = Column(DateTime(timezone=True))
 
     __table_args__ = (
         CheckConstraint("action IN ('BUY', 'SELL')", name="valid_action"),

@@ -13,7 +13,7 @@ from typing import Dict, List, Optional, Sequence, Tuple
 from fastapi import APIRouter, Depends, File, HTTPException, Query, Response, UploadFile
 from sqlalchemy.orm import Session
 
-from app.api.deps import PortalViewer, portal_viewer
+from app.api.deps import PortalViewer, get_current_user, portal_viewer
 from app.api.schemas.auth import LinkResponse
 from app.api.schemas.client import Relative, RelativeCreate, RelativeInvite
 from app.models.client import Client
@@ -43,6 +43,8 @@ from app.api.schemas.portal import (
     PortalRealizedResponse,
     PortalTradesResponse,
     RecordGaps,
+    SaleLotMethod,
+    SaleLotMethodChange,
 )
 from app.api.schemas.plaid import (
     PlaidDiscovered,
@@ -60,6 +62,7 @@ from app.services.plaid_link_service import PlaidLinkError, PlaidLinkService
 from app.api.schemas.imports import ImportCheck, ImportPreview, ImportResult
 from app.db.database import get_db
 from app.models.account import Account
+from app.models.user import User
 from app.services.account_import_service import (
     MAX_FILE_BYTES,
     AccountImportError,
@@ -723,6 +726,37 @@ def portal_import(
     """Add what the file holds that is not on file to one of the client's own
     accounts, rebuild its history and check its holdings."""
     return _import(viewer, db, account_id, file, write=True)
+
+
+@router.put(
+    "/accounts/{account_id}/sales/{sale_id}/lot-method", response_model=SaleLotMethod
+)
+def portal_set_sale_lot_method(
+    account_id: str,
+    sale_id: str,
+    body: SaleLotMethodChange,
+    viewer: PortalViewer = Depends(portal_viewer),
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Which lots one sale of the viewer's own account closed (FIFO or MinTax), as
+    the brokerage's lot details say: no feed sends it. Only the brokerage's reading
+    of the lots changes (realised gains as reported, wash sales); cash and returns
+    do not. An admin or advisor previewing may do what the client can."""
+    from app.services import lot_methods
+
+    account = _own_account(viewer, db, account_id)
+    try:
+        sale = lot_methods.set_for_sale(db, account, sale_id, body.method, user.id)
+    except LookupError:
+        raise HTTPException(status_code=404, detail="Sale not found")
+    setter = db.get(User, sale.lot_method_set_by_id) if sale.lot_method_set_by_id else None
+    return SaleLotMethod(
+        sale_id=sale.id,
+        lot_method=sale.lot_method or account.cost_basis_method,
+        lot_method_set_by=setter.name.split(" ")[0] if setter else None,
+        lot_method_set_at=sale.lot_method_set_at,
+    )
 
 
 # ----------------------------------------------------------------------

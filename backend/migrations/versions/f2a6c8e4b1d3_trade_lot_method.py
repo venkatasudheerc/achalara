@@ -4,7 +4,7 @@ A brokerage fixes which lots a sale closes (FIFO or MinTax) when the sale is
 made and never changes it, so the method belongs to the sale, not the account.
 Every sale on file takes its account's method as it is now, so nothing moves;
 a sale the brokerage ran another way is then corrected one by one
-(``set-lot-method``).
+(``set-lot-method``, or the Cost basis tab), which records who set it and when.
 
 Revision ID: f2a6c8e4b1d3
 Revises: e7c3a9f5b2d8
@@ -21,6 +21,11 @@ depends_on = None
 
 def upgrade() -> None:
     op.add_column("trades", sa.Column("lot_method", sa.String(10)))
+    op.add_column(
+        "trades",
+        sa.Column("lot_method_set_by_id", sa.String(36), sa.ForeignKey("users.id", ondelete="SET NULL")),
+    )
+    op.add_column("trades", sa.Column("lot_method_set_at", sa.DateTime(timezone=True)))
     op.create_check_constraint(
         "valid_lot_method", "trades", "lot_method IS NULL OR lot_method IN ('FIFO', 'MIN_TAX')"
     )
@@ -36,4 +41,6 @@ def upgrade() -> None:
 
 def downgrade() -> None:
     op.drop_constraint("valid_lot_method", "trades", type_="check")
+    op.drop_column("trades", "lot_method_set_at")
+    op.drop_column("trades", "lot_method_set_by_id")
     op.drop_column("trades", "lot_method")

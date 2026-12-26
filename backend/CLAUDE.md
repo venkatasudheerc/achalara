@@ -531,8 +531,13 @@ performance tables go there, with `__table_args__ = (..., {"schema": "perf"})`. 
   settlement. A sale stored without one takes its account's `cost_basis_method` at that moment
   (`models/trade.stamp_lot_methods`, a flush hook, so every path does it), and changing the
   account's method moves only sales made after. A sale the brokerage ran another way (a default
-  changed on a day, a security set apart) is corrected from its realised lot details with
-  `set-lot-method` (`services/lot_methods.py`; shows, `--apply` writes and rebuilds). Neither Plaid
+  changed on a day, a security set apart) is corrected from its realised lot details, sale by
+  sale on the Cost basis tab by the account's owner or a staff preview
+  (`PUT /portal/accounts/{id}/sales/{sale_id}/lot-method`, `lot_methods.set_for_sale`; a shared
+  account is read-only, 404), or several at once with `set-lot-method`
+  (`services/lot_methods.py`; shows, `--apply` writes and rebuilds). Either records when, and the
+  route who (`lot_method_set_at`, `lot_method_set_by_id`), and each closed lot says its sale and
+  method (`sale_id`, `lot_method`, `lot_method_set_by`, `lot_method_set_at`). Neither Plaid
   nor the custodian's activity file says which method a sale used. A sale with none reads as the
   account's. **The order of two trades on one day is not known** from any source (the file lists
   them in no fixed order, Plaid stamps every trade midnight), so same-day lots are taken in id

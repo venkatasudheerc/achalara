@@ -10,7 +10,7 @@ from what the brokerage's realised lot details say.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, datetime, timezone
 from typing import List, Optional
 
 from sqlalchemy.orm import Session
@@ -61,14 +61,42 @@ def plan(
     ]
 
 
-def apply(db: Session, changes: List[Change], method: str) -> None:
-    """Set each sale's method and rebuild what read it."""
+def apply(db: Session, changes: List[Change], method: str, user_id: Optional[str] = None) -> None:
+    """Set each sale's method, record who set it and when, and rebuild what read it."""
     if not changes:
         return
+    now = datetime.now(timezone.utc)
     for change in changes:
-        db.get(Trade, change.trade_id).lot_method = method
+        trade = db.get(Trade, change.trade_id)
+        trade.lot_method = method
+        trade.lot_method_set_by_id = user_id
+        trade.lot_method_set_at = now
     db.flush()
     from app.services.performance_build_service import rebuild_for_sleeves
 
     rebuild_for_sleeves(db, {c.sleeve_id for c in changes})
     db.commit()
+
+
+def set_for_sale(db: Session, account: Account, sale_id: str, method: str, user_id: Optional[str]) -> Trade:
+    """One sale's method, set by a person from the brokerage's lot details. The
+    sale must be one of the account's; setting the method it already has records
+    nothing new."""
+    if method not in LOT_METHODS:
+        raise ValueError(f"method must be one of {', '.join(LOT_METHODS)}")
+    sale = (
+        db.query(Trade)
+        .join(Sleeve, Sleeve.id == Trade.sleeve_id)
+        .filter(Trade.id == sale_id, Sleeve.account_id == account.id, Trade.action == "SELL")
+        .first()
+    )
+    if sale is None:
+        raise LookupError("No such sale in this account")
+    if (sale.lot_method or account.cost_basis_method) != method:
+        apply(
+            db,
+            [Change(sale.id, sale.sleeve_id, sale.trade_date, sale.symbol, float(sale.quantity), sale.lot_method)],
+            method,
+            user_id,
+        )
+    return sale
