@@ -5,6 +5,7 @@ import type {
   PortalAccountsResponse, PortalGrain, PortalHomeResponse, PortalOverviewResponse, PortalPerformanceResponse,
   PortalActivityResponse, PortalPositionsResponse, PortalRealizedResponse, PortalTradesResponse, SecurityGroup,
   AccountGroup, LinkResponse, Relative, RelativeCreate, PortalAccountSettings, PortalConnectionsResponse, InsightsResponse, RecordGaps,
+  LotMethod, SaleLotMethod,
 } from '../types'
 
 const base = '/api/v1/portal'
@@ -106,6 +107,11 @@ export const portalApi = {
     apiClient.delete(`${base}/groups/${id}`, { params: clean({ as_client: asClient }) }).then(() => undefined),
 
   /** Gives one of the viewer's own accounts a name of their own; empty clears it. */
+  setSaleLotMethod: (accountId: string, saleId: string, method: LotMethod, asClient?: string) =>
+    apiClient
+      .put<SaleLotMethod>(`${base}/accounts/${accountId}/sales/${saleId}/lot-method`, { method },
+        { params: clean({ as_client: asClient }) })
+      .then((r) => r.data),
   renameAccount: (accountId: string, displayName: string, asClient?: string) =>
     apiClient
       .patch<PortalAccountSettings>(`${base}/accounts/${accountId}`, { display_name: displayName },

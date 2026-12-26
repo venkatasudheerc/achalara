@@ -36,6 +36,9 @@ backend/venv/bin/pytest backend/tests/test_performance.py::test_name -v   # sing
 # First admin login (run from backend/, asks for a password)
 python -m app.cli create-admin --email you@example.com --name "Your Name"
 
+# The lot method a brokerage ran past sales with, from its realised lot details (shows only; --apply writes and rebuilds)
+python -m app.cli set-lot-method --account 5678 --method MIN_TAX [--symbol XYZ] [--from 2026-10-16] [--to 2026-12-31] [--apply]
+
 # Year-end price of an index option (per share, as quoted), for its year-end mark
 python -m app.cli set-price --symbol SPX271217P06000000 --date 2026-12-31 --close 312.40
 
@@ -523,8 +526,23 @@ performance tables go there, with `__table_args__ = (..., {"schema": "perf"})`. 
   1099) lowers the brokerage's cost of the shares held at the end of its day; past nothing, the
   rest is a gain that day (a `return_of_capital` entry with the year-end marks). Nothing enters
   them yet.
-- **Which lots a sale closes** is the account's `cost_basis_method` (`FIFO` or `MIN_TAX`), set
-  to match the brokerage. The source gives days, not times: a same-day purchase is read as
+- **Which lots a sale closes is the sale's own method** (`trades.lot_method`, `FIFO` or `MIN_TAX`),
+  as the brokerage ran it: a brokerage fixes it when the sale is made and never changes it after
+  settlement. A sale stored without one takes its account's `cost_basis_method` at that moment
+  (`models/trade.stamp_lot_methods`, a flush hook, so every path does it), and changing the
+  account's method moves only sales made after. A sale the brokerage ran another way (a default
+  changed on a day, a security set apart) is corrected from its realised lot details, sale by
+  sale on the Cost basis tab by the account's owner or a staff preview
+  (`PUT /portal/accounts/{id}/sales/{sale_id}/lot-method`, `lot_methods.set_for_sale`; a shared
+  account is read-only, 404), or several at once with `set-lot-method`
+  (`services/lot_methods.py`; shows, `--apply` writes and rebuilds). Either records when, and the
+  route who (`lot_method_set_at`, `lot_method_set_by_id`), and each closed lot says its sale and
+  method (`sale_id`, `lot_method`, `lot_method_set_by`, `lot_method_set_at`). Neither Plaid
+  nor the custodian's activity file says which method a sale used. A sale with none reads as the
+  account's. **The order of two trades on one day is not known** from any source (the file lists
+  them in no fixed order, Plaid stamps every trade midnight), so same-day lots are taken in id
+  order, and a wash sale's loss can go into a different one of two same-day replacement lots than
+  the custodian's; its lot details are the record then. The source gives days, not times: a same-day purchase is read as
   bought after the sale. Positions and the assignment rule read a day's trades in one order
   (`corporate_actions.day_order`): buys before sells, and an option leaving at no price
   (assigned, exercised, expired) after everything else that day, so it closes the contracts

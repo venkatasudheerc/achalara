@@ -121,7 +121,7 @@ export function AccountDetailPage() {
         <div className="max-w-xl">
           <h2 className="text-sm font-mono uppercase tracking-wide text-stone">Cost basis method</h2>
           <p className="text-sm text-stone mt-1">
-            Which shares a sale closes first. Set it to match the brokerage, so realised gains and cost agree with theirs.
+            Which shares a sale closes first. Set it to match the brokerage, so realised gains and cost agree with theirs. A change applies to sales from now on: each sale already made keeps the method it was made with, as at the brokerage.
           </p>
           {setMethod.isError && <p className="text-sm text-loss mt-1">Could not save the method. Try again.</p>}
         </div>

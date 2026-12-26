@@ -427,6 +427,27 @@ class PortalClosedLot(RowPlace):
     # Whose reading a wash sale on this lot is: "law", or "custodian" where
     # the custodian applies one the law is less settled on. None: no wash sale.
     wash_rule: Optional[str] = None
+    # The sale that closed the lot, and the method it closed lots by (FIFO or
+    # MIN_TAX), as the brokerage ran it. Set from the account's method when the
+    # sale was stored, or by a person from the brokerage's lot details, who is
+    # named (first name) with when; both None when it was not set by hand.
+    sale_id: Optional[str] = None
+    lot_method: Optional[Literal["FIFO", "MIN_TAX"]] = None
+    lot_method_set_by: Optional[str] = None
+    lot_method_set_at: Optional[datetime] = None
+
+
+class SaleLotMethodChange(BaseModel):
+    """Which lots a sale closed, as the brokerage's lot details say."""
+
+    method: Literal["FIFO", "MIN_TAX"]
+
+
+class SaleLotMethod(BaseModel):
+    sale_id: str
+    lot_method: Literal["FIFO", "MIN_TAX"]
+    lot_method_set_by: Optional[str] = None
+    lot_method_set_at: Optional[datetime] = None
 
 
 class GainFigures(BaseModel):

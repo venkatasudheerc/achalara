@@ -425,25 +425,30 @@ def test_a_merger_paid_in_cash_is_still_a_sale(db, account):
 # -- the account's settings -----------------------------------------------
 
 
-def test_the_accounts_cost_basis_method_decides_which_lot_is_sold(db, account, client):
+def test_a_sale_keeps_the_method_it_was_made_with(db, account, client):
+    # A brokerage fixes which lots a sale closes when it is made: changing the
+    # account's method moves only the sales made after.
     sleeve = _sleeve(db, account, "Stocks")
     for day, action, qty, price in [
         ("2024-01-02", "BUY", 10, 100),
         ("2026-02-02", "BUY", 10, 120),
-        ("2026-06-01", "SELL", 10, 110),
+        ("2026-06-01", "SELL", 5, 110),
     ]:
         _stored(db, sleeve, day, action, qty, price)
     calc = PortfolioCalculationService(db)
     url = f"/api/v1/clients/{account.client_id}/accounts/{account.id}"
 
     assert client.get(url).json()["cost_basis_method"] == "FIFO"
-    assert calc.calculate_positions(sleeve.id)["closed"][0]["reported_gain"] == D(100)
+    assert calc.calculate_positions(sleeve.id)["closed"][0]["reported_gain"] == D(50)
 
     changed = client.patch(url, json={"cost_basis_method": "MIN_TAX"})
-
     assert changed.status_code == 200
     assert changed.json()["cost_basis_method"] == "MIN_TAX"
-    assert calc.calculate_positions(sleeve.id)["closed"][0]["reported_gain"] == D(-100)
+    _stored(db, sleeve, "2026-07-01", "SELL", 5, 110)
+
+    closed = sorted(calc.calculate_positions(sleeve.id)["closed"], key=lambda c: c["closed_at"])
+    # The first sale stays FIFO (the 100 lot); the second, made after, is MinTax (the 120 lot).
+    assert [c["reported_gain"] for c in closed] == [D(50), D(-50)]
     assert client.patch(url, json={"cost_basis_method": "LIFO"}).status_code == 422
 
 

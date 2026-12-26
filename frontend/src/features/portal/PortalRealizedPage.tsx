@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react'
-import { usePortalHome, usePortalRealized, usePreviewClient } from '@/hooks/usePortal'
+import { usePortalHome, usePortalRealized, usePreviewClient, useSetSaleLotMethod } from '@/hooks/usePortal'
 import { portalApi } from '@/api/endpoints/portal'
 import { ErrorState } from '@/components/ErrorState'
 import { SkeletonCard } from '@/components/Skeleton'
@@ -8,7 +8,7 @@ import {
   AccountStrategyFields, ExportLink, Field, PageHeader, Pills, Quantity, Select, TextInput,
   TYPE_OPTIONS, signedCurrency, tone, useAccountStrategyFilter, useAccountName, useDebounced,
 } from '@/features/portal/ui'
-import type { PortalClosedLot, PortalGainFigures, SecurityGroup } from '@/api/types'
+import type { LotMethod, PortalClosedLot, PortalGainFigures, SecurityGroup } from '@/api/types'
 
 const THIS_YEAR = new Date().getFullYear()
 const YEARS = [
@@ -97,6 +97,40 @@ function held(lot: PortalClosedLot): string {
 }
 
 /** A gain in one term's column: a dash where the lot has none in that term. */
+const METHOD_LABEL: Record<LotMethod, string> = { FIFO: 'First in, first out', MIN_TAX: 'Minimum tax' }
+
+/** Which lots the sale closed, as the brokerage ran it. No feed says, so the owner
+ * may correct it from the brokerage's lot details; a shared account is read-only. */
+function SaleMethod({ lot }: { lot: PortalClosedLot }) {
+  const change = useSetSaleLotMethod()
+  if (!lot.sale_id || !lot.lot_method) return null
+  const saleId = lot.sale_id
+  const setBy = lot.lot_method_set_at
+    ? ` · set${lot.lot_method_set_by ? ` by ${lot.lot_method_set_by}` : ''} ${formatDate(lot.lot_method_set_at.slice(0, 10))}`
+    : ''
+  return (
+    <div className="font-sans text-[15px] text-summit-ink/70 mt-[4px]">
+      Lots:{' '}
+      {lot.shared ? (
+        <span>{METHOD_LABEL[lot.lot_method]}</span>
+      ) : (
+        <select
+          aria-label={`Lots this ${lot.symbol} sale closed`}
+          value={lot.lot_method}
+          disabled={change.isPending}
+          onChange={(e) => change.mutate({ accountId: lot.account_id, saleId, method: e.target.value as LotMethod })}
+          className="bg-transparent border-0 p-0 underline decoration-dotted underline-offset-[3px] text-[15px] text-summit-ink/70 cursor-pointer disabled:opacity-50"
+        >
+          <option value="FIFO">{METHOD_LABEL.FIFO}</option>
+          <option value="MIN_TAX">{METHOD_LABEL.MIN_TAX}</option>
+        </select>
+      )}
+      {setBy}
+      {change.isError && <span className="text-loss"> · could not save, try again</span>}
+    </div>
+  )
+}
+
 function TermGain({ lot, term }: { lot: PortalClosedLot; term: 'short' | 'long' }) {
   const value = term === 'short' ? lot.short_term_gain : lot.long_term_gain
   if (lot.term !== term && lot.term !== 'mixed') return <span className="text-summit-ink/60">—</span>
@@ -421,6 +455,7 @@ export function PortalRealizedPage() {
                           <td className={`${cell} font-mono whitespace-nowrap`}>
                             {held(p)}
                             {p.days_held != null && <div className="font-sans text-[15px] text-summit-ink/70">{formatNumber(p.days_held, 0)} {p.days_held === 1 ? 'day' : 'days'}</div>}
+                            <SaleMethod lot={p} />
                           </td>
                           <td className={num}><Quantity value={p.quantity} multiplier={p.multiplier} /></td>
                           <td className={num}>{formatCurrency(p.cost)}</td>
@@ -459,7 +494,7 @@ export function PortalRealizedPage() {
           Wash sale: a loss on shares bought back within 30 days is deferred into the new shares' cost, and
           a loss closing a short sale into a new short of the same stock. Where the law is less settled (an
           option written again, or a put's loss moved into shares another put delivered), a wash sale is
-          shown as the custodian reports it. A return of capital lowers the shares' cost.
+          shown as the custodian reports it. A return of capital lowers the shares' cost. Under each sale is which lots it closed (first in, first out, or minimum tax): no feed sends this, so each sale starts with the account's setting when it was added. If the brokerage's lot details show another, change it here to match; only the figures as reported move, never cash or returns.
           Index options count as 60% long-term and 40% short-term. Margin interest is a cost, shown in its own column.
         </p>
         <p>Not a tax document; use your custodian's forms. Transactions arrive with a lag of 1–2 business days.</p>
