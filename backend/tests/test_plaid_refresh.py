@@ -8,7 +8,7 @@ from app.models.brokerage_connection import BrokerageAccount, BrokerageConnectio
 from app.models.cash_activity import CashActivity
 from app.models.perf import DailyValuation
 from app.models.sleeve import Sleeve
-from app.services.account_health import account_health, cash_check
+from app.services.account_health import account_health, cash_check, gap_details
 from app.services.performance_build_service import PerformanceBuildService
 from app.services.plaid_link_service import PlaidLinkService
 from app.services.plaid_refresh_service import PlaidRefreshService
@@ -175,6 +175,15 @@ def test_a_recorded_day_the_history_does_not_reach_means_a_movement_is_missing(d
     assert link.reconciliation["opening_problems"] == [
         "cash differs from the institution's record on 2026-11-05"
     ]
+
+    # Said once, with the cash: not a second fault at the start of the history.
+    reasons = account_health(db, account, date(2026, 12, 1))["reasons"]
+    assert reasons == [
+        "Cash differs from the institution's record on 5 Nov 2026: a movement after it is missing.",
+        "The start of the history is worked out once the cash agrees.",
+    ]
+    details = gap_details(db, account, date(2026, 12, 1))
+    assert details["opening"] == [] and details["cash"]["last_differed"] == date(2026, 11, 5)
 
 
 def test_a_login_that_needs_signing_in_is_repaired_in_place(db, owner, plaid_keys):

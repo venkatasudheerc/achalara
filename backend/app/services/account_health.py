@@ -46,6 +46,18 @@ INCOMPLETE = "incomplete"
 # Calendar days a difference may take to clear while transactions post.
 SETTLE_DAYS = 5
 _CENT = Decimal("0.01")
+# How the opening records that it was held back by a cash difference
+# (``OpeningPositionService.refresh``): the cash check's own finding, not a
+# separate fault, so it is said once, with the cash.
+CASH_HELD_BACK = "cash differs from the institution's record on "
+
+
+def _opening_problems(links: List[BrokerageAccount]) -> Tuple[List[str], bool]:
+    """What the start of the history could not be worked back from, apart from
+    the cash difference, and whether a cash difference held it back."""
+    stored = [p for link in links for p in (link.reconciliation or {}).get("opening_problems") or []]
+    own = [p for p in stored if not p.startswith(CASH_HELD_BACK)]
+    return own, len(own) < len(stored)
 
 
 # An institution's cash can show a movement a day or a weekend apart from the
@@ -171,7 +183,7 @@ def account_health(db: Session, account: Account, today: Optional[date] = None) 
     starts: List[date] = []
 
     links = db.query(BrokerageAccount).filter(BrokerageAccount.account_id == account.id).all()
-    problems = [p for link in links for p in (link.reconciliation or {}).get("opening_problems") or []]
+    problems, held_back = _opening_problems(links)
     notes = [n for link in links for n in (link.reconciliation or {}).get("opening_notes") or []]
     if problems:
         states.append(INCOMPLETE)
@@ -232,6 +244,11 @@ def account_health(db: Session, account: Account, today: Optional[date] = None) 
                 "a movement after it is missing."
             )
             starts.append(cash["last_differed"])
+    if held_back and not problems:
+        # Worked back from today, the opening is only as good as the history after
+        # it, so it waits for the cash to agree (until the next rebuild, after).
+        states.append(INCOMPLETE)
+        reasons.append("The start of the history is worked out once the cash agrees.")
 
     state = INCOMPLETE if INCOMPLETE in states else PROVISIONAL if PROVISIONAL in states else COMPLETE
     return {
@@ -248,7 +265,8 @@ def gap_details(db: Session, account: Account, today: Optional[date] = None) -> 
     from app.services.account_import_service import AccountImportService
 
     links = db.query(BrokerageAccount).filter(BrokerageAccount.account_id == account.id).all()
-    opening = [p for link in links for p in (link.reconciliation or {}).get("opening_problems") or []]
+    # The cash difference that held the opening back is given once, as ``cash``.
+    opening, _ = _opening_problems(links)
     holdings = AccountImportService(db).holdings_check(account)
     cash = cash_check(db, account, today)
     cash_gap = None

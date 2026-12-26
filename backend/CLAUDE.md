@@ -933,7 +933,10 @@ dividend reinvested into itself. It holds on the first day compared, where the t
 difference, reads the same check. The record is worked
 back from today, so the latest day always agrees and an earlier day that differs means a movement
 after it is missing; every day before it is out by that amount, so **an opening is never worked
-back through a cash difference**. A rebuilt day worth less than nothing in an account not owed
+back through a cash difference**. That hold-back is the cash difference itself, said once: the opening
+records it (`account_health.CASH_HELD_BACK`), and the health reasons and `gap_details` give it
+as the cash difference with "The start of the history is worked out once the cash agrees", never
+as a second fault at the start of the history. A rebuilt day worth less than nothing in an account not owed
 money is incomplete too (shares and cash cannot be). The holdings check's `download_from` is the
 last day holdings agreed, and none when even the first record differs: then all of the account's
 activity is what to download. The rail marks an incomplete account, the Dashboard says which to
