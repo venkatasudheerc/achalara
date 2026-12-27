@@ -164,7 +164,7 @@ phone a bottom bar (Home, Plan, Tax, Research, More). `LandingPage` is an **acco
   `HomeSelection` (`portal/ui.tsx`), which narrows their account filter to the selection and
   hides their page titles. Views that cannot apply (Holdings for a cash account) are hidden.
 - Plan is a "coming soon" page; Research is `ResearchPage` as built. **Tax** (`home/TaxPage.tsx`)
-  chooses a year at the top (this year or last, `Segmented`) for both its sections. **<year> so
+  chooses a year at the top (this year or last, `Segmented`) for both its sections, which sit side by side from 1280 px wide (the page is as wide as Research, 1280 px) and one above the other below that. **<year> so
   far** (`useTaxSoFar`, `/portal/tax/so-far`) opens with one sentence of what is on record (how
   many sales, the short- and long-term result, what came in as dividends and interest), then each
   line as the institutions will report it (sales always, the rest only when there is something:
