@@ -38,6 +38,7 @@ from app.api.schemas.portal import (
     PortalConnectionsResponse,
     PortalHomeResponse,
     PortalOverviewResponse,
+    PeriodDrivers,
     PortalPerformanceResponse,
     PortalPositionsResponse,
     PortalRealizedResponse,
@@ -73,6 +74,7 @@ from app.services.account_group_service import AccountGroupService
 from app.services.insights.service import InsightService
 from app.services.sharing_service import SharingService
 from app.services.performance_stats_service import GRAINS
+from app.services.period_drivers import PeriodDriversService
 from app.services.portal_service import (
     PortalError,
     PortalService,
@@ -634,6 +636,23 @@ def portal_realized(
             payload["positions"],
         )
     return payload
+
+
+@router.get("/performance/drivers", response_model=PeriodDrivers)
+def portal_period_drivers(
+    start_date: date = Query(...),
+    end_date: date = Query(...),
+    account_id: Optional[str] = _ACCOUNT,
+    account_ids: Optional[List[str]] = _ACCOUNTS,
+    strategy_id: Optional[str] = _STRATEGY,
+    viewer: PortalViewer = Depends(portal_viewer),
+    db: Session = Depends(get_db),
+):
+    """What drove one period's gain or loss, as the Performance tab's row shows it."""
+    with _http_errors():
+        return PeriodDriversService(_service(viewer, db, account_ids)).drivers(
+            start_date, end_date, account_id, strategy_id
+        )
 
 
 @router.get("/performance", response_model=PortalPerformanceResponse)

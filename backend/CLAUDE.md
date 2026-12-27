@@ -186,6 +186,7 @@ Request flow: **route → service → ORM model**. Routes are registered in `app
 | `app/services/account_tax.py`           | How an account is taxed (`taxable`, `deferred`, `tax_free`, none for a card or loan): Plaid's subtype, else the kind and name |
 | `app/services/tax_return_service.py`    | Who files one tax return together (confirmed by each person), the taxable accounts on it, the loss carried in |
 | `app/services/tax_year_service.py`      | The Tax page's "This year so far": the accounts on the return, sales and income as the custodians report them |
+| `app/services/period_drivers.py`        | What drove one period's gain or loss, in a sentence: the Performance tab's Gain / loss figure |
 | `app/services/tax_losses_service.py`    | The Tax page's "Losses you can use": holdings at a loss by term at today's prices, and the wash-sale watch |
 | `app/services/account_group_service.py` | A client's own named groups of accounts ("My groups")                                    |
 | `app/services/sharing_service.py`       | Owners, shares, hand-over to a minor, the Manage Access view                                   |
@@ -633,6 +634,21 @@ performance tables go there, with `__table_args__ = (..., {"schema": "perf"})`. 
   does not. Keep both paths returning the same response shape.
 - Account and client views include cash where a `CashLedger` exists; sleeve and strategy views
   are securities-only.
+- **What drove a period** (`GET /portal/performance/drivers?start_date=&end_date=`, the same
+  account, accounts and strategy filters as `/portal/performance`; `services/period_drivers.py`):
+  the row's own gain (closing less opening less money moved, from the same series) split into each
+  holding's part (value at the close less value at the opening, from the custodian's recorded
+  holdings on the day before the period and on its last day, less what was paid for it, plus what
+  its sales brought in), options together, dividends and interest, margin interest and fees, and
+  what the holdings cannot account for, so the parts always add up to the gain. One or two
+  sentences name the parts of at least `NAMED_SHARE` (a fifth) of the gain, "mostly" when one is
+  over half, and what pulled the other way; a holding not traded in the period says its price
+  change. **A flat period is not explained** (`worth_explaining`: under `FLAT_SHARE`, 0.25%, of its
+  opening value), and each period row says so (`PortalPeriod.explain`), so the screen offers it
+  only where there is something to say. Without holdings recorded on both days (before an account
+  was linked) it says why and names nothing. Worked out on each request, never stored: the day is
+  the only stored grain, and a period's figures depend on the accounts chosen. Code rules write
+  the words; no model, no advice.
 - **A cash account earns only its income.** For an account whose kind is cash-like
   (`account_kind.CASH_LIKE`: cash, checking, savings and the owed kinds), `rebuild_account` counts every change in the day's balance, less its
   interest, dividends, fees and tax withheld (`_cash_account_income`), as money in or out. The

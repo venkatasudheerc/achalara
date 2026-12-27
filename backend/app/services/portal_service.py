@@ -1812,6 +1812,11 @@ class PortalService:
                 point["mwr"] = None
         periods = self.stats.periods(series, grain, start, end, compared)
         periods.reverse()
+        from app.services.period_drivers import worth_explaining
+
+        for period in periods:
+            # Offered only where it moved enough to say what moved it (period_drivers).
+            period["explain"] = worth_explaining(period["gain"], period["opening_value"])
         return {
             "first_date": series[0].date,
             "as_of": series[-1].date,

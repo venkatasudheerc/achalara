@@ -259,7 +259,14 @@ their own with cash beside it: it opens to the open contracts the trade history 
 strategy, quantity, premium), each marked "Priced by the custodian as a group"; where no trade
 names them it says so. Analysis counts contracts in the mix and leaves them out of the largest
 holdings, as Home does. The performance page's "Compare with" list
-comes from the response (`benchmarks`); the choice is sent back as `benchmark`. Do not hard-code
+comes from the response (`benchmarks`); the choice is sent back as `benchmark`. In its
+"Performance by period" table, a row's **Gain / loss** figure says what drove it
+(`portal/PeriodDriversCell.tsx`, `usePeriodDrivers`, `/portal/performance/drivers`): where the
+row's `explain` is true the figure is a button (dotted underline) that opens one or two sentences
+after the pointer rests on it for 300 ms, on focus or on a tap, in a layer above the page that
+follows the figure as it scrolls and closes on Escape or a tap elsewhere. The answer is asked for
+only then and kept for the page's life (`staleTime: Infinity`); a flat period's figure is plain
+text. Do not hard-code
 benchmark names on a screen. An advisor previews a client's view at `/home?as=<clientId>`
 ("Preview <first name>'s view" on the person's page); `usePreviewClient()` reads that, every
 portal hook passes it on, and `HomeShell` keeps it on its links.

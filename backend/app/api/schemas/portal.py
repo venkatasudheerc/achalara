@@ -569,6 +569,30 @@ class PortalPeriod(BaseModel):
     benchmark_return_pct: Optional[float] = None
     excess_return_pct: Optional[float] = None
     is_provisional: bool
+    # Whether the period moved enough for its drivers to be said (period_drivers.worth_explaining).
+    explain: bool = False
+
+
+class PeriodDriver(BaseModel):
+    """One part of a period's gain or loss."""
+
+    kind: str  # holding | options | income | costs | untraced
+    label: str
+    amount: float
+    change_pct: Optional[float] = None  # a holding's price change, when it was not traded in the period
+
+
+class PeriodDrivers(BaseModel):
+    """What drove a period's gain or loss, in a sentence or two, and its parts."""
+
+    period_start: date
+    period_end: date
+    gain: float
+    explain: bool  # False: a flat period, not explained
+    available: bool  # False: the holdings are not recorded for these dates (``reason``)
+    reason: Optional[str] = None
+    summary: Optional[str] = None
+    drivers: List[PeriodDriver]
 
 
 class BenchmarkChoice(BaseModel):
