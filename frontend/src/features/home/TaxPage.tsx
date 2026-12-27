@@ -21,10 +21,10 @@ export function TaxPage() {
   const [which, setWhich] = useState<Which>('this')
   const year = which === 'this' ? thisYear : thisYear - 1
   return (
-    <main className="w-full max-w-[860px] mx-auto px-[24px] pt-[40px] pb-[72px] flex flex-col gap-[28px]">
+    <main className="w-full max-w-[1280px] mx-auto px-[20px] md:px-[32px] pt-[40px] pb-[72px] flex flex-col gap-[28px]">
       <div className="flex flex-col gap-[12px]">
         <h1 className="font-display text-[34px] md:text-[40px] leading-tight">Tax</h1>
-        <p className="text-[17px] leading-relaxed text-summit-ink/80">
+        <p className="text-[17px] leading-relaxed text-summit-ink/80 max-w-[820px]">
           What the year means at tax time, from what is on record. Each institution&apos;s 1099 is the final word.
         </p>
       </div>
@@ -32,8 +32,11 @@ export function TaxPage() {
         <Segmented label="Tax year" value={which} onChange={setWhich}
           options={[{ value: 'this', label: String(thisYear) }, { value: 'last', label: String(thisYear - 1) }]} />
       </div>
-      <TaxFiling year={year} />
-      <SoFar year={year} />
+      {/* On a wide screen the return sits beside the year's figures; on a narrow one, above them. */}
+      <div className="grid gap-[24px] items-start xl:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
+        <TaxFiling year={year} />
+        <SoFar year={year} />
+      </div>
     </main>
   )
 }
