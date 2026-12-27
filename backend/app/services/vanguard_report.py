@@ -30,6 +30,7 @@ from decimal import Decimal, InvalidOperation
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.connectors.models import (
@@ -47,7 +48,7 @@ from app.models.cash_activity import MARGIN_INTEREST, CashActivity
 from app.models.sleeve import Sleeve
 from app.models.trade import Trade
 from app.models.perf import CorporateAction
-from app.connectors.plaid_reader import ID_PREFIX as PLAID_PREFIX
+from app.connectors.plaid_reader import ID_PREFIX as PLAID_PREFIX, is_plan
 from app.services.corporate_actions import ASSIGNMENT_NOTE, EXPIRY_NOTE, MERGER_NOTE, renames, split_on_file
 from app.services.twin_match import read_as, sum_to
 from app.services.opening_position import NOT_OPENING
@@ -239,6 +240,11 @@ class Plan:
     looked_kept: set = field(default_factory=set)
     # Cash rows on file from this report whose tax reading is new: (id, tax_kind).
     retaxed: List[Tuple[str, Optional[str]]] = field(default_factory=list)
+    # The feed's first day (``feed_from``): from it the feed is the record, and
+    # the file adds only what the feed cannot say (``feed_cannot_say``). Rows
+    # left out for it are listed here, never dropped silently.
+    feed_from: Optional[date] = None
+    left_to_feed: List[ReportRow] = field(default_factory=list)
 
     @property
     def new_days(self) -> Dict[date, int]:
@@ -632,6 +638,15 @@ def _same_price(ours: Decimal, theirs: Decimal, multiplier: Decimal) -> bool:
     return abs(Decimal(str(ours)) - theirs) <= tolerance
 
 
+def feed_cannot_say(trade: NormalizedTrade) -> bool:
+    """What a feed's record lacks, which a file adds after the feed's first day:
+    option trades and their expiries and assignments (Plaid sends many with no
+    contract named, and ``connection_service.pair_unnamed`` takes back the cash
+    it kept for them) and mergers (Plaid's are not read yet). Splits are added
+    by their own path."""
+    return trade.security_type == "OPTION" or (trade.notes or "").startswith(MERGER_NOTE)
+
+
 class VanguardReportImport:
     """Plans and applies one report against one brokerage account."""
 
@@ -758,6 +773,8 @@ class VanguardReportImport:
                 # kept: filled in now, and nothing else about it changes.
                 if match.external_id == activity.external_id and match.tax_kind != activity.tax_kind:
                     plan.retaxed.append((match.id, activity.tax_kind))
+        plan.feed_from = self.feed_from(ba)
+        self._feed_is_the_record(plan)
         plan.looked_on_file = self._looked_on_file(ba, plan.needs_a_look)
         if plan.needs_a_look:
             kept = {
@@ -769,6 +786,51 @@ class VanguardReportImport:
             }
             plan.looked_kept = {r.line for r in plan.needs_a_look if r.external_id in kept}
         return plan
+
+    def feed_from(self, ba: BrokerageAccount) -> Optional[date]:
+        """The first day of the feed's own rows for the account: from it the feed
+        is the account's record. None where no feed sends its transactions, and
+        for a workplace or college plan (``plaid_reader.is_plan``), whose feed
+        sends contributions rounded to three places, one row for the file's
+        several: there the file stays the record of what it holds."""
+        if is_plan(ba.plaid_subtype):
+            return None
+        return (
+            self.db.query(func.min(BrokerageActivity.activity_date))
+            .filter(
+                BrokerageActivity.brokerage_account_id == ba.id,
+                BrokerageActivity.source_activity_id.startswith(PLAID_PREFIX),
+            )
+            .scalar()
+        )
+
+    @staticmethod
+    def _feed_is_the_record(plan: "Plan") -> None:
+        """From the feed's first day the feed is the record: of the file's rows
+        dated then or after, only what the feed cannot say is added
+        (``feed_cannot_say``). The rest are listed in ``plan.left_to_feed``.
+        It runs after matching, so rows on file already still count as held. Before that day the file brings the history."""
+        start = plan.feed_from
+        if start is None:
+            return
+        kept_trades = []
+        for row, trade in plan.trades:
+            if row.traded < start or feed_cannot_say(trade):
+                kept_trades.append((row, trade))
+            else:
+                plan.left_to_feed.append(row)
+        kept_cash = []
+        for row, activity in plan.cash:
+            if row.traded < start:
+                kept_cash.append((row, activity))
+            else:
+                plan.left_to_feed.append(row)
+        # A row this cannot read moves cash the feed has moved already.
+        looked = []
+        for row in plan.needs_a_look:
+            (looked if row.traded < start else plan.left_to_feed).append(row)
+        plan.needs_a_look = looked
+        plan.trades, plan.cash = kept_trades, kept_cash
 
     def _looked_on_file(self, ba: BrokerageAccount, rows: List[ReportRow]) -> set:
         """Lines of rows this cannot read whose cash a feed's row on file already

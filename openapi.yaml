@@ -5603,6 +5603,8 @@ components:
         - last_date
         - complete_through
         - history_starts
+        - feed_from
+        - left_to_feed
       properties:
         account_id: {type: string}
         file_kind: {type: string, enum: [vanguard_activity, template]}
@@ -5611,6 +5613,8 @@ components:
         last_date: {type: string, format: date, nullable: true}
         complete_through: {type: string, format: date, nullable: true, description: "The day the file says its transactions are complete through (a Vanguard report's own \"to\" date, or a Through row in the template); null when it does not say. It lets the opening be worked back from the holdings recorded on or before it."}
         history_starts: {type: string, format: date, nullable: true, description: "The first day of the account's history on file before this file; a file reaching earlier changes the figures since inception."}
+        feed_from: {type: string, format: date, nullable: true, description: "The first day of the feed's own rows for the account (Plaid's); from it the feed is the record, and the file adds only option trades, expiries and assignments, splits and mergers. Null where no feed sends transactions, and for a workplace or college plan."}
+        left_to_feed: {type: integer, description: "The file's rows dated on or after feed_from that the feed brings itself, left out."}
         on_file_trades: {type: integer}
         on_file_cash: {type: integer}
         on_file_a_day_later: {type: integer, description: Recognised although dated a trading day later (option expiries and assignments)}

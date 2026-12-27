@@ -519,6 +519,8 @@ class AccountImportService:
             "last_date": plan.last,
             "complete_through": plan.through,
             "history_starts": self._history_starts(account),
+            "feed_from": plan.feed_from,
+            "left_to_feed": len(plan.left_to_feed),
             "on_file_trades": plan.held_trades,
             "on_file_cash": plan.held_cash,
             "on_file_a_day_later": len(moved),

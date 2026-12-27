@@ -76,6 +76,11 @@ class ImportPreview(BaseModel):
     complete_through: Optional[date] = None
     # The first day of the account's history on file before this file.
     history_starts: Optional[date] = None
+    # The feed's first day: from it the feed is the record, and the file adds
+    # only option trades and events, splits and mergers. None with no feed.
+    feed_from: Optional[date] = None
+    # The file's rows from that day the feed already brings, left out.
+    left_to_feed: int = 0
     on_file_trades: int
     on_file_cash: int
     # Recognised although the feed dated them a trading day later (option

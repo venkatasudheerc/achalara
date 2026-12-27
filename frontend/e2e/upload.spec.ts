@@ -106,3 +106,19 @@ test('a row the file has that cannot be read is shown, kept for a look', async (
   await expect(dialog.getByText(/kept for a look/).first()).toBeVisible()
   expect(api.count(`POST ${imports}`)).toBe(1)
 })
+
+test('from the feed\'s first day the file only names what the feed cannot', async ({ page, api }) => {
+  signedIn(api)
+    .on(`GET ${imports}/check`, HOLDINGS_DIFFER)
+    .on(`POST ${imports}/preview`, {
+      ...PREVIEW, to_add_trades: 0, to_add_cash: 0, days: [], feed_from: '2026-01-10', left_to_feed: 12,
+    })
+  await page.goto(`/home?sel=account:${BROKERAGE.id}`)
+  await page.getByRole('button', { name: 'Update from a file' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Update from a file' })
+  await dialog.locator('input[type=file]').setInputFiles({
+    name: 'activity.csv', mimeType: 'text/csv', buffer: Buffer.from('Date,Type\n2026-01-20,Buy\n'),
+  })
+  await expect(dialog.getByText('Nothing to add: Plaid brings this account\'s activity from Jan 10, 2026.')).toBeVisible()
+  await expect(dialog.getByText(/12 rows of the file from then on are left to Plaid/)).toBeVisible()
+})

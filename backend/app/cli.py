@@ -854,6 +854,11 @@ def import_vanguard_report(
             f"  set aside: {dict(plan.skipped) or 'none'}"
         )
         print(f"  to add: {len(plan.trades)} trades, {len(plan.cash)} cash rows, {len(plan.splits)} splits")
+        if plan.feed_from:
+            print(
+                f"  from {plan.feed_from} the feed is the record: {len(plan.left_to_feed)} rows left to it "
+                "(only options, splits and mergers are added for those days)"
+            )
         for day, count in plan.new_days.items():
             items = [
                 f"{t.action.value.lower()} {_qty(t.quantity)} {t.symbol}"
