@@ -21,6 +21,7 @@ function headline(p: ImportPreview): string {
   if (!parts.length) {
     const unread = p.not_read.filter((r) => !r.kept).length
     if (unread) return `Nothing to add but ${plural(unread, 'row')} that cannot be read yet, to keep for a look.`
+    if (p.left_to_feed && p.feed_from) return `Nothing to add: Plaid brings this account's activity from ${formatDate(p.feed_from)}.`
     return p.complete_through
       ? `Nothing to add, but the file says it is complete through ${formatDate(p.complete_through)}.`
       : 'Nothing to add: everything in this file is already here.'
@@ -67,6 +68,13 @@ function Preview({ p }: { p: ImportPreview }) {
         <p className="text-[14px] leading-relaxed border border-line rounded-[14px] p-[16px]">
           This reaches back before the account's history here, which starts on {formatDate(p.history_starts)}.
           Adding it extends the record back to {formatDate(p.first_date)}, so figures since the start will change.
+        </p>
+      )}
+      {p.feed_from && p.left_to_feed > 0 && (
+        <p className="text-[14px] leading-relaxed border border-line rounded-[14px] p-[16px]">
+          From {formatDate(p.feed_from)} Plaid is this account's record, so {plural(p.left_to_feed, 'row')} of the file
+          from then on {p.left_to_feed === 1 ? 'is' : 'are'} left to Plaid. For those days the file adds only what Plaid
+          does not name: option trades, expiries and assignments, splits and mergers.
         </p>
       )}
       {p.days.length > 0 && (

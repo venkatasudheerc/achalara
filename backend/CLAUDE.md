@@ -667,7 +667,18 @@ through Plaid (below), their earlier history from the custodian's own files.
   `services/account_import_service.py`). The account's owner (`POST /portal/accounts/{id}/imports`)
   or the advisor (`POST /clients/{client_id}/accounts/{id}/imports`) uploads Vanguard's activity
   report (Excel or CSV) or Achalara's template (`frontend/public/achalara-activity-template.csv`).
-  A `…/imports/preview` call shows what would change and writes nothing. A row counts as on file
+  A `…/imports/preview` call shows what would change and writes nothing. **From the feed's first
+  day the feed is the record** (`VanguardReportImport.feed_from`: the earliest `plaid:` source row
+  of the account): of the file's rows dated then or after, only what the feed cannot name is
+  added (`vanguard_report.feed_cannot_say`: option trades, expiries and assignments, which
+  `pair_unnamed` pairs with the feed's unnamed rows; mergers; and splits, by their own path).
+  Its stock, fund and cash rows for those days, and rows it cannot read, are left out, counted
+  (`Plan.left_to_feed`) and said in the preview (`feed_from`, `left_to_feed`), after matching,
+  so rows on file still count as held. Before that day the file brings the history as below.
+  A workplace or college plan (`plaid_reader.is_plan`) is the exception: its feed sends a
+  contribution as one row rounded to three places for the file's several, so its file stays
+  the record. Rows already stored are not changed by this. The yearly file (after the 1099s)
+  then only names the option trades the feed sent with no contract. A row counts as on file
   on its economics, never on ids: side, quantity, price within a cent a share, on the same day
   and symbol; else within two weekdays; else under another spelling of the symbol; an expiry or
   assignment matches its own contract only; cash matches on amount within 3 days. Sweeps and
