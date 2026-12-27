@@ -1,0 +1,24 @@
+# The engine's own libraries, pinned on their own: nothing here follows backend/'s pins.
+# Python 3.11. Installed together and checked on 2026-12-27.
+
+# Database
+SQLAlchemy==2.1.10
+psycopg[binary]==3.3.11
+alembic==1.20.1
+pydantic==2.14.4
+pydantic-settings==2.16.4
+
+# Calculations (used from Phase 1)
+numpy==2.4.6
+pandas==3.1.2
+scipy==1.17.1
+scikit-learn==1.9.1
+cvxpy==1.10.0
+PyPortfolioOpt==1.6.0
+skfolio==1.18.8
+
+# Agents (used from Phase 2)
+anthropic==2.25.0
+
+# Tests
+pytest==9.2.0

@@ -94,6 +94,50 @@ jobs:
       - name: Market data, upgrade again
         run: alembic -n md upgrade head
 
+  saa:
+    name: Portfolio engine on Postgres
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:15
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: saa_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      # The engine's own login, made below from saa/sql/create_login.sql, and the
+      # owner, which the tests use to set up invented probe tables.
+      SAA_DATABASE_URL: postgresql://saa_engine:ci_only@localhost:5432/saa_ci
+      SAA_TEST_ADMIN_URL: postgresql://postgres:postgres@localhost:5432/saa_ci
+    defaults:
+      run:
+        working-directory: saa
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: saa/requirements.txt
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+      - name: Create the engine's login and schema
+        run: >-
+          psql postgresql://postgres:postgres@localhost:5432/saa_ci
+          -v engine=saa_engine -v pw=ci_only -v db=saa_ci -f sql/create_login.sql
+      - name: Migrations, up, down to nothing, up again (as the engine's login)
+        run: alembic upgrade head && alembic downgrade base && alembic upgrade head
+      - name: The login reaches only the saa schema
+        run: python -m saa status
+      - name: Run tests
+        run: pytest
+
   frontend:
     name: Frontend build
     runs-on: ubuntu-latest

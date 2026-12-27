@@ -44,7 +44,7 @@ limits, user-visible screens.
 | Start-up or developer commands | `backend/INFRA.md` (the one local runbook), `backend/CLAUDE.md` § Commands; `README.md` only if the quick start changes |
 | A question Sai settled that later work must follow | A new file in `smriti/decisions/` (`smriti/README.md` § "Writing a decision") |
 | A guardrail added, changed or newly checked by a machine | The table in `smriti/README.md`, with `smriti/check.py` and its test |
-| `saa/**` (the portfolio engine) | `saa/CLAUDE.md` |
+| `saa/**` (the portfolio engine) | `saa/CLAUDE.md`; for its tables `backend/DATA_MODEL.md` § "The `saa` schema"; for its login, settings or container `deploy/DEPLOY.md`, `deploy/.env.example`, `deploy/docker-compose.yml` |
 | A new doc | Add it to this table, and point to it from the nearest `CLAUDE.md` |
 | A planned `md` table or column | `PLANNED_TABLES` in `backend/app/md/status_report.py`, which the Market data page lists as not built |
 

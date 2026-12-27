@@ -260,6 +260,25 @@ sudo sh create-md-reader.sh
 sudo docker compose up -d backend
 ```
 
+**The portfolio engine's login (once per server, when the engine is first used).** The engine
+(`saa/`) runs as a login of its own that owns the `saa` schema and can read nothing in `public` or
+`perf`: `SAA_ENGINE_USER` (`saa_engine` unless you change it) and `SAA_ENGINE_PASSWORD` in
+`deploy/.env`. `docker-compose.yml` builds its address and hands the engine's container that
+address alone, never the rest of `.env`. The container is never started by `up`; each run starts
+it and it exits:
+
+```sh
+cd /srv/achalara/deploy
+echo "SAA_ENGINE_PASSWORD=$(openssl rand -hex 24)" | sudo tee -a .env > /dev/null
+sudo sh create-saa-login.sh
+sudo docker compose run --rm saa migrate
+sudo docker compose run --rm saa status      # fails if the login can read client data
+```
+
+After a restore, run `create-saa-login.sh` again: `restore.sh` restores without owners, which
+hands the engine's tables to the owner login, and the script gives them back. The backend never
+runs the engine's migrations, and Achalara works whether or not the engine is set up.
+
 To change the password, edit `MD_READER_PASSWORD`, run the script again (it only resets the
 password) and restart the backend.
 Its state is on the **Market data** page in the advisor workspace (`/app/market-data`). To run it by

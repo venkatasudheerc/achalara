@@ -730,6 +730,19 @@ Street's SPY file is read as an independent check of the S&P 500; differences ar
 applied. Every security clients hold is added to `md.security` too (options excluded; brokerage
 placeholders that are not tickers skipped).
 
+## The `saa` schema — the portfolio engine
+
+The engine in `saa/` (strategic asset allocation) keeps its own records here: the policy and its
+versions, each run's frozen returns, runs, prompts, outputs and proposals. No tables yet; each
+arrives with the step that needs it (the policy and frozen inputs first). Market facts are not
+kept here but once, in `md`, which the engine reads through views.
+
+- Owned by the engine's own login (`saa/sql/create_login.sql`), which has no rights in `public` or
+  `perf` and in `md` only on the views granted to it. It cannot create schemas or roles.
+- Its own migrations (`saa/migrations/`, version table `saa.alembic_version`), run by the engine
+  (`python -m saa migrate`), never by the backend.
+- Nothing in `public`, `perf` or `md` refers to it, and the app never reads it today.
+
 ## Sign-in and access
 
 Six tables, none of them part of the portfolio hierarchy.

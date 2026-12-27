@@ -17,3 +17,4 @@ docker compose stop backend
 docker compose exec -T db sh -c 'pg_restore --clean --if-exists --no-owner -U "$POSTGRES_USER" -d "$POSTGRES_DB"' < "$DUMP"
 docker compose start backend
 echo "Restored. Check the site, then sign in."
+echo "If the portfolio engine is set up: sudo sh create-saa-login.sh (gives its tables back to its login)."
