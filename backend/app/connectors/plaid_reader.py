@@ -285,8 +285,8 @@ def read_investment_transactions(
             if not symbol or quantity == 0:
                 # A trade we cannot name (Vanguard sends many options with no
                 # symbol): set aside, but its cash moved, so the ledger keeps it.
-                # A custodian's file that later names it takes this back
-                # (``vanguard_report.VanguardReportImport.apply``).
+                # A custodian's file that names it takes this back, whichever
+                # arrives first (``connection_service.pair_unnamed``).
                 outcome, cash_amount = "skipped:unreadable", holder
             else:
                 if subtype in _EVENTS:

@@ -16,7 +16,7 @@ from typing import Dict, List, Optional
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
-from app.connectors.models import is_option_symbol
+from app.connectors.models import REPORT_ID_PREFIX, is_option_symbol
 from app.connectors import plaid_reader
 from app.models.brokerage_connection import BrokerageAccount, BrokerageActivity
 from app.models.position import Position
@@ -36,6 +36,79 @@ logger = logging.getLogger(__name__)
 ON_FILE = "skipped:unreadable, on file"
 # A feed's trade or cash row found to be one a custodian's report added.
 REPORT_TWIN = "on file from a report"
+UNREADABLE = "skipped:unreadable"
+# How near a file's trade must be to a feed's unnamed one to be the same trade.
+_PAIR_DAYS = 3
+_PAIR_CENT = Decimal("0.01")
+
+
+def _feed_cash(row: BrokerageActivity) -> Optional[Decimal]:
+    """The cash a feed's unnamed trade moved: its own, or, once taken back
+    (``ON_FILE``), what the feed said (Plaid: a positive amount is money out)."""
+    if row.outcome == UNREADABLE:
+        return Decimal(str(row.cash_amount or 0)) or None
+    amount = (row.payload or {}).get("amount") if isinstance(row.payload, dict) else None
+    return -Decimal(str(amount)) if amount not in (None, "") else None
+
+
+def pair_unnamed(db: Session, ba: BrokerageAccount, mark: bool = True) -> List[BrokerageActivity]:
+    """Each feed trade the feed could not name, paired with the custodian's file
+    row that names it (the same cash to the cent, within three days), whichever
+    of the two arrived first. A paired feed row keeps no cash (``ON_FILE``), so
+    the file's row alone counts it; each file row pairs with one feed row at most.
+    Returns the feed rows taken back now (with ``mark`` false, those it would
+    take back, changing nothing). Safe to repeat."""
+    feed = [
+        r for r in db.query(BrokerageActivity).filter(
+            BrokerageActivity.brokerage_account_id == ba.id,
+            BrokerageActivity.outcome.in_([UNREADABLE, ON_FILE]),
+            BrokerageActivity.activity_date.isnot(None),
+        )
+        if _feed_cash(r) is not None
+    ]
+    if not feed:
+        return []
+    files = (
+        db.query(BrokerageActivity)
+        .filter(
+            BrokerageActivity.brokerage_account_id == ba.id,
+            BrokerageActivity.source_activity_id.like(f"{REPORT_ID_PREFIX}%"),
+            BrokerageActivity.outcome == "trade",
+            BrokerageActivity.activity_date.isnot(None),
+            BrokerageActivity.cash_amount.isnot(None),
+            BrokerageActivity.cash_amount != 0,
+        )
+        .order_by(BrokerageActivity.activity_date, BrokerageActivity.source_activity_id)
+        .all()
+    )
+    free = list(files)
+
+    def claim(row: BrokerageActivity) -> bool:
+        cash = _feed_cash(row)
+        near = [
+            f for f in free
+            if abs(Decimal(str(f.cash_amount)) - cash) <= _PAIR_CENT
+            and abs((f.activity_date - row.activity_date).days) <= _PAIR_DAYS
+        ]
+        if not near:
+            return False
+        free.remove(min(near, key=lambda f: abs((f.activity_date - row.activity_date).days)))
+        return True
+
+    ordered = sorted(feed, key=lambda r: (r.activity_date, r.source_activity_id))
+    # Those already taken back hold their file rows first, so none is paired twice.
+    for row in ordered:
+        if row.outcome == ON_FILE:
+            claim(row)
+    taken = []
+    for row in ordered:
+        if row.outcome == UNREADABLE and claim(row):
+            if mark:
+                row.outcome, row.cash_amount = ON_FILE, Decimal(0)
+            taken.append(row)
+    if taken and mark:
+        db.flush()
+    return taken
 
 # Strategy a linked account's trades land in until they are split out.
 DEFAULT_STRATEGY_NAME = "Unallocated"
@@ -150,6 +223,8 @@ class ConnectionService:
             raise ValueError("Map the account to a sleeve before adding rows to it")
         result = {"imported": 0, "duplicates": 0, "cash_imported": 0}
         self._store_raw(ba, batch.raw)
+        # A feed's unnamed trade and the file's row naming it, in either order.
+        pair_unnamed(self.db, ba)
         self._ingest(ba, batch, result)
         self.db.commit()
         if holdings is not None:

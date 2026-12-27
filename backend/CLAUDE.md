@@ -66,6 +66,9 @@ python -m app.cli plaid-refresh [--client "Pat Example"]
 # A feed's purchase a custodian's file already counts (one feed row for several file rows): shows them; --apply removes them and rebuilds
 python -m app.cli repair-feed-twins [--apply]
 
+# A feed trade with no symbol still counting its cash beside the file's row naming it: shows them; --apply takes their cash back and rebuilds
+python -m app.cli repair-unnamed-on-file [--apply]
+
 # A cash management account's sweeps stored as money in or out before they were set aside: shows them; --apply sets them aside and rebuilds
 python -m app.cli repair-bank-sweeps [--apply]
 
@@ -636,6 +639,11 @@ through Plaid (below), their earlier history from the custodian's own files.
   row keeps the cash it moved, so the ledger is right. When a custodian's file names the same
   trade (same cash to the cent, within three days), the file's row counts that cash and the
   feed's row is marked `connection_service.ON_FILE` with none; a later refresh leaves it so.
+  **Whichever arrives first** (`connection_service.pair_unnamed`, run by `ingest_batch` on every
+  feed and file): each file row names one feed row at most, the nearest by date, and those
+  already taken back keep theirs. `python -m app.cli repair-unnamed-on-file [--apply]`
+  (`services/unnamed_trades.py`) takes back feed rows stored with their cash beside the file's
+  row before this held, and rebuilds.
 - Rows a reader cannot represent are skipped **and counted**, never dropped silently, and every
   row is stored verbatim.
 - **A custodian's file never drops a row** (`vanguard_report.read_rows`). Row types are compared
