@@ -288,6 +288,27 @@ def repair_feed_twins(apply: bool) -> int:
     return 0
 
 
+def repair_unnamed_on_file(apply: bool) -> int:
+    """A feed's trade it could not name that still counts its cash although the
+    custodian's file names it, so the trade's cash counts twice. Shows them; with
+    --apply the feed's rows keep no cash and the accounts are rebuilt. Safe to repeat."""
+    from app.services.unnamed_trades import repair
+
+    db = SessionLocal()
+    try:
+        result = repair(db, apply)
+    finally:
+        db.close()
+    if not result["rows"]:
+        print("No feed trade the file names still counts its cash.")
+        return 0
+    for item in result["rows"]:
+        print(f"{item['account']} {item['date']} {item['type']}: the file's row counts it"
+              + (" (taken back)" if apply else ""))
+    print(f"{result['rebuilt']} account(s) rebuilt." if apply else "Nothing changed. Add --apply to take them back and rebuild.")
+    return 0
+
+
 def repair_bank_sweeps(apply: bool) -> int:
     """Sweeps a cash management account stored as money in or out before they were
     set aside. Shows them; with --apply sets them aside and rebuilds. Safe to repeat."""
@@ -958,6 +979,11 @@ def main(argv=None) -> int:
     lots.add_argument("--from", dest="since", help="sales on or after this day, YYYY-MM-DD")
     lots.add_argument("--to", dest="until", help="sales on or before this day, YYYY-MM-DD")
     lots.add_argument("--apply", action="store_true")
+    unnamed = commands.add_parser(
+        "repair-unnamed-on-file",
+        help="a feed trade with no symbol that still counts its cash beside the file's row naming it (shows only; --apply takes it back and rebuilds)",
+    )
+    unnamed.add_argument("--apply", action="store_true")
     day_order = commands.add_parser(
         "set-day-order",
         help="record the order a brokerage took one symbol's same-day trades in, from its lot details (lists; --order and --apply write)",
@@ -1197,6 +1223,8 @@ def main(argv=None) -> int:
         return set_price(args.symbol, args.date, args.close)
     if args.command == "set-lot-method":
         return set_lot_method(args.account, args.method, args.symbol, args.since, args.until, args.apply)
+    if args.command == "repair-unnamed-on-file":
+        return repair_unnamed_on_file(args.apply)
     if args.command == "set-day-order":
         return set_day_order(args.account, args.symbol, args.date, args.side, args.order, args.clear, args.apply)
     if args.command == "load-index-file":
