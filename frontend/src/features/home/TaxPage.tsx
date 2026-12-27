@@ -4,7 +4,7 @@ import { QueryState } from '@/components/QueryState'
 import { useTaxSoFar } from '@/hooks/useTax'
 import { usePreviewClient } from '@/hooks/usePortal'
 import type { TaxYearAccount, TaxYearIncome, TaxYearSoFar } from '@/api/types'
-import { formatCurrency, formatDate } from '@/lib/formatters'
+import { formatCurrency, formatDate, shortAccountName } from '@/lib/formatters'
 import { Segmented } from '@/features/research/ui'
 import { useAccountName } from '@/features/portal/ui'
 import { TaxFiling } from './TaxFiling'
@@ -85,7 +85,17 @@ function answer(d: TaxYearSoFar): string {
 
 function SoFarBody({ data }: { data: TaxYearSoFar }) {
   const preview = usePreviewClient()
-  const name = useAccountName()
+  const named = useAccountName()
+  // A spouse's account on a joint return may not be in the viewer's own list: the
+  // answer names it, with its owner's first name unless the name already holds it.
+  const byId = new Map(data.accounts.map((a) => [a.account_id, a]))
+  const name = (id: string, fallback: string) => {
+    const a = byId.get(id)
+    if (!a?.owner) return named(id, a?.account_name ?? fallback)
+    const short = shortAccountName(a.account_name)
+    const label = short.toLowerCase().includes(a.owner.toLowerCase()) ? short : `${a.owner}'s ${short}`
+    return a.last_four ? `${label} ··${a.last_four}` : label
+  }
   const s = data.sales
   const i = data.income
   // Each line as it appears on a 1099. Sales always; the rest only when there is something.

@@ -181,7 +181,12 @@ phone a bottom bar (Home, Plan, Tax, Research, More). `LandingPage` is an **acco
   you" with **We file one return for <year>** and "No, we file separately", and once both have
   confirmed "You and <spouse> file one return" (Stop filing together). Nothing is combined until
   each confirms with their own sign-in. Under it: how many accounts taxed each year are on the
-  return and "N accounts on this return are not shared with you" (a count only), and the **loss
+  return and, in an advisor's preview, "N accounts on this return are not shared with you" (a
+  count only). **On a joint return in force each sees every account on it here**, a spouse's own
+  account named as theirs ("Sam's Brokerage ··7788", from the answer's `owner`, since it is not in
+  the viewer's account list), and the filing wording says so before anyone confirms: "you each
+  see the sales, dividends and interest of all the accounts on the return on this page; nothing
+  else about your accounts is shared". Then the **loss
   carried in** from the year before (short-term, long-term, entered as amounts lost and stored
   as zero or less; "Not entered" otherwise). **A staff preview shows the same answer with no
   buttons** (`can_act` false; the API refuses consent given for someone, 403), and says only the

@@ -104,14 +104,21 @@ def test_an_incomplete_record_is_listed_and_left_out_of_the_totals(db, records, 
     assert (row["counted"], row["download_from"], row["sales"]["count"]) == (False, date(2026, 5, 1), 2)
 
 
-def test_a_joint_return_reads_both_and_counts_what_the_viewer_cannot_see(db, records):
+def test_a_joint_return_reads_both_spouses_accounts_shared_or_not(db, records):
     pat, sam, users = records["pat"], records["sam"], records["users"]
+    private = _sleeve(db, records["sam_private"])
+    _cash(db, private, date(2026, 5, 1), "DIVIDEND", "8.00", "qualified")
+    db.commit()
     joint = TaxReturnService(db, pat.id).propose(users["pat"], YEAR, sam.id)
     TaxReturnService(db, sam.id).confirm(users["sam"], joint.id)
     year = _so_far(db, pat)
-    # Sam's shared account is now on Pat's return; Sam's private one is a count only.
-    assert year["income"]["qualified_dividends"] == pytest.approx(82)
-    assert year["hidden"] == 1
+    # Pat's 12, Sam's shared account's 70 and Sam's private account's 8.
+    assert year["income"]["qualified_dividends"] == pytest.approx(90)
+    assert year["hidden"] == 0
+    row = next(a for a in year["accounts"] if a["account_id"] == records["sam_private"].id)
+    assert (row["account_name"], row["owner"]) == ("Sam Trading", "Sam")
+    mine = next(a for a in year["accounts"] if a["account_id"] == records["pat_brokerage"].id)
+    assert mine["owner"] is None
 
 
 def test_the_route_answers_the_signed_in_client(anon_client, db, records):

@@ -5275,9 +5275,10 @@ paths:
         What the taxable accounts on the viewer's return have recorded for the year, as the custodians
         report it: sales by short and long term (wash sales, index options' 60/40 and written options
         as the 1099-B reads them) and income by what the source said each row is for tax. Facts only:
-        no tax is worked out, and nothing is netted or limited. An account whose record is incomplete
-        is listed and left out of the totals; accounts on the return not shared with the viewer are a
-        count only.
+        no tax is worked out, and nothing is netted or limited. On a joint return in force each member
+        reads every account on it, shared with them or not, here only. An account whose record is
+        incomplete is listed and left out of the totals; in an advisor's preview, accounts on the
+        return not shared with the advisor are a count only.
       operationId: tax_year_so_far_api_v1_portal_tax_so_far_get
       parameters:
       - {name: year, in: query, required: true, description: The tax year, schema: {type: integer, minimum: 2000, maximum: 2100, description: The tax year}}
@@ -11490,9 +11491,12 @@ components:
 
     TaxYearAccount:
       type: object
-      required: [account_id, state, counted, provisional, download_from, sales, income]
+      required: [account_id, account_name, last_four, owner, state, counted, provisional, download_from, sales, income]
       properties:
         account_id: {type: string}
+        account_name: {type: string, description: "The account's own name, or the institution's, never with a full account number"}
+        last_four: {type: string, nullable: true}
+        owner: {type: string, nullable: true, description: "The owner's first name, for an account that is not the viewer's own (a spouse's on a joint return)"}
         state: {type: string, enum: [complete, provisional, incomplete]}
         counted: {type: boolean, description: An incomplete record is left out of the totals}
         provisional: {type: boolean}

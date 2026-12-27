@@ -176,24 +176,48 @@ def test_filing_alone_counts_only_the_viewers_own_taxable_accounts(db, family):
     assert hidden == 0
 
 
-def test_a_joint_return_counts_what_the_viewer_cannot_see_without_showing_it(db, family):
+def test_a_joint_return_is_read_by_both_whether_or_not_an_account_is_shared(db, family):
+    pat, sam, users = family["pat"], family["sam"], family["users"]
+    joint = _svc(db, pat).propose(users["pat"], YEAR, sam.id)
+    # Only proposed: nothing of Sam's that is not shared with Pat is read.
+    visible, hidden = _svc(db, pat).accounts_on_return(YEAR)
+    assert family["sam_private"].id not in visible
+
+    _svc(db, sam).confirm(users["sam"], joint.id)
+    visible, hidden = _svc(db, pat).accounts_on_return(YEAR)
+    # Every taxable account on the return, the joint one once, Sam's private one included.
+    assert sorted(visible) == sorted([
+        family["pat_brokerage"].id, family["joint"].id,
+        family["sam_shared"].id, family["sam_private"].id,
+    ])
+    assert hidden == 0
+    view = _svc(db, pat).view(YEAR, can_act=True)
+    assert view["accounts"] == {"account_ids": sorted(visible), "visible": 4, "hidden": 0}
+    # Read as someone else's: Sam's two, and not Pat's own or the joint one.
+    theirs = {a.id for a, other in _svc(db, pat).readable(YEAR) if other}
+    assert theirs == {family["sam_shared"].id, family["sam_private"].id}
+
+    # Sam reads Pat's brokerage for tax, though Pat never shared it.
+    sam_visible, sam_hidden = _svc(db, sam).accounts_on_return(YEAR)
+    assert family["pat_brokerage"].id in sam_visible and sam_hidden == 0
+
+    # Stopping filing together reads only one's own again.
+    _svc(db, pat).withdraw(users["pat"], joint.id)
+    visible, _ = _svc(db, pat).accounts_on_return(YEAR)
+    assert family["sam_private"].id not in visible and family["sam_shared"].id not in visible
+
+
+def test_an_advisors_preview_of_a_joint_return_stops_at_what_is_shared_with_the_advisor(db, family):
     pat, sam, users = family["pat"], family["sam"], family["users"]
     joint = _svc(db, pat).propose(users["pat"], YEAR, sam.id)
     _svc(db, sam).confirm(users["sam"], joint.id)
-
-    visible, hidden = _svc(db, pat).accounts_on_return(YEAR)
-    # The joint account is counted once; Sam's private account is a count only.
-    assert sorted(visible) == sorted(
-        [family["pat_brokerage"].id, family["joint"].id, family["sam_shared"].id]
-    )
-    assert hidden == 1
-    view = _svc(db, pat).view(YEAR, can_act=True)
-    assert view["accounts"] == {"account_ids": sorted(visible), "visible": 3, "hidden": 1}
-    assert "Sam Trading" not in str(view) and family["sam_private"].id not in str(view)
-
-    # Sam sees none of Pat's own account unless Pat shares it.
-    _, sam_hidden = _svc(db, sam).accounts_on_return(YEAR)
-    assert sam_hidden == 1  # Pat's brokerage
+    advisor = User(email="adv@example.com", name="Ari Advisor", role="advisor")
+    db.add(advisor)
+    db.flush()
+    db.add(AccountAccess(user_id=advisor.id, account_id=family["pat_brokerage"].id))
+    db.commit()
+    visible, hidden = TaxReturnService(db, pat.id, advisor.id).accounts_on_return(YEAR)
+    assert visible == [family["pat_brokerage"].id] and hidden == 3
 
 
 def test_a_custodial_account_is_on_the_minors_own_return(db, family):
