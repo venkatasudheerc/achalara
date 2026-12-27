@@ -17,6 +17,12 @@ export function useTaxSoFar(year: number) {
   return useQuery({ queryKey: ['portal', 'tax', 'so-far', year, asClient], queryFn: () => taxApi.soFar(year, asClient) })
 }
 
+/** What the accounts on this year's return hold at a loss today, and the wash-sale watch. */
+export function useTaxLosses() {
+  const asClient = usePreviewClient()
+  return useQuery({ queryKey: ['portal', 'tax', 'losses', asClient], queryFn: () => taxApi.losses(asClient) })
+}
+
 /**
  * Propose, confirm or withdraw a joint return, and enter or clear the carried loss.
  * Never sent from a preview: the server refuses it, and the screen shows no buttons there.

@@ -1,4 +1,4 @@
-import { test, expect, signedIn, soFar } from './api'
+import { test, expect, signedIn, soFar, losses } from './api'
 import type { TaxYearResponse } from '../src/api/types'
 
 // Who files together for a year: proposed by one spouse, waiting until the other
@@ -24,6 +24,7 @@ const members = (samConfirmed: boolean, youConfirmed: boolean) => [
 
 test('proposing one return waits for the spouse to confirm', async ({ page, api }) => {
   signedIn(api)
+    .on('GET /api/v1/portal/tax/losses', losses())
     .on('GET /api/v1/portal/tax/so-far', soFar())
     .on('GET /api/v1/portal/tax/returns', year())
     .on('POST /api/v1/portal/tax/returns', year({
@@ -42,6 +43,7 @@ test('proposing one return waits for the spouse to confirm', async ({ page, api 
 
 test('the spouse confirms, and the return is one for both', async ({ page, api }) => {
   signedIn(api)
+    .on('GET /api/v1/portal/tax/losses', losses())
     .on('GET /api/v1/portal/tax/so-far', soFar())
     .on('GET /api/v1/portal/tax/returns', year({
       joint: { id: 'ret-1', in_force: false, proposed_by_you: false, members: members(true, false) },
@@ -62,6 +64,7 @@ test('the spouse confirms, and the return is one for both', async ({ page, api }
 
 test('a staff preview shows the answer with no buttons', async ({ page, api }) => {
   signedIn(api)
+    .on('GET /api/v1/portal/tax/losses', losses())
     .on('GET /api/v1/portal/tax/so-far', soFar())
     .on('GET /api/v1/portal/tax/returns', year({
       can_act: false, can_propose: false,

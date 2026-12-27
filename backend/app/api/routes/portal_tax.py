@@ -11,10 +11,11 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 
 from app.api.deps import PortalViewer, get_current_user, portal_viewer
-from app.api.schemas.tax import TaxCarryoverSet, TaxReturnPropose, TaxYearResponse, TaxYearSoFar
+from app.api.schemas.tax import TaxCarryoverSet, TaxReturnPropose, TaxLosses, TaxYearResponse, TaxYearSoFar
 from app.db.database import get_db
 from app.models.user import User
 from app.services.tax_return_service import TaxReturnError, TaxReturnService
+from app.services.tax_losses_service import TaxLossesService
 from app.services.tax_year_service import TaxYearService
 
 router = APIRouter()
@@ -56,6 +57,15 @@ def tax_year_so_far(
 ):
     """What the accounts on the viewer's return have recorded for the year, as the custodians report it."""
     return TaxYearService(db, viewer.client_id, viewer.advisor_user_id).so_far(year)
+
+
+@router.get("/losses", response_model=TaxLosses)
+def tax_losses(
+    viewer: PortalViewer = Depends(portal_viewer),
+    db: Session = Depends(get_db),
+):
+    """What the accounts on this year's return hold at a loss today, and the wash-sale watch."""
+    return TaxLossesService(db, viewer.client_id, viewer.advisor_user_id).losses()
 
 
 @router.post("/returns", response_model=TaxYearResponse, status_code=201)

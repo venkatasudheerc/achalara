@@ -5267,6 +5267,28 @@ paths:
               schema: {$ref: '#/components/schemas/Relative'}
         '409': {description: A client with that email already exists}
         '422': {description: Not allowed}
+  /api/v1/portal/tax/losses:
+    get:
+      tags: [portal]
+      summary: Tax Losses
+      description: >-
+        What the taxable accounts on this year's return hold at a loss today (shares and funds, by
+        lot, at live prices where the source has one, else the custodian's), split by how long each
+        lot has been held; wash-sale losses still carried in shares; holdings turning long-term in
+        the next 90 days; and the wash-sale watch: sales at a loss in the last 30 days with any
+        purchase of the same shares since (the viewer's retirement accounts in view included), and
+        holdings at a loss bought in the last 30 days. Facts and dates only; nothing says to sell or
+        buy. An incomplete record is named and left out.
+      operationId: tax_losses_api_v1_portal_tax_losses_get
+      parameters:
+      - $ref: '#/components/parameters/TaxAsClient'
+      responses:
+        '200':
+          description: Losses and the watch
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TaxLosses'}
+        '401': {description: Not signed in}
   /api/v1/portal/tax/so-far:
     get:
       tags: [portal]
@@ -11460,6 +11482,109 @@ components:
         entered_at: {type: string, format: date-time, nullable: true}
         entered_by: {type: string, nullable: true, description: A first name}
       required: [short_term, long_term, note, entered_at, entered_by]
+    TaxRecentBuy:
+      type: object
+      required: [account_id, account_name, last_four, owner, symbol, date, quantity]
+      properties:
+        account_id: {type: string}
+        account_name: {type: string, description: "Never with a full account number"}
+        last_four: {type: string, nullable: true}
+        owner: {type: string, nullable: true, description: "A first name, for an account that is not the viewer's own"}
+        symbol: {type: string}
+        date: {type: string, format: date}
+        quantity: {type: number}
+
+    TaxBoughtRecently:
+      type: object
+      required: [account_id, account_name, last_four, owner, symbol, date, quantity, until]
+      properties:
+        account_id: {type: string}
+        account_name: {type: string, description: "Never with a full account number"}
+        last_four: {type: string, nullable: true}
+        owner: {type: string, nullable: true, description: "A first name, for an account that is not the viewer's own"}
+        symbol: {type: string}
+        date: {type: string, format: date}
+        quantity: {type: number}
+        until: {type: string, format: date, description: A sale at a loss up to this day is read against the purchase}
+
+    TaxLossHolding:
+      type: object
+      description: A holding of shares or a fund at a loss today, as the custodian states its cost.
+      required: [account_id, account_name, last_four, owner, symbol, quantity, price, price_source, cost, value, loss, short_term_loss, long_term_loss, turns_long_term_on, custodian_cost, bought_recently]
+      properties:
+        account_id: {type: string}
+        account_name: {type: string, description: "Never with a full account number"}
+        last_four: {type: string, nullable: true}
+        owner: {type: string, nullable: true, description: "A first name, for an account that is not the viewer's own"}
+        symbol: {type: string}
+        quantity: {type: number}
+        price: {type: number}
+        price_source: {type: string, nullable: true, description: "live, or custodian"}
+        cost: {type: number}
+        value: {type: number}
+        loss: {type: number, description: Zero or less}
+        short_term_loss: {type: number}
+        long_term_loss: {type: number}
+        turns_long_term_on: {type: string, format: date, nullable: true}
+        custodian_cost: {type: number, nullable: true, description: "The custodian's own cost for the same shares, only where it differs from what the lots here add up to by more than a dollar"}
+        bought_recently:
+          nullable: true
+          allOf: [{$ref: '#/components/schemas/TaxBoughtRecently'}]
+
+    TaxTurning:
+      type: object
+      required: [account_id, account_name, last_four, owner, symbol, date, loss]
+      properties:
+        account_id: {type: string}
+        account_name: {type: string, description: "Never with a full account number"}
+        last_four: {type: string, nullable: true}
+        owner: {type: string, nullable: true, description: "A first name, for an account that is not the viewer's own"}
+        symbol: {type: string}
+        date: {type: string, format: date}
+        loss: {type: number, description: "The holding's gain or loss today; positive is a gain"}
+
+    TaxLossSale:
+      type: object
+      description: A sale at a loss in the last 30 days that the custodian still reports.
+      required: [account_id, account_name, last_four, owner, symbol, date, loss, until, bought_since]
+      properties:
+        account_id: {type: string}
+        account_name: {type: string, description: "Never with a full account number"}
+        last_four: {type: string, nullable: true}
+        owner: {type: string, nullable: true, description: "A first name, for an account that is not the viewer's own"}
+        symbol: {type: string}
+        date: {type: string, format: date}
+        loss: {type: number}
+        until: {type: string, format: date, description: A purchase up to this day is read against it}
+        bought_since: {type: array, items: {$ref: '#/components/schemas/TaxRecentBuy'}}
+
+    TaxLeftOut:
+      type: object
+      required: [account_id, account_name, last_four, owner, download_from]
+      properties:
+        account_id: {type: string}
+        account_name: {type: string, description: "Never with a full account number"}
+        last_four: {type: string, nullable: true}
+        owner: {type: string, nullable: true, description: "A first name, for an account that is not the viewer's own"}
+        download_from: {type: string, format: date, nullable: true}
+
+    TaxLosses:
+      type: object
+      description: What the accounts on the viewer's return hold at a loss, the losses still carried in shares, and the wash-sale watch.
+      required: [as_of, short_term_loss, long_term_loss, carried, holdings, turning_long_term, recent_loss_sales, options_not_priced, left_out, hidden, spouse_retirement_not_read]
+      properties:
+        as_of: {type: string, format: date}
+        short_term_loss: {type: number}
+        long_term_loss: {type: number}
+        carried: {type: number, description: Wash-sale losses still in the cost of shares held}
+        holdings: {type: array, items: {$ref: '#/components/schemas/TaxLossHolding'}}
+        turning_long_term: {type: array, items: {$ref: '#/components/schemas/TaxTurning'}}
+        recent_loss_sales: {type: array, items: {$ref: '#/components/schemas/TaxLossSale'}}
+        options_not_priced: {type: integer}
+        left_out: {type: array, items: {$ref: '#/components/schemas/TaxLeftOut'}}
+        hidden: {type: integer}
+        spouse_retirement_not_read: {type: boolean, description: "A spouse on a confirmed joint return has a retirement account not shared with the viewer: its purchases count for wash sales by law but are not read"}
+
     TaxYearSales:
       type: object
       description: Sales closed in the year, as the custodian reports them on its 1099-B.

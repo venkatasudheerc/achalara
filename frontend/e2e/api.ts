@@ -8,7 +8,7 @@
  */
 import { test as base, expect, type Page, type Route } from '@playwright/test'
 import type {
-  HoldingsCheck, ImportPreview, TaxYearSoFar, ImportResult, MeResponse, PeopleResponse, PlaidLinkAvailability,
+  HoldingsCheck, ImportPreview, TaxLosses, TaxYearSoFar, ImportResult, MeResponse, PeopleResponse, PlaidLinkAvailability,
   InsightFinding, InsightsResponse, PortalAccount, PortalAccountsResponse, PortalConnectionsResponse, PortalPerformanceResponse,
 } from '../src/api/types'
 
@@ -176,3 +176,13 @@ export function soFar(over: Partial<TaxYearSoFar> = {}): TaxYearSoFar {
   }
 }
 export { NO_SALES, NO_INCOME }
+
+/** "Losses you can use" with nothing at a loss; a test overrides what it needs. */
+export function losses(over: Partial<TaxLosses> = {}): TaxLosses {
+  return {
+    as_of: `${new Date().getFullYear()}-12-20`, short_term_loss: 0, long_term_loss: 0, carried: 0,
+    holdings: [], turning_long_term: [], recent_loss_sales: [], options_not_priced: 0,
+    left_out: [], hidden: 0, spouse_retirement_not_read: false,
+    ...over,
+  }
+}
