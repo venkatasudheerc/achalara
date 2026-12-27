@@ -4826,12 +4826,13 @@ paths:
       - portal
       summary: Portal Period Drivers
       description: >-
-        What drove one period's gain or loss, as the Performance tab's row shows it: a sentence or two
-        naming the parts of at least a fifth of it (holdings, options together, dividends and interest,
-        margin interest and fees, and what the holdings cannot account for), and every part. A flat
-        period (under 0.25% of its opening value) is not explained. It needs the custodian's holdings
-        on the day before the period and on its last day; without them `available` is false and
-        `reason` says why. Worked out on each request; nothing is stored.
+        What drove one period's gain or loss, as the Performance tab's row shows it: a short lead and the
+        parts of at least a fifth of it (holdings, options together, dividends and interest, margin
+        interest and fees, and what the holdings cannot account for), each with its amount and why, and
+        every part. A holding's shares come from the trades on file (the rebuild's daily reading) and
+        its price from the custodian where recorded. A flat period (under 0.25% of its opening value)
+        is not explained. Where the rebuild has not read the holdings for those days, `available` is
+        false and `reason` says why. Worked out on each request; nothing is stored.
       operationId: portal_period_drivers_api_v1_portal_performance_drivers_get
       parameters:
       - name: account_id
@@ -8735,16 +8736,16 @@ components:
     PeriodDriver:
       type: object
       description: One part of a period's gain or loss.
-      required: [kind, label, amount, change_pct]
+      required: [kind, label, amount, why]
       properties:
         kind: {type: string, enum: [holding, options, income, costs, untraced]}
         label: {type: string}
         amount: {type: number}
-        change_pct: {type: number, nullable: true, description: "A holding's price change as a decimal fraction, when it was not traded in the period"}
+        why: {type: string, default: '', description: "What happened, in words: its price move while held, the trades (by assignment where one delivered them), contracts expired or assigned"}
     PeriodDrivers:
       type: object
       description: What drove a period's gain or loss, in a sentence or two, and its parts.
-      required: [period_start, period_end, gain, explain, available, reason, summary, drivers]
+      required: [period_start, period_end, gain, explain, available, reason, summary, lines, drivers]
       properties:
         period_start: {type: string, format: date}
         period_end: {type: string, format: date}
@@ -8752,7 +8753,8 @@ components:
         explain: {type: boolean, description: "False: a flat period, not explained"}
         available: {type: boolean, description: "False: the custodian's holdings are not recorded for these dates"}
         reason: {type: string, nullable: true}
-        summary: {type: string, nullable: true}
+        summary: {type: string, nullable: true, description: 'The lead, a few words: "Mostly XYZ."'}
+        lines: {type: array, items: {$ref: '#/components/schemas/PeriodDriver'}, description: Parts of at least a fifth of the gain; what pushed the same way first}
         drivers: {type: array, items: {$ref: '#/components/schemas/PeriodDriver'}}
     PortalPeriod:
       properties:

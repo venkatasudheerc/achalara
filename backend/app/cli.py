@@ -225,6 +225,32 @@ def sector_copy() -> int:
     return 0
 
 
+def rebuild_performance(account: Optional[str]) -> int:
+    """Rebuild the daily record of every account, or of one by its last four:
+    the rebuilt days and the rebuild's daily reading of each holding (what
+    drove a period reads it). Observed days are never changed. Safe to repeat."""
+    from app.models.brokerage_connection import BrokerageAccount
+    from app.services.performance_build_service import PerformanceBuildService
+
+    db = SessionLocal()
+    try:
+        service = PerformanceBuildService(db)
+        if account:
+            found = db.query(BrokerageAccount).filter(
+                BrokerageAccount.mask == account, BrokerageAccount.status == "mapped"
+            ).all()
+            if len(found) != 1:
+                print(f"No single linked account ends {account}.", file=sys.stderr)
+                return 1
+            written = {found[0].account_id: service.rebuild_account(found[0].account_id)}
+        else:
+            written = service.rebuild_all()
+    finally:
+        db.close()
+    print(f"{len(written)} account(s) rebuilt, {sum(written.values())} daily row(s) written.")
+    return 0
+
+
 def plaid_refresh(client: Optional[str]) -> int:
     """The morning's Plaid refresh, now: every active login, or one client's.
     Safe to repeat (rows are matched by Plaid's ids; the cursor only moves
@@ -1021,6 +1047,11 @@ def main(argv=None) -> int:
     from_file.add_argument(
         "--replace", action="store_true", help="remove the index's stored days first"
     )
+    rebuild = commands.add_parser(
+        "rebuild-performance",
+        help="rebuild every account's daily record now (or one, --account LAST4); safe to repeat",
+    )
+    rebuild.add_argument("--account", help="the account's last four")
     commands.add_parser(
         "sector-copy",
         help="copy market data's sector for each held symbol into the app now",
@@ -1190,6 +1221,8 @@ def main(argv=None) -> int:
         return add_ticker_change(args.old, args.new, args.date)
     if args.command == "sector-copy":
         return sector_copy()
+    if args.command == "rebuild-performance":
+        return rebuild_performance(args.account)
     if args.command == "plaid-refresh":
         return plaid_refresh(args.client)
     if args.command == "plaid-raw":

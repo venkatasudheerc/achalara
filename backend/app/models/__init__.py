@@ -28,6 +28,7 @@ from app.models.tax_return import TaxCarryover, TaxReturn, TaxReturnMember
 from app.models.perf import (
     CorporateAction,
     DailyHolding,
+    DailyPosition,
     DailyPrice,
     DailyValuation,
 )
@@ -65,6 +66,7 @@ __all__ = [
     "UserSession",
     "CorporateAction",
     "DailyHolding",
+    "DailyPosition",
     "DailyPrice",
     "DailyValuation",
 ]

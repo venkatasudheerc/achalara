@@ -19,13 +19,21 @@ test('a period says what drove it, asked for once, and a flat one says nothing',
     .on('GET /api/v1/portal/performance', periods)
     .on('GET /api/v1/portal/performance/drivers', {
       period_start: '2026-12-01', period_end: '2026-12-31', gain: -2500, explain: true, available: true, reason: null,
-      summary: 'Down $2,500.00, mostly from ZZZT, which fell 12% (−$3,000.00). Partly offset by dividends and interest (+$500.00).',
+      summary: 'Mostly ZZZT.',
+      lines: [
+        { kind: 'holding', label: 'ZZZT', amount: -3000.4, why: 'fell 12%; 1,000 delivered by assignment at $5.00' },
+        { kind: 'income', label: 'Dividends and interest', amount: 500, why: '' },
+      ],
       drivers: [],
     })
   await page.goto(`/home?sel=account%3A${BROKERAGE.id}&view=performance`)
   const december = page.getByRole('button', { name: /2,500\.00/ })
   await december.click()
-  await expect(page.getByRole('tooltip')).toContainText('mostly from ZZZT, which fell 12%')
+  const tip = page.getByRole('tooltip')
+  await expect(tip).toContainText('Mostly ZZZT.')
+  await expect(tip).toContainText('−$3,000')
+  await expect(tip).toContainText('fell 12%; 1,000 delivered by assignment at $5.00')
+  await expect(tip).toContainText('+$500')
   // Closed and opened again: the answer is kept, nothing more is asked.
   await page.keyboard.press('Escape')
   await december.click()

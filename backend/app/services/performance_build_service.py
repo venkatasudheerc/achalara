@@ -31,7 +31,7 @@ from app.models.account import Account
 from app.models.brokerage_connection import BrokerageAccount, BrokerageActivity
 from app.models.cash_activity import INCOME_TYPES, CashActivity
 from app.connectors.models import is_option_symbol
-from app.models.perf import DailyHolding, DailyValuation
+from app.models.perf import DailyHolding, DailyPosition, DailyValuation
 from app.models.position import Position
 from app.models.sleeve import Sleeve
 from app.models.trade import Trade
@@ -255,6 +255,10 @@ class PerformanceBuildService:
 
         observed = self._observed_rows(account_id, sleeve_ids)
         self._delete_reconstructed(account_id, sleeve_ids)
+        # Derived like the rebuilt days: worked out afresh, every time.
+        self.db.query(DailyPosition).filter(DailyPosition.account_id == account_id).delete(
+            synchronize_session=False
+        )
 
         starts = [t.trade_date for t in trades[:1]]
         if ledger is not None and ledger.changes:
@@ -315,6 +319,7 @@ class PerformanceBuildService:
         )
         now = datetime.now(timezone.utc)
         new_rows: List[dict] = []
+        positions: List[dict] = []
         trade_index = 0
         previous_day = days[0] - timedelta(days=3650)
 
@@ -385,6 +390,7 @@ class PerformanceBuildService:
                     if close is None and symbol in series and holding.scale is not None
                     else None
                 )
+                priced = True
                 if close is not None and holding.scale is not None:
                     price = close * holding.scale
                 elif day == days[-1] and symbol in on_file:
@@ -395,12 +401,19 @@ class PerformanceBuildService:
                     # not the last trade's price, and count the day unpriced.
                     price = carried * holding.scale
                     unpriced[sleeve_id] += abs(holding.quantity * price)
+                    priced = False
                 else:
                     price = holding.last_price
                     unpriced[sleeve_id] += abs(holding.quantity * price)
+                    priced = False
                 securities[sleeve_id] += holding.quantity * price
                 cost[sleeve_id] += holding.cost
                 derived[symbol] = (holding.quantity, price, sleeve_id)
+                # What it read as held, kept for saying what drove a period.
+                positions.append({
+                    "account_id": account_id, "sleeve_id": sleeve_id, "as_of_date": day,
+                    "symbol": symbol, "quantity": holding.quantity, "price": price, "priced": priced,
+                })
 
             provisional = provisional_after is not None and day > provisional_after
 
@@ -507,6 +520,8 @@ class PerformanceBuildService:
 
         if new_rows:
             self.db.bulk_insert_mappings(DailyValuation, new_rows)
+        if positions:
+            self.db.bulk_insert_mappings(DailyPosition, positions)
         self.db.commit()
         return len(new_rows)
 
