@@ -54,6 +54,9 @@ python -m app.cli split-into-strategies [--account 5678] [--apply]
 # A split recorded twice (same symbol within three days) makes shares never held: shows them; --apply removes the later copies and rebuilds
 python -m app.cli repair-duplicate-splits [--apply]
 
+# Rebuild every account's daily record now, or one by its last four (also fills perf.daily_position); safe to repeat
+python -m app.cli rebuild-performance [--account 5678]
+
 # Copy market data's sector for each held symbol into the app now (the 6:20 AM job does it daily)
 python -m app.cli sector-copy
 
@@ -637,18 +640,25 @@ performance tables go there, with `__table_args__ = (..., {"schema": "perf"})`. 
 - **What drove a period** (`GET /portal/performance/drivers?start_date=&end_date=`, the same
   account, accounts and strategy filters as `/portal/performance`; `services/period_drivers.py`):
   the row's own gain (closing less opening less money moved, from the same series) split into each
-  holding's part (value at the close less value at the opening, from the custodian's recorded
-  holdings on the day before the period and on its last day, less what was paid for it, plus what
-  its sales brought in), options together, dividends and interest, margin interest and fees, and
-  what the holdings cannot account for, so the parts always add up to the gain. One or two
-  sentences name the parts of at least `NAMED_SHARE` (a fifth) of the gain, "mostly" when one is
-  over half, and what pulled the other way; a holding not traded in the period says its price
-  change. **A flat period is not explained** (`worth_explaining`: under `FLAT_SHARE`, 0.25%, of its
-  opening value), and each period row says so (`PortalPeriod.explain`), so the screen offers it
-  only where there is something to say. Without holdings recorded on both days (before an account
-  was linked) it says why and names nothing. Worked out on each request, never stored: the day is
-  the only stored grain, and a period's figures depend on the accounts chosen. Code rules write
-  the words; no model, no advice.
+  holding's part (shares at the close × its price less shares at the opening × its price, less what
+  was paid for it, plus what its sales brought in), options together, dividends and interest,
+  margin interest and fees, and what the holdings cannot account for, so the parts always add up
+  to the gain. **Shares come from the trades, prices from the custodian:** the shares are the
+  rebuild's daily reading (`perf.daily_position`, which `rebuild_account` writes for every day of
+  the record), so a delivery the custodian's snapshot shows a day late neither makes nor loses
+  money, and periods before an account was linked are explained too; the price is the custodian's
+  own on a day it recorded the holding (`perf.daily_holding`), else the rebuild's. An account whose
+  record is its holdings (no trades on file, such as a 401(k)) uses the custodian's shares. Only
+  accounts whose record covers both ends of the period are read (one joining mid-period brought
+  what it held, never a gain). Trades are read through `adjusted_trades` (today's tickers and
+  shares), and an assigned contract's part goes into the shares it delivered, so the line says what
+  the assignment came to. The answer is a lead ("Mostly XYZ.") and the parts of at least
+  `NAMED_SHARE` (a fifth) of the gain as `lines`, what pushed the same way first, each with its
+  amount and `why` ("fell 12%; 1,000 delivered by assignment at $5.00", "3 contracts expired").
+  **A flat period is not explained** (`worth_explaining`: under `FLAT_SHARE`, 0.25%, of its
+  opening value), and each period row says so (`PortalPeriod.explain`). Worked out on each
+  request, never stored: the day is the only stored grain, and a period's figures depend on the
+  accounts chosen. Code rules write the words; no model, no advice.
 - **A cash account earns only its income.** For an account whose kind is cash-like
   (`account_kind.CASH_LIKE`: cash, checking, savings and the owed kinds), `rebuild_account` counts every change in the day's balance, less its
   interest, dividends, fees and tax withheld (`_cash_account_income`), as money in or out. The

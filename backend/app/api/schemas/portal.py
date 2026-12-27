@@ -579,11 +579,12 @@ class PeriodDriver(BaseModel):
     kind: str  # holding | options | income | costs | untraced
     label: str
     amount: float
-    change_pct: Optional[float] = None  # a holding's price change, when it was not traded in the period
+    why: str = ""  # what happened: "fell 13%; bought 1,700 at $5.00", "3 contracts expired"
 
 
 class PeriodDrivers(BaseModel):
-    """What drove a period's gain or loss, in a sentence or two, and its parts."""
+    """What drove a period's gain or loss: a lead of a few words, the parts worth
+    naming (``lines``) and every part (``drivers``)."""
 
     period_start: date
     period_end: date
@@ -591,7 +592,8 @@ class PeriodDrivers(BaseModel):
     explain: bool  # False: a flat period, not explained
     available: bool  # False: the holdings are not recorded for these dates (``reason``)
     reason: Optional[str] = None
-    summary: Optional[str] = None
+    summary: Optional[str] = None  # the lead: "Mostly BULL."
+    lines: List[PeriodDriver]  # what pushed the same way first, then what pulled the other way
     drivers: List[PeriodDriver]
 
 

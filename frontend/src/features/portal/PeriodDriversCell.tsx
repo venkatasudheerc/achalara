@@ -2,9 +2,12 @@ import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import type { PortalScope } from '@/api/endpoints/portal'
 import { usePeriodDrivers } from '@/hooks/usePortal'
+import { formatSignedDollars } from '@/lib/formatters'
 
 /** How long the pointer rests on a figure before its summary is asked for. */
 const REST_MS = 300
+/** Room the summary needs below its figure, or it opens above. */
+const ROOM = 240
 
 /**
  * A period's Gain / loss figure. Where the period moved enough to be worth it (the row's
@@ -17,14 +20,19 @@ export function PeriodDriversCell({ text, explain, scope, start, end, tone }: {
 }) {
   const [open, setOpen] = useState(false)
   const [asked, setAsked] = useState(false)
-  const [place, setPlace] = useState<{ top: number; right: number } | null>(null)
+  const [place, setPlace] = useState<{ top?: number; bottom?: number; right: number } | null>(null)
   const button = useRef<HTMLButtonElement>(null)
   const timer = useRef<number>()
   const query = usePeriodDrivers(scope, start, end, asked)
 
   const placeUnder = () => {
     const rect = button.current?.getBoundingClientRect()
-    if (rect) setPlace({ top: rect.bottom + 6, right: Math.max(8, window.innerWidth - rect.right) })
+    if (!rect) return
+    const right = Math.max(8, window.innerWidth - rect.right)
+    // Below the figure where there is room for it, else above it.
+    setPlace(window.innerHeight - rect.bottom > ROOM
+      ? { top: rect.bottom + 6, right }
+      : { bottom: window.innerHeight - rect.top + 6, right })
   }
   const show = () => {
     placeUnder()
@@ -54,9 +62,26 @@ export function PeriodDriversCell({ text, explain, scope, start, end, tone }: {
   if (!explain) return <span className={tone}>{text}</span>
 
   const d = query.data
-  const words = query.isError
-    ? 'Could not say what drove it just now.'
-    : !d ? 'Looking at what moved it…' : d.summary ?? d.reason ?? 'Nothing to say about this period.'
+  const body = query.isError
+    ? <p>Could not say what drove it just now.</p>
+    : !d ? <p className="text-stone">Looking at what moved it…</p>
+    : !d.available || !d.lines.length ? <p>{d.summary ?? d.reason ?? 'Nothing to say about this period.'}</p>
+    : (
+      <div className="flex flex-col gap-[8px]">
+        {d.summary && <p className="font-semibold">{d.summary}</p>}
+        <ul className="flex flex-col gap-[6px]">
+          {d.lines.map((line) => (
+            <li key={line.label} className="flex flex-col">
+              <span className="flex justify-between gap-[12px]">
+                <span>{line.label}</span>
+                <span className={`font-mono tabular-nums ${line.amount < 0 ? 'text-loss' : 'text-gain'}`}>{formatSignedDollars(line.amount)}</span>
+              </span>
+              {line.why && <span className="text-[13px] text-stone">{line.why}</span>}
+            </li>
+          ))}
+        </ul>
+      </div>
+    )
 
   return (
     <>
@@ -69,9 +94,9 @@ export function PeriodDriversCell({ text, explain, scope, start, end, tone }: {
         {text}
       </button>
       {open && place && createPortal(
-        <div role="tooltip" style={{ top: place.top, right: place.right }}
+        <div role="tooltip" style={place}
           className="fixed z-50 w-[min(340px,calc(100vw-16px))] rounded-[12px] border border-line bg-surface p-[14px] text-left font-sans text-[14px] leading-relaxed text-summit-ink shadow-lg">
-          {words}
+          {body}
         </div>,
         document.body,
       )}

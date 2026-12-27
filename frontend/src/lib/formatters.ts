@@ -3,6 +3,12 @@ const MONTH_NAMES = [
   'Jul','Aug','Sep','Oct','Nov','Dec',
 ]
 
+/** Whole dollars with an explicit sign ("+$6,156", "−$800"), for a short list read at a glance. */
+export function formatSignedDollars(value: number): string {
+  const whole = Math.round(Math.abs(value)).toLocaleString('en-US')
+  return `${value < 0 ? '−' : '+'}$${whole}`
+}
+
 export function formatCurrency(value: number | null | undefined, code = 'USD'): string {
   if (value == null) return '—'
   return value.toLocaleString('en-US', {

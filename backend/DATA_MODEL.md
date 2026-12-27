@@ -21,6 +21,7 @@ invitation_requests                                (a visitor asking for an invi
 
 perf.daily_valuation  (per sleeve and per account, per day)     perf.daily_price
 perf.daily_holding    (per account, per security, per day)      perf.corporate_action
+perf.daily_position   (per sleeve, per security, per day; derived)
 ```
 
 - A **Strategy** is a firm-wide *definition* ("Growth", "Income") — reusable across accounts
@@ -454,6 +455,19 @@ kept here only, never in `perf.daily_price`. A record of fact,
 captured on the day and not recoverable afterwards; not a per-position performance history. A
 holding's sleeve is the one already holding its symbol, else the route for its security type,
 else the default sleeve.
+
+### `perf.daily_position`
+What the rebuild read an account as holding on each day of its record, holding by holding:
+`account_id` (CASCADE), `sleeve_id` (CASCADE), `as_of_date`, `symbol`, `quantity` (from the trades
+on file, read through `corporate_actions.adjusted_trades`, openings included; negative when short or
+written), `price` (what the rebuild valued it at that day, per share or per contract), `priced`
+(false when the day's close was missing and a price was carried); `UNIQUE(sleeve_id, as_of_date,
+symbol)`, indexed on `(account_id, as_of_date)`. **Derived, never fact:** `rebuild_account` deletes
+and writes every row of the account each time, as it does its rebuilt days, so it is filled by the
+next rebuild of each account (`python -m app.cli rebuild-performance`). Never mixed into
+`perf.daily_holding`, the custodian's own record. Read by what drove a period
+(`services/period_drivers.py`), which takes the shares from here and the price from
+`daily_holding` on a day the custodian recorded one.
 
 ### `index_bars` (public schema)
 Market reference data, so it sits in `public`: the `perf` schema is for client data.

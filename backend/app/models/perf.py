@@ -14,6 +14,7 @@ from sqlalchemy import (
     Date,
     DateTime,
     ForeignKey,
+    Index,
     Numeric,
     String,
     UniqueConstraint,
@@ -92,6 +93,38 @@ class DailyHolding(BaseModel):
         UniqueConstraint(
             "account_id", "as_of_date", "symbol", name="uq_daily_holding_account_day"
         ),
+        {"schema": SCHEMA},
+    )
+
+
+class DailyPosition(BaseModel):
+    """What the rebuild read an account as holding on one day, holding by holding.
+
+    Derived, never fact: the shares come from the trades on file (as
+    ``corporate_actions.adjusted_trades`` reads them, openings included) and the
+    price is the one the rebuild valued them at that day. ``rebuild_account``
+    deletes and writes every row of the account each time, like its rebuilt
+    days. It is not ``daily_holding`` (the custodian's own record) and is never
+    mixed into it. What drove a period reads it (``services/period_drivers.py``),
+    with the custodian's price on a day it recorded one.
+    """
+
+    __tablename__ = "daily_position"
+
+    id = Column(String(36), primary_key=True, default=_uuid)
+    account_id = Column(
+        String(36), ForeignKey("accounts.id", ondelete="CASCADE"), nullable=False
+    )
+    sleeve_id = Column(String(36), ForeignKey("sleeves.id", ondelete="CASCADE"), nullable=False)
+    as_of_date = Column(Date, nullable=False)
+    symbol = Column(String(50), nullable=False)
+    quantity = Column(Numeric(18, 8), nullable=False)  # negative for a short or a written option
+    price = Column(Numeric(15, 6), nullable=False)  # per share, or per contract for an option
+    priced = Column(Boolean, nullable=False, default=True)  # False: carried, no close that day
+
+    __table_args__ = (
+        UniqueConstraint("sleeve_id", "as_of_date", "symbol", name="uq_daily_position_sleeve_day"),
+        Index("ix_daily_position_account_day", "account_id", "as_of_date"),
         {"schema": SCHEMA},
     )
 
