@@ -43,8 +43,8 @@ What is built, what comes next, and what is deliberately deferred. Detailed rule
   property) with balances entered by hand, then linked through Plaid; money in and out; more
   rules as each kind arrives (mortgage, car loan, retirement limits), and an AI-written summary of the checked facts (never raw data).
   Plan, shown as "coming soon" in the new app, follows. Tax has who files together and the year
-  so far (sales and income as the custodians report them); losses to use with a wash-sale watch,
-  room left to contribute and the year-end pack are next.
+  so far (sales and income as the custodians report them) and losses you can use with a wash-sale
+  watch; room left to contribute and the year-end pack are next.
 - Deploy market data so its daily collection starts; then sectors on the Holdings page, daily
   prices for index members and chosen funds, and fundamentals.
 - Read splits and mergers from Plaid's rows once one is seen in real data (custodian files are read).

@@ -120,7 +120,7 @@ Request flow: **route → service → ORM model**. Routes are registered in `app
 | `/api/v1/trades`     | `trades`                                                |
 | `/api/v1/admin`      | `admin` (status, market-data status, ticker changes, rebuild-performance) and `invitations` (the requests' list) |
 | `/api/v1/auth`       | `auth` (sign-in, invite/reset links, users) and `/clients/{id}/account-access` |
-| `/api/v1/portal`     | `portal` (a client's accounts read together: accounts, overview, positions, trades, realised gains, performance; CSV; the client's own account groups; where the data comes from, `connections`) and `portal_tax` at `/api/v1/portal/tax` (who files together, the carried loss, the year so far) |
+| `/api/v1/portal`     | `portal` (a client's accounts read together: accounts, overview, positions, trades, realised gains, performance; CSV; the client's own account groups; where the data comes from, `connections`) and `portal_tax` at `/api/v1/portal/tax` (who files together, the carried loss, the year so far, losses you can use) |
 | `/api/v1`            | `performance` (periods by grain, statistics, account report)            |
 | `/api/v1/research`   | `research` (market insights from `md`, for every signed-in user; read-only) |
 
@@ -186,6 +186,7 @@ Request flow: **route → service → ORM model**. Routes are registered in `app
 | `app/services/account_tax.py`           | How an account is taxed (`taxable`, `deferred`, `tax_free`, none for a card or loan): Plaid's subtype, else the kind and name |
 | `app/services/tax_return_service.py`    | Who files one tax return together (confirmed by each person), the taxable accounts on it, the loss carried in |
 | `app/services/tax_year_service.py`      | The Tax page's "This year so far": the accounts on the return, sales and income as the custodians report them |
+| `app/services/tax_losses_service.py`    | The Tax page's "Losses you can use": holdings at a loss by term at today's prices, and the wash-sale watch |
 | `app/services/account_group_service.py` | A client's own named groups of accounts ("My groups")                                    |
 | `app/services/sharing_service.py`       | Owners, shares, hand-over to a minor, the Manage Access view                                   |
 | `tests/conftest.py`                     | Shared fixtures (DB session, `TestClient`)                                              |
@@ -408,6 +409,22 @@ Live tests must stay **read-only** and never loop a third-party API.
   `hidden`, a count only.
   **Facts only:** nothing works out tax, nets one account against another, applies the $3,000
   limit or uses the carried loss; the institution's 1099 is the final word.
+- **Losses you can use** (`GET /portal/tax/losses`, `services/tax_losses_service.py`), for this
+  year's return (`TaxReturnService.readable`): each holding of shares or a fund whose open lots
+  (`PortalService._matched`, the brokerage's cost `tax_unit`, wash-sale adjustments included) are
+  worth less today than they cost, at the Holdings view's price (live, else the custodian's), split
+  short and long by `held_from`; where the custodian states a different cost for the same shares
+  by more than a dollar, `custodian_cost` gives it and the page says both. Also the wash-sale
+  losses still carried (`_carried_losses`), holdings turning long-term in the next 90 days, and
+  **the watch**: sales the custodian still reports at a loss in the last 30 days, each with any
+  purchase of the same ticker since (`bought_since`), and holdings at a loss bought in the last 30
+  days (`bought_recently`, with the day a sale at a loss stops being read against it). Purchases
+  are read in the return's accounts **and the viewer's own retirement accounts in view** (a
+  purchase in an IRA washes a loss for good, and the sale's custodian never sees it); a spouse's
+  retirement account is read only where shared, and `spouse_retirement_not_read` says when one is
+  not. Same ticker only (funds following one index are not judged); options are counted, not
+  priced; an incomplete record is named and left out. Facts and dates only, never "sell" or
+  "buy".
 - Portal rows are built **per sleeve**, so each can name its account and strategy. Positions
   come from the custodian's latest recorded holdings (`perf.daily_holding`) where they exist,
   cost included (`avg_cost`; the trade history's average is the fallback when the custodian

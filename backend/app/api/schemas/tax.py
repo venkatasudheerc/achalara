@@ -130,3 +130,75 @@ class TaxYearSoFar(BaseModel):
     accounts: List[TaxYearAccount]
     left_out: int  # accounts on the return not added in: their record is incomplete
     hidden: int  # accounts on the return the viewer cannot see: a count only
+
+
+class TaxAccountRef(BaseModel):
+    account_id: str
+    account_name: str  # never a full account number
+    last_four: Optional[str] = None
+    owner: Optional[str] = None  # a first name, for an account that is not the viewer's own
+
+
+class TaxRecentBuy(TaxAccountRef):
+    symbol: str
+    date: date
+    quantity: float
+
+
+class TaxBoughtRecently(TaxRecentBuy):
+    until: date  # a sale at a loss up to this day is read against the purchase
+
+
+class TaxLossHolding(TaxAccountRef):
+    """A holding of shares or a fund at a loss today, as the custodian states its cost."""
+
+    symbol: str
+    quantity: float
+    price: float
+    price_source: Optional[str] = None  # live, or the custodian's last price
+    cost: float
+    value: float
+    loss: float  # zero or less
+    short_term_loss: float  # of lots held a year or less
+    long_term_loss: float
+    turns_long_term_on: Optional[date] = None  # the first short-term lot's day
+    # The custodian's own cost, only where it differs from the lots' by more than a dollar.
+    custodian_cost: Optional[float] = None
+    bought_recently: Optional[TaxBoughtRecently] = None
+
+
+class TaxTurning(TaxAccountRef):
+    symbol: str
+    date: date
+    loss: float  # the holding's gain or loss today (positive is a gain)
+
+
+class TaxLossSale(TaxAccountRef):
+    """A sale at a loss in the last 30 days that the custodian still reports."""
+
+    symbol: str
+    date: date
+    loss: float
+    until: date  # a purchase up to this day is read against it
+    bought_since: List[TaxRecentBuy]
+
+
+class TaxLeftOut(TaxAccountRef):
+    download_from: Optional[date] = None
+
+
+class TaxLosses(BaseModel):
+    """What the accounts on the viewer's return hold at a loss, the losses still
+    carried in shares, and the wash-sale watch. Facts and dates only."""
+
+    as_of: date
+    short_term_loss: float
+    long_term_loss: float
+    carried: float  # wash-sale losses still in the cost of shares held
+    holdings: List[TaxLossHolding]
+    turning_long_term: List[TaxTurning]
+    recent_loss_sales: List[TaxLossSale]
+    options_not_priced: int
+    left_out: List[TaxLeftOut]
+    hidden: int
+    spouse_retirement_not_read: bool

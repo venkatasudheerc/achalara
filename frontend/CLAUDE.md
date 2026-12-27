@@ -174,7 +174,17 @@ phone a bottom bar (Home, Plan, Tax, Research, More). `LandingPage` is an **acco
   are one line), notes (an incomplete account named and not added in, accounts not shared with
   the viewer as a count, index options with no year-end price, dividends stored before their kind
   was kept), "They are not tax owed", and a link to the Cost basis tab. No estimate, no netting
-  across accounts, no advice wording. The first section is **Your return for <year>** (`home/TaxFiling.tsx`, `useTaxYear` /
+  across accounts, no advice wording. Under both, for this year only, **Losses you can use**
+  (`home/TaxLosses.tsx`, `useTaxLosses`, `/portal/tax/losses`): one sentence (how many holdings are
+  worth how much less than they cost, short- and long-term), the 8 largest with "Show all N" (each
+  with its account, shares, price, cost, the split by term, and "The custodian states its cost as
+  $X; the lots here add up to $Y" where they differ), the wash-sale losses already carried, **Dates
+  to know** (a recent sale at a loss and the day a purchase stops being read against it, a purchase
+  since in another account, "The custodian of the sale does not see a purchase in another account;
+  the rule counts it", a recent purchase of a holding at a loss, shares turning long-term), notes
+  (an incomplete account, a spouse's retirement account not shared, options not priced, same ticker
+  only) and "It is not advice on what to sell or buy". Accounts are named through
+  `home/taxNames.ts` (`useTaxAccountLabel`). The first section is **Your return for <year>** (`home/TaxFiling.tsx`, `useTaxYear` /
   `useTaxChanges` in `hooks/useTax.ts`, `/portal/tax/*`; the page's year): "Do you and <spouse>
   file one return for <year>?" with **Yes, ask <spouse> to confirm**, then "Waiting for <spouse>
   to confirm" (Take back the request), or for the spouse "<Name> asked to file one return with

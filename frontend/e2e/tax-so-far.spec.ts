@@ -1,4 +1,4 @@
-import { test, expect, signedIn, soFar, BROKERAGE, NO_INCOME, NO_SALES } from './api'
+import { test, expect, signedIn, soFar, losses, BROKERAGE, NO_INCOME, NO_SALES } from './api'
 import type { TaxYearResponse } from '../src/api/types'
 
 // "This year so far": the accounts on the viewer's return, as the custodians report them.
@@ -18,6 +18,7 @@ const income = { ...NO_INCOME, qualified_dividends: 60, dividends_unsplit: 15, i
 
 test('the year so far says what is on record, as the institutions report it', async ({ page, api }) => {
   signedIn(api)
+    .on('GET /api/v1/portal/tax/losses', losses())
     .on('GET /api/v1/portal/tax/returns', alone)
     .on('GET /api/v1/portal/tax/so-far', soFar({
       sales, income,
@@ -38,6 +39,7 @@ test('the year so far says what is on record, as the institutions report it', as
 
 test('an incomplete account is named and left out of the totals', async ({ page, api }) => {
   signedIn(api)
+    .on('GET /api/v1/portal/tax/losses', losses())
     .on('GET /api/v1/portal/tax/returns', alone)
     .on('GET /api/v1/portal/tax/so-far', soFar({
       left_out: 1, hidden: 1,
@@ -60,6 +62,7 @@ test('on a joint return each sees the other\'s accounts, named as theirs', async
   }
   const samSales = { ...NO_SALES, count: 2, short_term: 300 }
   signedIn(api)
+    .on('GET /api/v1/portal/tax/losses', losses())
     .on('GET /api/v1/portal/tax/returns', joint)
     .on('GET /api/v1/portal/tax/so-far', soFar({
       sales: { ...NO_SALES, count: 5, short_term: 180, long_term: 850, disallowed_loss: 40 }, income,

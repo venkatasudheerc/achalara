@@ -4,10 +4,11 @@ import { QueryState } from '@/components/QueryState'
 import { useTaxSoFar } from '@/hooks/useTax'
 import { usePreviewClient } from '@/hooks/usePortal'
 import type { TaxYearAccount, TaxYearIncome, TaxYearSoFar } from '@/api/types'
-import { formatCurrency, formatDate, shortAccountName } from '@/lib/formatters'
+import { formatCurrency, formatDate } from '@/lib/formatters'
 import { Segmented } from '@/features/research/ui'
-import { useAccountName } from '@/features/portal/ui'
 import { TaxFiling } from './TaxFiling'
+import { TaxLossesSection } from './TaxLosses'
+import { type TaxAccountName, useTaxAccountLabel } from './taxNames'
 
 type Which = 'this' | 'last'
 
@@ -37,6 +38,8 @@ export function TaxPage() {
         <TaxFiling year={year} />
         <SoFar year={year} />
       </div>
+      {/* What can still be used is about today, so only this year has it. */}
+      {which === 'this' && <TaxLossesSection />}
     </main>
   )
 }
@@ -88,17 +91,7 @@ function answer(d: TaxYearSoFar): string {
 
 function SoFarBody({ data }: { data: TaxYearSoFar }) {
   const preview = usePreviewClient()
-  const named = useAccountName()
-  // A spouse's account on a joint return may not be in the viewer's own list: the
-  // answer names it, with its owner's first name unless the name already holds it.
-  const byId = new Map(data.accounts.map((a) => [a.account_id, a]))
-  const name = (id: string, fallback: string) => {
-    const a = byId.get(id)
-    if (!a?.owner) return named(id, a?.account_name ?? fallback)
-    const short = shortAccountName(a.account_name)
-    const label = short.toLowerCase().includes(a.owner.toLowerCase()) ? short : `${a.owner}'s ${short}`
-    return a.last_four ? `${label} ··${a.last_four}` : label
-  }
+  const label = useTaxAccountLabel()
   const s = data.sales
   const i = data.income
   // Each line as it appears on a 1099. Sales always; the rest only when there is something.
@@ -152,10 +145,10 @@ function SoFarBody({ data }: { data: TaxYearSoFar }) {
         </tbody>
       </table>
 
-      {counted.length > 1 && <ByAccount rows={counted.filter(hasAny)} quiet={counted.filter((a) => !hasAny(a)).length} year={data.tax_year} name={name} />}
+      {counted.length > 1 && <ByAccount rows={counted.filter(hasAny)} quiet={counted.filter((a) => !hasAny(a)).length} year={data.tax_year} label={label} />}
 
-      <Notes data={data} leftOut={leftOut.map((a) => ({ name: name(a.account_id, 'An account'), from: a.download_from }))}
-        provisional={provisional.map((a) => name(a.account_id, 'An account'))} />
+      <Notes data={data} leftOut={leftOut.map((a) => ({ name: label(a), from: a.download_from }))}
+        provisional={provisional.map((a) => label(a))} />
 
       <div className="flex flex-col gap-[10px] text-[14px] text-stone leading-relaxed">
         <p>
@@ -175,8 +168,8 @@ const BY_ACCOUNT = ['Short-term', 'Long-term', 'Dividends and interest'] as cons
 const hasAny = (a: TaxYearAccount) => a.sales.count > 0 || incomeIn(a.income) !== 0
 
 /** Each counted account's figures: a table on a laptop, a short block each on a phone. */
-function ByAccount({ rows, quiet, year, name }: {
-  rows: TaxYearAccount[]; quiet: number; year: number; name: (id: string, fallback: string) => string
+function ByAccount({ rows, quiet, year, label }: {
+  rows: TaxYearAccount[]; quiet: number; year: number; label: (a: TaxAccountName) => string
 }) {
   const figures = (a: TaxYearAccount): [string, number][] =>
     [a.sales.short_term, a.sales.long_term, incomeIn(a.income)].map((v, n) => [BY_ACCOUNT[n], v])
@@ -196,7 +189,7 @@ function ByAccount({ rows, quiet, year, name }: {
         <tbody>
           {rows.map((a) => (
             <tr key={a.account_id} className="border-t border-line">
-              <th scope="row" className="text-left font-normal py-[8px] pr-[8px]">{name(a.account_id, 'An account')}</th>
+              <th scope="row" className="text-left font-normal py-[8px] pr-[8px]">{label(a)}</th>
               {figures(a).map(([label, value]) => <td key={label} className="text-right py-[8px] pl-[16px]">{signed(value, result(label))}</td>)}
             </tr>
           ))}
@@ -205,7 +198,7 @@ function ByAccount({ rows, quiet, year, name }: {
       <ul className="md:hidden flex flex-col">
         {rows.map((a) => (
           <li key={a.account_id} className="border-t border-line py-[10px] flex flex-col gap-[4px]">
-            <span className="text-[15px]">{name(a.account_id, 'An account')}</span>
+            <span className="text-[15px]">{label(a)}</span>
             {figures(a).map(([label, value]) => (
               <span key={label} className="flex justify-between text-[14px]"><span className="text-stone">{label}</span>{signed(value, result(label))}</span>
             ))}
