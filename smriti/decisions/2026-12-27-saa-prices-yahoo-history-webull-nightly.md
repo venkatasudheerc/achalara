@@ -6,8 +6,8 @@ Decided by: the project owner, 2026-12-27
 ## Decision
 
 The engine's fund prices are Webull's adjusted closes wherever Webull has them, and Yahoo's
-adjusted closes before that, loaded once and kept in `md.source_file`. Yahoo's prices get their own
-`md` table; a view joins the two, scaling Yahoo's to meet Webull's on the first day both have.
+adjusted closes before that, loaded once by the engine, with each download kept. Yahoo's prices
+are a table in the `saa` schema; a view there joins them with `md`'s fund closes, scaling Yahoo's to meet Webull's on the first day both have.
 
 A fund is joined only if both checks pass, else it keeps only Webull's years and is listed for a
 look:

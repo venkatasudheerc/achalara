@@ -7,8 +7,9 @@ Decided by: the project owner, 2026-12-27
 
 Nothing in the engine runs all the time. A full run (freeze the inputs, compute the candidates,
 run the agents, write the proposal) starts, runs and exits, quarterly and by hand, in production,
-in the quiet hours of the night. Its feeds (macro series, the two added funds) are nightly steps of
-`md-worker`, and the older price history is loaded once.
+in the quiet hours of the night. Its own feeds (the macro series) are fetched by a short nightly run of the
+engine, the older price history is loaded once, and both are kept in the `saa` schema
+(`2026-12-27-saa-tables-live-in-the-saa-schema.md`). Webull's nightly prices stay with `md-worker`.
 
 How it is started is settled in its own pull request. The starting point: a one-off container
 started by a cron line on the server, as the backup is, never by the backend's scheduler; a hard
