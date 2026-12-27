@@ -682,6 +682,19 @@ history of their own (`migrations_md/`, `alembic -n md upgrade head`), with the 
 
 Built so far: index membership, identifiers, sector and industry; prices and fundamentals follow.
 
+**Views for the portfolio engine** (migration `d4a7c2e9f1b3`), the only part of `md` the engine's
+login may read; each comment starts "For the portfolio engine":
+
+- `md.fund_close`: `symbol`, `price_date`, `adj_close` (splits and dividends, a total return),
+  `currency`, `tracked` (false once a fund stops being tracked). Tracked funds only, never the
+  other securities, whose list holds symbols clients own.
+- `md.index_close`: `symbol` (without `^`), `price_date`, `close` (a price return), `source`.
+
+They are the engine's contract: Postgres refuses to drop or retype a column a view uses, so a change
+that would break the engine fails in `md`'s migration. The migration grants them to
+`SAA_ENGINE_USER` when that login exists, and `saa/sql/create_login.sql` grants every view so
+marked, so either may come first.
+
 | Table | Kind | One row per | Notes |
 |---|---|---|---|
 | `md.market` | current | market where a ticker means one thing | `code` (`US` for all American exchanges; a MIC abroad), `name`, `country`, `currency`, `timezone`, `mic`. Only `US` is on file; every feed is American |

@@ -1068,6 +1068,12 @@ separate from client data in `public` and `perf`. Plan, design, operation and li
 - **Nothing in `perf` reads `md`, now or later**; returns and valuations are untouched by market
   data. The app keeps its own prices in `perf.daily_price` and `md` will hold its own. Neither
   reads the other, and the two are never mixed in one calculation.
+- **The portfolio engine reads `md` only through views made for it** (`md.fund_close`,
+  `md.index_close`; `DATA_MODEL.md` § "The `md` schema"), as its own login, never `md_reader`,
+  which can read `md.security` and so the symbols clients hold. Such a view's comment starts
+  "For the portfolio engine", which is how its login script grants it; changing one of its
+  columns changes the engine's contract. A view over all securities (such as `day_return`)
+  is never marked.
 - **Keep `md` able to run on another machine.** No foreign keys or SQL joins between `md` and
   `public` or `perf`. Outside the package, import only `app.md.read` and `app.md.schedule` (the CLI
   is the exception); inside it, only `app.md` and `app.utils`. `worker.py` alone also opens the app's database, to hand

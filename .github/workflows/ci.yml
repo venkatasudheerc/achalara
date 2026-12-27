@@ -93,6 +93,20 @@ jobs:
         run: alembic -n md downgrade base
       - name: Market data, upgrade again
         run: alembic -n md upgrade head
+      # The portfolio engine reads md only through views marked for it. Its login is
+      # made here after md's migrations (the login script grants the views), then
+      # md's migration runs again with the login already there (it grants them).
+      - name: The engine's login reads md's views, never its tables
+        env:
+          ADMIN_URL: postgresql://postgres:postgres@localhost:5432/pms_ci
+          ENGINE_URL: postgresql://saa_engine:ci_only@localhost:5432/pms_ci
+        run: |
+          psql "$ADMIN_URL" -q -v engine=saa_engine -v pw=ci_only -v db=pms_ci -f ../saa/sql/create_login.sql
+          reads() { psql "$ENGINE_URL" -v ON_ERROR_STOP=1 -At -c "select count(*) from md.fund_close" -c "select count(*) from md.index_close"; }
+          refused() { ! psql "$ENGINE_URL" -v ON_ERROR_STOP=1 -c "select 1 from md.security limit 1" 2>/dev/null; }
+          reads && refused
+          alembic -n md downgrade a9d2c6e4b1f7 && alembic -n md upgrade head
+          reads && refused
 
   saa:
     name: Portfolio engine on Postgres

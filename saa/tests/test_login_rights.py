@@ -58,3 +58,30 @@ def test_status_fails_when_client_data_is_readable(admin, engine_login, probes):
     finally:
         with admin.begin() as conn:
             conn.execute(text(f"revoke select on public.saa_probe from {login}"))
+
+
+def test_reads_only_views_marked_for_it(admin, engine_login, probes):
+    with engine_login.connect() as conn:
+        login = conn.execute(text("select current_user")).scalar_one()
+    with admin.begin() as conn:
+        conn.execute(text("create view md.saa_probe_view as select figure from md.saa_probe"))
+        conn.execute(text("comment on view md.saa_probe_view is 'For the portfolio engine: a probe'"))
+        conn.execute(text(f"grant usage on schema md to {login}"))
+        conn.execute(text(f"grant select on md.saa_probe_view to {login}"))
+    try:
+        with engine_login.connect() as conn:
+            assert conn.execute(text("select figure from md.saa_probe_view")).scalar_one() == 1
+            status = check(conn)
+        assert status.ok
+        assert status.engine_views == ["md.saa_probe_view"]
+        with admin.begin() as conn:
+            conn.execute(text(f"grant select on md.saa_probe to {login}"))
+        with engine_login.connect() as conn:
+            status = check(conn)
+        assert not status.ok
+        assert status.readable_md_other == ["md.saa_probe"]
+    finally:
+        with admin.begin() as conn:
+            conn.execute(text("drop view if exists md.saa_probe_view"))
+            conn.execute(text(f"revoke all on md.saa_probe from {login}"))
+            conn.execute(text(f"revoke usage on schema md from {login}"))

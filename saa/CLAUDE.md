@@ -14,7 +14,9 @@ schema, login, migrations, container and CI); no tables or calculations yet.
   login makes this a fact, not a promise: it has no rights there, and `python -m saa status` fails
   if it ever does.
 - **Write only to the `saa` schema,** through the engine's own migrations. Market facts (prices,
-  macro series) are not kept here but once, in `md`, read through `md` views.
+  macro series) are not kept here but once, in `md`, read through `md` views marked for the engine
+  (`md.fund_close`, `md.index_close`), never `md`'s tables. `status` fails if the login can read
+  anything else in `md`.
 - **Everything is keyed by a policy and its version,** never by a person.
 - **Achalara must work without the engine.** Nothing in `backend/` or `frontend/` may fail because
   the engine is stopped, missing or wrong. The backend never runs the engine's migrations.

@@ -13,6 +13,10 @@ from saa.base import SCHEMA
 
 # Where client data lives. The engine must never read a table here.
 CLIENT_SCHEMAS = ("public", "perf")
+# The start of the comment on every md view made for the engine (md's migration
+# d4a7c2e9f1b3). Anything else in md, such as its list of securities, which
+# holds symbols clients own, must stay out of reach.
+ENGINE_MARK = "For the portfolio engine"
 
 
 @dataclass
@@ -22,12 +26,17 @@ class Status:
     can_create_in_saa: bool
     migration: Optional[str]
     readable_client_tables: List[str] = field(default_factory=list)
-    readable_md_relations: int = 0
-    md_relations: int = 0
+    engine_views: List[str] = field(default_factory=list)
+    readable_md_other: List[str] = field(default_factory=list)
 
     @property
     def ok(self) -> bool:
-        return self.owns_saa and self.can_create_in_saa and not self.readable_client_tables
+        return (
+            self.owns_saa
+            and self.can_create_in_saa
+            and not self.readable_client_tables
+            and not self.readable_md_other
+        )
 
     def lines(self) -> List[str]:
         out = [f"Signed in as {self.login}."]
@@ -47,9 +56,15 @@ class Status:
             )
         else:
             out.append("Reads nothing in public or perf.")
-        out.append(
-            f"Market data: {self.readable_md_relations} of {self.md_relations} tables and views readable."
-        )
+        if self.readable_md_other:
+            out.append(
+                f"REFUSED: it can read {len(self.readable_md_other)} market data table(s) not made "
+                "for it: " + ", ".join(self.readable_md_other[:5])
+            )
+        if self.engine_views:
+            out.append("Market data: reads " + ", ".join(self.engine_views) + ".")
+        else:
+            out.append("Market data: no views readable yet.")
         return out
 
 
@@ -78,14 +93,17 @@ def check(conn: Connection) -> Status:
     md = conn.execute(
         text(
             """
-            select count(*),
-                   count(*) filter (where has_schema_privilege(n.oid, 'USAGE')
-                                      and has_table_privilege(c.oid, 'SELECT'))
+            select n.nspname || '.' || c.relname,
+                   coalesce(obj_description(c.oid, 'pg_class'), '') like :mark || '%'
             from pg_class c join pg_namespace n on n.oid = c.relnamespace
             where n.nspname = 'md' and c.relkind in ('r', 'v', 'm', 'p')
+              and has_schema_privilege(n.oid, 'USAGE')
+              and has_table_privilege(c.oid, 'SELECT')
+            order by 1
             """
-        )
-    ).one()
+        ),
+        {"mark": ENGINE_MARK},
+    ).all()
     migration = None
     if owner:
         exists = conn.execute(text("select to_regclass('saa.alembic_version')")).scalar()
@@ -97,6 +115,6 @@ def check(conn: Connection) -> Status:
         can_create_in_saa=bool(can_create),
         migration=migration,
         readable_client_tables=list(readable),
-        md_relations=md[0],
-        readable_md_relations=md[1],
+        engine_views=[name for name, marked in md if marked],
+        readable_md_other=[name for name, marked in md if not marked],
     )

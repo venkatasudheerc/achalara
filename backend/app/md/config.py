@@ -27,6 +27,9 @@ class MdSettings(BaseSettings):
     # The read-only login's name, for the grants migration (create-md-reader.sh
     # and docker-compose.yml read the same setting).
     md_reader_user: str = "md_reader"
+    # The portfolio engine's login, for the grants on the views it reads
+    # (saa/sql/create_login.sql and docker-compose.yml read the same setting).
+    saa_engine_user: str = "saa_engine"
     database_url: str = ""
     log_level: str = "INFO"
     webull_app_key: str = ""

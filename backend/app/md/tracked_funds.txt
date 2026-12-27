@@ -4,6 +4,9 @@
 #   python -m app.cli md-track-fund --file app/md/tracked_funds.txt --apply  (adds what Webull lists as ETFs)
 # Removing a line does not stop tracking; use: md-track-fund --symbol XYZ --remove
 # Kept to large, widely held funds on purpose: every tracked fund is collected every night.
+# The portfolio engine (saa/) relies on 18 of these, one per asset class: SPY IWM IWD IWF EFA EEM
+# SHY IEF TLT LQD HYG BWX PICB EMB VNQ GLD DBC BIL (and AGG for its 60/40 comparison). Removing one
+# stops its prices, and the engine then refuses to freeze a run.
 
 # -- tracked since market data began ---------------------------------------
 SPY   benchmark      # S&P 500
@@ -117,6 +120,8 @@ JNK   bond           # high-yield corporates
 MUB   bond           # municipal bonds
 MBB   bond           # mortgage-backed bonds
 EMB   bond           # emerging-market bonds
+BWX   bond           # international government bonds (unhedged)
+PICB  bond           # international corporate bonds (unhedged)
 
 # -- sectors and industries, beyond the Select Sector funds ------------------
 VGT   sector         # information technology

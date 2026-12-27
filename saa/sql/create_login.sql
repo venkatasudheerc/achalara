@@ -6,8 +6,9 @@
 -- --no-owner hands the saa schema's tables to the database's owner).
 --
 -- The login owns saa and may do anything there. It gets nothing in public or
--- perf, where client data lives, and in md only what md's own migrations grant
--- it later (its views). It cannot create schemas, databases or roles.
+-- perf, where client data lives, and in md only the views marked for it (each
+-- such view's comment starts "For the portfolio engine"; md's migration grants
+-- them too, so either can come first). It cannot create schemas, databases or roles.
 \set ON_ERROR_STOP on
 
 SELECT format(
@@ -34,3 +35,11 @@ FROM pg_class s JOIN pg_namespace n ON n.oid = s.relnamespace
 WHERE n.nspname = 'saa' AND s.relkind = 'S'
   AND pg_get_userbyid(s.relowner) <> :'engine'
   AND NOT EXISTS (SELECT 1 FROM pg_depend d WHERE d.objid = s.oid AND d.deptype IN ('a', 'i')) \gexec
+
+-- Market data: only the views marked for the engine, never md's tables.
+SELECT format('GRANT USAGE ON SCHEMA md TO %I', :'engine')
+WHERE to_regnamespace('md') IS NOT NULL \gexec
+SELECT format('GRANT SELECT ON md.%I TO %I', c.relname, :'engine')
+FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+WHERE n.nspname = 'md' AND c.relkind IN ('v', 'm')
+  AND obj_description(c.oid, 'pg_class') LIKE 'For the portfolio engine%' \gexec
