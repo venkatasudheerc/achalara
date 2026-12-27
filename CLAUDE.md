@@ -112,3 +112,11 @@ This hierarchy must be reflected consistently in both the backend API routes and
   merged, so it is not merged without them.
 - One concern per branch. Run the full backend suite (and `npm run build` for frontend changes)
   on the branch as it will merge, then scan for private data before pushing (`update-docs` § 4).
+- **Nothing private reaches GitHub, in any text.** The repository is public, and so are commit
+  messages, pull request titles and descriptions, and review and issue comments; a description's
+  edit history keeps what was taken out. None of them may hold a client's data or production's:
+  no name, account number or last four, ticker held, share count, price, balance, dollar figure
+  or trade date. Describe a check by what it showed ("agree holding by holding, to the cent"),
+  never by its figures, and write examples with invented tickers (`XYZ`) and round numbers, even
+  when a real case prompted the change. Read every message and body once for this before
+  `git commit`, `gh pr create`, `gh pr edit` or `gh pr comment` (`update-docs` § 4).

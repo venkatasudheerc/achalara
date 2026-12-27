@@ -63,7 +63,11 @@ limits, user-visible screens.
 
 ## 4. Nothing private (the repository is public)
 
-Before saving any doc:
+This holds for every text that reaches GitHub, not only files: **commit messages, pull request
+titles and descriptions, and review and issue comments** are public too, and a description's edit
+history keeps what was taken out of it, so a figure written there cannot really be taken back.
+
+Before saving any doc, and before any commit or pull request text:
 
 - **Invent every example.** Use tickers like `XYZ` and `AAA`, and round invented figures. Never
   use a real client's name, account number or last four, holdings, trades, quantities, prices,
@@ -85,6 +89,14 @@ git diff -U0 -- '*.md' '*.yaml' '*.example' | grep -nEi '@[a-z0-9-]+\.[a-z]{2,}|
 
 Look at every hit. Expected ones are `example.com`/`example.invalid` addresses and placeholder
 names in `.env.example`.
+
+No scan can tell a real share count or a ticker the family holds from an invented one, so read the
+text yourself as well: every changed doc, the commit message, and the pull request body before
+`gh pr create` (or `gh pr edit`, `gh pr comment`). Take out anything that came from real data in
+the conversation: a ticker held, a share count, a price, a balance, a dollar figure, a trade's date,
+an account's name or last four, a person's name. Say what a check on real data showed, not its
+figures: "the lots of one account agree with the custodian, holding by holding, to the cent", not
+how many shares or lots.
 
 ## 5. Verify and report
 
