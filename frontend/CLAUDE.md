@@ -163,9 +163,19 @@ phone a bottom bar (Home, Plan, Tax, Research, More). `LandingPage` is an **acco
   Holdings, Transactions, Performance and Cost basis are the portal's own pages, rendered inside
   `HomeSelection` (`portal/ui.tsx`), which narrows their account filter to the selection and
   hides their page titles. Views that cannot apply (Holdings for a cash account) are hidden.
-- Plan and Tax are "coming soon" pages; Research is `ResearchPage` as built. The Tax page's
-  first real section is **Your return for <year>** (`home/TaxFiling.tsx`, `useTaxYear` /
-  `useTaxChanges` in `hooks/useTax.ts`, `/portal/tax/*`; this year or last): "Do you and <spouse>
+- Plan is a "coming soon" page; Research is `ResearchPage` as built. **Tax** (`home/TaxPage.tsx`)
+  chooses a year at the top (this year or last, `Segmented`) for both its sections. **<year> so
+  far** (`useTaxSoFar`, `/portal/tax/so-far`) opens with one sentence of what is on record (how
+  many sales, the short- and long-term result, what came in as dividends and interest), then each
+  line as the institutions will report it (sales always, the rest only when there is something:
+  wash-sale losses not allowed, qualified, ordinary and not-yet-split dividends, capital-gain
+  distributions, interest, other income, return of capital as not income, tax withheld, margin
+  interest paid), by account (a table on a laptop, a block each on a phone; accounts with nothing
+  are one line), notes (an incomplete account named and not added in, accounts not shared with
+  the viewer as a count, index options with no year-end price, dividends stored before their kind
+  was kept), "They are not tax owed", and a link to the Cost basis tab. No estimate, no netting
+  across accounts, no advice wording. The first section is **Your return for <year>** (`home/TaxFiling.tsx`, `useTaxYear` /
+  `useTaxChanges` in `hooks/useTax.ts`, `/portal/tax/*`; the page's year): "Do you and <spouse>
   file one return for <year>?" with **Yes, ask <spouse> to confirm**, then "Waiting for <spouse>
   to confirm" (Take back the request), or for the spouse "<Name> asked to file one return with
   you" with **We file one return for <year>** and "No, we file separately", and once both have
@@ -483,7 +493,7 @@ Copy `.env.example` to `.env`. Required var: `VITE_API_BASE_URL=http://localhost
 
 ## Nothing "coming soon"
 
-A page that does nothing yet is not shown: the Portfolio, Risk and Grow stubs are retired. Record a gap in `../docs/OPEN_ITEMS.md` (local) instead. (The new app's Plan and Tax pages are the one exception, by the one-app design.)
+A page that does nothing yet is not shown: the Portfolio, Risk and Grow stubs are retired. Record a gap in `../docs/OPEN_ITEMS.md` (local) instead. (The new app's Plan page is the one exception, by the one-app design.)
 
 ## What "Done" Looks Like
 

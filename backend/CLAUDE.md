@@ -120,7 +120,7 @@ Request flow: **route → service → ORM model**. Routes are registered in `app
 | `/api/v1/trades`     | `trades`                                                |
 | `/api/v1/admin`      | `admin` (status, market-data status, ticker changes, rebuild-performance) and `invitations` (the requests' list) |
 | `/api/v1/auth`       | `auth` (sign-in, invite/reset links, users) and `/clients/{id}/account-access` |
-| `/api/v1/portal`     | `portal` (a client's accounts read together: accounts, overview, positions, trades, realised gains, performance; CSV; the client's own account groups; where the data comes from, `connections`) and `portal_tax` at `/api/v1/portal/tax` (who files together, the carried loss) |
+| `/api/v1/portal`     | `portal` (a client's accounts read together: accounts, overview, positions, trades, realised gains, performance; CSV; the client's own account groups; where the data comes from, `connections`) and `portal_tax` at `/api/v1/portal/tax` (who files together, the carried loss, the year so far) |
 | `/api/v1`            | `performance` (periods by grain, statistics, account report)            |
 | `/api/v1/research`   | `research` (market insights from `md`, for every signed-in user; read-only) |
 
@@ -185,6 +185,7 @@ Request flow: **route → service → ORM model**. Routes are registered in `app
 | `app/services/account_kind.py`          | An account's kind (taxable, retirement, kids, cash), read from the brokerage's account name |
 | `app/services/account_tax.py`           | How an account is taxed (`taxable`, `deferred`, `tax_free`, none for a card or loan): Plaid's subtype, else the kind and name |
 | `app/services/tax_return_service.py`    | Who files one tax return together (confirmed by each person), the taxable accounts on it, the loss carried in |
+| `app/services/tax_year_service.py`      | The Tax page's "This year so far": the accounts on the return, sales and income as the custodians report them |
 | `app/services/account_group_service.py` | A client's own named groups of accounts ("My groups")                                    |
 | `app/services/sharing_service.py`       | Owners, shares, hand-over to a minor, the Manage Access view                                   |
 | `tests/conftest.py`                     | Shared fixtures (DB session, `TestClient`)                                              |
@@ -386,6 +387,19 @@ Live tests must stay **read-only** and never loop a third-party API.
   from the prior return, for the joint return in force (any member) or the viewer's own;
   `carryover` null is "not entered", never zero and never worked out. The spouse learns of a
   proposal from the same answer (`waiting_for_you`); no email or nudge.
+- **The year so far** (`GET /portal/tax/so-far?year=`, `services/tax_year_service.py`) reads
+  exactly `accounts_on_return`'s accounts, through a `PortalService` narrowed to them: sales closed
+  in the year from `PortalService.realized` per account, the brokerage's reading (short and long
+  term, disallowed wash-sale losses, proceeds and cost, index options with no year-end price
+  counted as `unmarked`), and cash rows by `cash_activities.tax_kind` (qualified, ordinary and
+  unsplit dividends, capital-gain distributions, interest, other income; return of capital kept
+  apart as not income; tax withheld and margin interest paid). A row stored before its kind was
+  kept is read by its type alone (a dividend as unsplit) and counted (`kind_not_recorded`). An
+  account whose record is **incomplete is listed and left out of the totals** (`counted`, with
+  `download_from`), since a missing transaction could be a sale or a dividend; a provisional one
+  is counted and says so. Accounts on the return the viewer cannot see are `hidden`, a count only.
+  **Facts only:** nothing works out tax, nets one account against another, applies the $3,000
+  limit or uses the carried loss; the institution's 1099 is the final word.
 - Portal rows are built **per sleeve**, so each can name its account and strategy. Positions
   come from the custodian's latest recorded holdings (`perf.daily_holding`) where they exist,
   cost included (`avg_cost`; the trade history's average is the fallback when the custodian

@@ -6,7 +6,7 @@ import { SkeletonCard } from '@/components/Skeleton'
 import { LoginPage } from '@/features/auth/LoginPage'
 import { RequireAuth } from '@/features/auth/RequireAuth'
 import { HomeShell, MorePage } from '@/features/home/HomeShell'
-import { PlanPage, TaxPage } from '@/features/home/ComingSoonPage'
+import { PlanPage } from '@/features/home/ComingSoonPage'
 
 /**
  * A page fetched when it is first opened, so signing in does not download every
@@ -28,6 +28,7 @@ function page<P extends Record<string, any>>(load: () => Promise<ComponentType<P
   }
 }
 
+const TaxPage = page(() => import('@/features/home/TaxPage').then((m) => m.TaxPage))
 const PerformancePage = page(() => import('@/features/performance/PerformancePage').then((m) => m.PerformancePage))
 const ClientsPage = page(() => import('@/features/clients/ClientsPage').then((m) => m.ClientsPage))
 const ClientDetailPage = page(() => import('@/features/clients/ClientDetailPage').then((m) => m.ClientDetailPage))

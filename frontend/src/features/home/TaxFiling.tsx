@@ -14,23 +14,11 @@ const secondary = `${button} border border-line text-summit-ink`
  * Nothing is combined until each person confirms with their own sign-in; a staff preview
  * shows the same answer with no buttons, since the server refuses consent given for someone.
  */
-export function TaxFiling() {
-  const thisYear = new Date().getFullYear()
-  const [year, setYear] = useState(thisYear)
+export function TaxFiling({ year }: { year: number }) {
   const query = useTaxYear(year)
   return (
     <section aria-labelledby="tax-return" className="border border-line rounded-[20px] p-[24px] flex flex-col gap-[20px]">
-      <div className="flex items-center justify-between gap-[12px] flex-wrap">
-        <h2 id="tax-return" className="font-display text-[20px]">Your return for {year}</h2>
-        <label className="flex items-center gap-[8px] text-[14px] text-stone">
-          Tax year
-          <select value={year} onChange={(e) => setYear(Number(e.target.value))}
-            className="h-[36px] px-[10px] rounded-[10px] border border-line bg-surface text-summit-ink text-[14px]">
-            <option value={thisYear}>{thisYear}</option>
-            <option value={thisYear - 1}>{thisYear - 1}</option>
-          </select>
-        </label>
-      </div>
+      <h2 id="tax-return" className="font-display text-[20px]">Your return for {year}</h2>
       <QueryState query={query} error="Could not load your return.">
         {query.data && <YearBody data={query.data} />}
       </QueryState>

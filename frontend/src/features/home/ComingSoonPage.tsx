@@ -1,7 +1,6 @@
 import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { usePreviewClient } from '@/hooks/usePortal'
-import { TaxFiling } from './TaxFiling'
 
 interface Props {
   title: string; lead: string; items: [string, string][]; meanwhile: string
@@ -57,21 +56,5 @@ export function PlanPage() {
         ['Safety net', 'Months of spending your cash covers, and the policies and papers worth having in order.'],
       ]}
       meanwhile="Your accounts, their balances and the past year's results are all on the home page." />
-  )
-}
-
-export function TaxPage() {
-  return (
-    <ComingSoon title="Tax"
-      lead="One place for what this year will mean at tax time, and for what to hand your accountant."
-      items={[
-        ['This year so far', 'Gains and losses from sales, dividends and interest, as they stand today.'],
-        ['Losses you can use', 'Unrealised losses, and a watch on sales that would be disallowed as wash sales.'],
-        ['Room left to contribute', 'What can still go into a 401(k), IRA or HSA this year.'],
-        ['The year-end pack', 'A checklist of the forms to expect, and exports ready for your accountant.'],
-      ]}
-      meanwhile="Gains and losses on sales are on the home page, under the Cost basis tab.">
-      <TaxFiling />
-    </ComingSoon>
   )
 }
