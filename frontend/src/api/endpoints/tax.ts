@@ -1,5 +1,5 @@
 import { apiClient } from '../client'
-import type { TaxCarryoverSet, TaxReturnPropose, TaxYearResponse } from '../types'
+import type { TaxCarryoverSet, TaxReturnPropose, TaxYearResponse, TaxYearSoFar } from '../types'
 
 const base = '/api/v1/portal/tax'
 
@@ -9,6 +9,8 @@ const scope = (asClient?: string) => (asClient ? { as_client: asClient } : {})
 export const taxApi = {
   year: (year: number, asClient?: string) =>
     apiClient.get<TaxYearResponse>(`${base}/returns`, { params: { year, ...scope(asClient) } }).then((r) => r.data),
+  soFar: (year: number, asClient?: string) =>
+    apiClient.get<TaxYearSoFar>(`${base}/so-far`, { params: { year, ...scope(asClient) } }).then((r) => r.data),
   propose: (body: TaxReturnPropose) =>
     apiClient.post<TaxYearResponse>(`${base}/returns`, body).then((r) => r.data),
   confirm: (returnId: string) =>

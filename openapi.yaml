@@ -5267,6 +5267,28 @@ paths:
               schema: {$ref: '#/components/schemas/Relative'}
         '409': {description: A client with that email already exists}
         '422': {description: Not allowed}
+  /api/v1/portal/tax/so-far:
+    get:
+      tags: [portal]
+      summary: Tax Year So Far
+      description: >-
+        What the taxable accounts on the viewer's return have recorded for the year, as the custodians
+        report it: sales by short and long term (wash sales, index options' 60/40 and written options
+        as the 1099-B reads them) and income by what the source said each row is for tax. Facts only:
+        no tax is worked out, and nothing is netted or limited. An account whose record is incomplete
+        is listed and left out of the totals; accounts on the return not shared with the viewer are a
+        count only.
+      operationId: tax_year_so_far_api_v1_portal_tax_so_far_get
+      parameters:
+      - {name: year, in: query, required: true, description: The tax year, schema: {type: integer, minimum: 2000, maximum: 2100, description: The tax year}}
+      - $ref: '#/components/parameters/TaxAsClient'
+      responses:
+        '200':
+          description: The year so far
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TaxYearSoFar'}
+        '401': {description: Not signed in}
   /api/v1/portal/tax/returns:
     get:
       tags: [portal]
@@ -11437,6 +11459,61 @@ components:
         entered_at: {type: string, format: date-time, nullable: true}
         entered_by: {type: string, nullable: true, description: A first name}
       required: [short_term, long_term, note, entered_at, entered_by]
+    TaxYearSales:
+      type: object
+      description: Sales closed in the year, as the custodian reports them on its 1099-B.
+      required: [count, short_term, long_term, disallowed_loss, proceeds, cost, unmarked]
+      properties:
+        count: {type: integer}
+        short_term: {type: number}
+        long_term: {type: number}
+        disallowed_loss: {type: number, description: Wash-sale losses moved into other shares' cost}
+        proceeds: {type: number}
+        cost: {type: number}
+        unmarked: {type: integer, description: Index options held over a year end with no year-end price on file}
+
+    TaxYearIncome:
+      type: object
+      description: Cash received or paid in the year, by what the source said each row is for tax.
+      required: [qualified_dividends, ordinary_dividends, dividends_unsplit, capital_gain_distributions, interest, other_income, return_of_capital, tax_withheld, margin_interest, kind_not_recorded]
+      properties:
+        qualified_dividends: {type: number}
+        ordinary_dividends: {type: number}
+        dividends_unsplit: {type: number, description: Dividends the source has not split into qualified and ordinary}
+        capital_gain_distributions: {type: number}
+        interest: {type: number}
+        other_income: {type: number}
+        return_of_capital: {type: number, description: Not income; it lowers the shares' cost}
+        tax_withheld: {type: number, description: Zero or less}
+        margin_interest: {type: number, description: Paid; zero or less}
+        kind_not_recorded: {type: integer, description: Dividend rows stored before their kind was kept}
+
+    TaxYearAccount:
+      type: object
+      required: [account_id, state, counted, provisional, download_from, sales, income]
+      properties:
+        account_id: {type: string}
+        state: {type: string, enum: [complete, provisional, incomplete]}
+        counted: {type: boolean, description: An incomplete record is left out of the totals}
+        provisional: {type: boolean}
+        download_from: {type: string, format: date, nullable: true}
+        sales: {$ref: '#/components/schemas/TaxYearSales'}
+        income: {$ref: '#/components/schemas/TaxYearIncome'}
+
+    TaxYearSoFar:
+      type: object
+      description: What the accounts on the viewer's return have recorded for the year. Facts only.
+      required: [tax_year, through, year_over, sales, income, accounts, left_out, hidden]
+      properties:
+        tax_year: {type: integer}
+        through: {type: string, format: date}
+        year_over: {type: boolean}
+        sales: {$ref: '#/components/schemas/TaxYearSales'}
+        income: {$ref: '#/components/schemas/TaxYearIncome'}
+        accounts: {type: array, items: {$ref: '#/components/schemas/TaxYearAccount'}}
+        left_out: {type: integer, description: Accounts on the return not added in because their record is incomplete}
+        hidden: {type: integer, description: Accounts on the return the viewer cannot see; a count only}
+
     TaxYearResponse:
       type: object
       properties:

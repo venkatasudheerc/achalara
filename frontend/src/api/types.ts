@@ -196,3 +196,6 @@ export type PortalGainFigures = Pick<
 export type TaxYearResponse = S['TaxYearResponse']
 export type TaxReturnPropose = S['TaxReturnPropose']
 export type TaxCarryoverSet = S['TaxCarryoverSet']
+export type TaxYearSoFar = S['TaxYearSoFar']
+export type TaxYearAccount = S['TaxYearAccount']
+export type TaxYearIncome = S['TaxYearIncome']

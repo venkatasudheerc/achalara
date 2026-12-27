@@ -8,7 +8,7 @@
  */
 import { test as base, expect, type Page, type Route } from '@playwright/test'
 import type {
-  HoldingsCheck, ImportPreview, ImportResult, MeResponse, PeopleResponse, PlaidLinkAvailability,
+  HoldingsCheck, ImportPreview, TaxYearSoFar, ImportResult, MeResponse, PeopleResponse, PlaidLinkAvailability,
   InsightFinding, InsightsResponse, PortalAccount, PortalAccountsResponse, PortalConnectionsResponse, PortalPerformanceResponse,
 } from '../src/api/types'
 
@@ -159,3 +159,20 @@ export function signedIn(api: Api, list: PortalAccount[] = [BROKERAGE, CHECKING]
     .on('GET /api/v1/portal/links/plaid', CAN_LINK)
     .on('GET /api/v1/portal/performance', NO_HISTORY)
 }
+
+const NO_SALES = { count: 0, short_term: 0, long_term: 0, disallowed_loss: 0, proceeds: 0, cost: 0, unmarked: 0 }
+const NO_INCOME = {
+  qualified_dividends: 0, ordinary_dividends: 0, dividends_unsplit: 0, capital_gain_distributions: 0,
+  interest: 0, other_income: 0, return_of_capital: 0, tax_withheld: 0, margin_interest: 0, kind_not_recorded: 0,
+}
+
+/** The Tax page's year with nothing on record yet; a test overrides what it needs. */
+export function soFar(over: Partial<TaxYearSoFar> = {}): TaxYearSoFar {
+  const year = new Date().getFullYear()
+  return {
+    tax_year: year, through: `${year}-06-30`, year_over: false,
+    sales: { ...NO_SALES }, income: { ...NO_INCOME }, accounts: [], left_out: 0, hidden: 0,
+    ...over,
+  }
+}
+export { NO_SALES, NO_INCOME }

@@ -1,6 +1,6 @@
 """The Tax page's filing question: who files together for a year, and the loss
 carried into it. First names only; never an account's name or number."""
-from datetime import datetime
+from datetime import date, datetime
 from typing import List, Literal, Optional
 
 from pydantic import BaseModel, Field
@@ -76,3 +76,54 @@ class TaxCarryoverSet(BaseModel):
     short_term: float = Field(le=0)
     long_term: float = Field(le=0)
     note: Optional[str] = Field(None, max_length=255)
+
+
+class TaxYearSales(BaseModel):
+    """Sales closed in the year, as the custodian reports them on its 1099-B."""
+
+    count: int
+    short_term: float
+    long_term: float
+    disallowed_loss: float  # wash-sale losses moved into other shares' cost
+    proceeds: float
+    cost: float
+    unmarked: int  # index options held over a year end with no year-end price on file
+
+
+class TaxYearIncome(BaseModel):
+    """Cash received or paid in the year, by what the source said each row is for tax."""
+
+    qualified_dividends: float
+    ordinary_dividends: float
+    dividends_unsplit: float  # dividends the source has not split into qualified and ordinary
+    capital_gain_distributions: float
+    interest: float
+    other_income: float
+    return_of_capital: float  # not income: it lowers the shares' cost
+    tax_withheld: float  # zero or less
+    margin_interest: float  # paid: zero or less
+    kind_not_recorded: int  # dividend rows stored before their kind was kept
+
+
+class TaxYearAccount(BaseModel):
+    account_id: str
+    state: Literal["complete", "provisional", "incomplete"]
+    counted: bool  # an incomplete record is left out of the totals
+    provisional: bool
+    download_from: Optional[date] = None
+    sales: TaxYearSales
+    income: TaxYearIncome
+
+
+class TaxYearSoFar(BaseModel):
+    """What the accounts on the viewer's return have recorded for the year.
+    Facts only: no tax is worked out, and nothing is netted or limited."""
+
+    tax_year: int
+    through: date
+    year_over: bool
+    sales: TaxYearSales
+    income: TaxYearIncome
+    accounts: List[TaxYearAccount]
+    left_out: int  # accounts on the return not added in: their record is incomplete
+    hidden: int  # accounts on the return the viewer cannot see: a count only
