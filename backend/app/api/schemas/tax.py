@@ -107,6 +107,9 @@ class TaxYearIncome(BaseModel):
 
 class TaxYearAccount(BaseModel):
     account_id: str
+    account_name: str  # never a full account number
+    last_four: Optional[str] = None
+    owner: Optional[str] = None  # a first name, for an account that is not the viewer's own
     state: Literal["complete", "provisional", "incomplete"]
     counted: bool  # an incomplete record is left out of the totals
     provisional: bool

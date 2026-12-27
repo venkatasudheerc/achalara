@@ -53,16 +53,16 @@ function Filing({ data }: { data: TaxYearResponse }) {
   let detail: string | null = null
   if (joint?.in_force) {
     question = `You and ${other} file one return for ${year}.`
-    detail = 'You both confirmed it. Either of you can stop filing together.'
+    detail = `You both confirmed it, so here you each see the sales, dividends and interest of all the accounts on it. Nothing else about ${other}'s accounts is shared. Either of you can stop filing together.`
   } else if (joint && data.waiting_for_you) {
     question = `${other} asked to file one return with you for ${year}.`
-    detail = 'Nothing is combined until you confirm it with your own sign-in.'
+    detail = `Nothing is combined until you confirm it with your own sign-in. Once you do, you each see the sales, dividends and interest of all the accounts on the return on this page; nothing else about your accounts is shared.`
   } else if (joint) {
     question = `Waiting for ${other} to confirm one return for ${year}.`
     detail = `Until ${other} confirms with their own sign-in, each of you is on your own return.`
   } else if (data.spouse) {
     question = `Do you and ${data.spouse.first_name} file one return for ${year}?`
-    detail = data.cannot_propose ?? `Until you both confirm, each of you is on your own return. Sharing accounts does not change this.`
+    detail = data.cannot_propose ?? `Until you both confirm, each of you is on your own return. Sharing accounts does not change this. Once you both confirm, you each see the sales, dividends and interest of all the accounts on the return here, and nothing else about them.`
   } else {
     question = `You are on your own return for ${year}.`
     detail = data.cannot_propose

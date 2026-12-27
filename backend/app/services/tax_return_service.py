@@ -103,7 +103,18 @@ class TaxReturnService:
 
     def accounts_on_return(self, year: int) -> Tuple[List[str], int]:
         """The taxable accounts on the viewer's return for the year, as
-        ``(ids the viewer can see, how many they cannot)``.
+        ``(ids the viewer may read for tax, how many they may not)``."""
+        readable, hidden = self._on_return(year)
+        return sorted(a.id for a, _ in readable), hidden
+
+    def readable(self, year: int) -> List[Tuple[Account, bool]]:
+        """The accounts on the viewer's return they may read for tax, each with
+        whether it is someone else's (the portal's ``shared``)."""
+        return self._on_return(year)[0]
+
+    def _on_return(self, year: int) -> Tuple[List[Tuple[Account, bool]], int]:
+        """Which taxable accounts are on the viewer's return, and which of them
+        the viewer may read for tax.
 
         On a joint return in force: every account owned by anyone on it (once,
         however many of them own it). Otherwise the viewer's own accounts,
@@ -111,6 +122,15 @@ class TaxReturnService:
         the minor's return, never the custodian's. Only accounts taxed on what
         they earn each year count (``account_tax.TAXABLE``): a Roth, a 401(k)
         or a 529 is on no return here.
+
+        **A joint return's accounts are read for tax by everyone on it.** Each
+        member confirmed it with their own sign-in, and the form combines them,
+        so on the Tax page each sees the other's figures, whether or not the
+        account itself is shared: that consent reaches the tax figures only,
+        and every other screen still follows ``accounts_for_client``. Filing
+        alone, or with a return only proposed, nothing of anyone else's is
+        read. An advisor's preview stops, as everywhere, at what is shared with
+        the advisor; the rest is a count, never a name or a figure.
         """
         members = self._members(year)
         owned = (
@@ -135,8 +155,22 @@ class TaxReturnService:
             if tax_treatment(a, subtypes.get(a.id)) == TAXABLE
         ]
         seen = self._seen_ids()
-        visible = sorted(a.id for a in taxable if a.id in seen)
-        return visible, len(taxable) - len(visible)
+        joint = len(members) > 1
+        if self.advisor_user_id or not joint:
+            may_read = [a for a in taxable if a.id in seen]
+        else:
+            may_read = taxable
+        mine = {
+            row[0]
+            for row in self.db.query(AccountOwner.account_id).filter(
+                AccountOwner.client_id == self.client_id
+            )
+        }
+        readable = [
+            (a, a.id not in mine and a.beneficiary_id != self.client_id)
+            for a in sorted(may_read, key=lambda a: a.id)
+        ]
+        return readable, len(taxable) - len(readable)
 
     def _seen_ids(self) -> set:
         """What the viewer may see, exactly as the portal decides it."""

@@ -381,14 +381,21 @@ Live tests must stay **read-only** and never loop a third-party API.
   (`accounts_on_return`) are those `account_tax.tax_treatment` calls `taxable`, owned by anyone on
   it (counted once), plus accounts held for a member as a minor; a custodial account is on the
   minor's own return, never the custodian's. Filing alone, it is the viewer's own accounts, never
-  one merely shared with them. The viewer sees what `PortalService` would show (an advisor's
-  preview: only what is shared with the advisor) and the rest only as a count (`hidden`), never a
-  name, number or figure. The loss carried in (`tax_carryovers`, zero or less) is entered by hand
+  one merely shared with them. **On a joint return in force, every member reads every account on
+  it for tax** (`TaxReturnService._on_return`, `readable`), shared with them or not: each confirmed
+  it with their own sign-in and the form combines them. That consent reaches the Tax page's
+  figures only (sales, dividends, interest, and the account's name and last four); every other
+  screen still follows `accounts_for_client`, and stopping filing together ends it. Filing alone,
+  or with a return only proposed, nothing of anyone else's is read. An advisor's preview stops at
+  what is shared with the advisor, the rest only as a count (`hidden`), never a name, number or
+  figure. The loss carried in (`tax_carryovers`, zero or less) is entered by hand
   from the prior return, for the joint return in force (any member) or the viewer's own;
   `carryover` null is "not entered", never zero and never worked out. The spouse learns of a
   proposal from the same answer (`waiting_for_you`); no email or nudge.
 - **The year so far** (`GET /portal/tax/so-far?year=`, `services/tax_year_service.py`) reads
-  exactly `accounts_on_return`'s accounts, through a `PortalService` narrowed to them: sales closed
+  exactly `TaxReturnService.readable`'s accounts, through a `PortalService` whose `visible` is set to
+  them (so a spouse's own account is read here, and only here), each named in the answer
+  (`account_name`, `last_four`, and `owner`'s first name when it is not the viewer's): sales closed
   in the year from `PortalService.realized` per account, the brokerage's reading (short and long
   term, disallowed wash-sale losses, proceeds and cost, index options with no year-end price
   counted as `unmarked`), and cash rows by `cash_activities.tax_kind` (qualified, ordinary and
@@ -397,7 +404,8 @@ Live tests must stay **read-only** and never loop a third-party API.
   kept is read by its type alone (a dividend as unsplit) and counted (`kind_not_recorded`). An
   account whose record is **incomplete is listed and left out of the totals** (`counted`, with
   `download_from`), since a missing transaction could be a sale or a dividend; a provisional one
-  is counted and says so. Accounts on the return the viewer cannot see are `hidden`, a count only.
+  is counted and says so. Accounts on the return the viewer may not read (an advisor's preview) are
+  `hidden`, a count only.
   **Facts only:** nothing works out tax, nets one account against another, applies the $3,000
   limit or uses the carried loss; the institution's 1099 is the final word.
 - Portal rows are built **per sleeve**, so each can name its account and strategy. Positions
