@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { PeriodDriversCell } from './PeriodDriversCell'
 import { CartesianGrid, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { usePortalPerformance } from '@/hooks/usePortal'
 import { useChartColours } from '@/context/ThemeContext'
@@ -304,7 +305,10 @@ export function PortalPerformancePage() {
                   {row.net_flow - (row.brought ?? 0) ? signedCurrency(row.net_flow - (row.brought ?? 0)) : '–'}
                   {(row.brought ?? 0) > 0 && <span className="block text-[12px] text-stone font-sans">{signedCurrency(row.brought)} added to the record</span>}
                 </td>
-                <td className={`${tdNum} ${tone(row.gain)}`}>{signedCurrency(row.gain)}</td>
+                <td className={tdNum}>
+                  <PeriodDriversCell text={signedCurrency(row.gain)} explain={row.explain} tone={tone(row.gain)}
+                    scope={filter.scope} start={row.period_start} end={row.period_end} />
+                </td>
                 <td className={tdNum}>{formatCurrency(row.closing_value)}</td>
                 <td className={`${tdNum} ${tone(row.twr_pct)}`}>{formatPercent(row.twr_pct)}</td>
                 <td className={`${tdNum} ${tone(row.benchmark_return_pct)}`}>{formatPercent(row.benchmark_return_pct)}</td>

@@ -4820,6 +4820,56 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /api/v1/portal/performance/drivers:
+    get:
+      tags:
+      - portal
+      summary: Portal Period Drivers
+      description: >-
+        What drove one period's gain or loss, as the Performance tab's row shows it: a sentence or two
+        naming the parts of at least a fifth of it (holdings, options together, dividends and interest,
+        margin interest and fees, and what the holdings cannot account for), and every part. A flat
+        period (under 0.25% of its opening value) is not explained. It needs the custodian's holdings
+        on the day before the period and on its last day; without them `available` is false and
+        `reason` says why. Worked out on each request; nothing is stored.
+      operationId: portal_period_drivers_api_v1_portal_performance_drivers_get
+      parameters:
+      - name: account_id
+        in: query
+        required: false
+        schema:
+          description: Limit to one account in view
+          type: string
+          nullable: true
+        description: Limit to one account in view
+      - name: account_ids
+        in: query
+        required: false
+        schema:
+          description: Limit to these accounts in view (repeat the parameter for each)
+          type: array
+          items:
+            type: string
+          nullable: true
+        description: Limit to these accounts in view (repeat the parameter for each)
+      - name: strategy_id
+        in: query
+        required: false
+        schema:
+          description: Limit to one strategy
+          type: string
+          nullable: true
+        description: Limit to one strategy
+      - {name: start_date, in: query, required: true, schema: {type: string, format: date}}
+      - {name: end_date, in: query, required: true, schema: {type: string, format: date}}
+      - $ref: '#/components/parameters/TaxAsClient'
+      responses:
+        '200':
+          description: The period's drivers
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PeriodDrivers'}
+        '401': {description: Not signed in}
   /api/v1/portal/performance:
     get:
       tags:
@@ -8682,6 +8732,28 @@ components:
       - as_of
       - benchmarks
       - summary
+    PeriodDriver:
+      type: object
+      description: One part of a period's gain or loss.
+      required: [kind, label, amount, change_pct]
+      properties:
+        kind: {type: string, enum: [holding, options, income, costs, untraced]}
+        label: {type: string}
+        amount: {type: number}
+        change_pct: {type: number, nullable: true, description: "A holding's price change as a decimal fraction, when it was not traded in the period"}
+    PeriodDrivers:
+      type: object
+      description: What drove a period's gain or loss, in a sentence or two, and its parts.
+      required: [period_start, period_end, gain, explain, available, reason, summary, drivers]
+      properties:
+        period_start: {type: string, format: date}
+        period_end: {type: string, format: date}
+        gain: {type: number}
+        explain: {type: boolean, description: "False: a flat period, not explained"}
+        available: {type: boolean, description: "False: the custodian's holdings are not recorded for these dates"}
+        reason: {type: string, nullable: true}
+        summary: {type: string, nullable: true}
+        drivers: {type: array, items: {$ref: '#/components/schemas/PeriodDriver'}}
     PortalPeriod:
       properties:
         period_start:
@@ -8722,6 +8794,10 @@ components:
           nullable: true
         is_provisional:
           type: boolean
+        explain:
+          type: boolean
+          default: false
+          description: Whether the period moved enough for its drivers to be said (`/portal/performance/drivers`)
       type: object
       required:
       - period_start
@@ -8731,6 +8807,7 @@ components:
       - net_flow
       - gain
       - is_provisional
+      - explain
       - flow_in
       - flow_out
       - brought

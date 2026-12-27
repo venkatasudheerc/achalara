@@ -5,7 +5,7 @@ import type {
   PortalAccountsResponse, PortalGrain, PortalHomeResponse, PortalOverviewResponse, PortalPerformanceResponse,
   PortalActivityResponse, PortalPositionsResponse, PortalRealizedResponse, PortalTradesResponse, SecurityGroup,
   AccountGroup, LinkResponse, Relative, RelativeCreate, PortalAccountSettings, PortalConnectionsResponse, InsightsResponse, RecordGaps,
-  LotMethod, SaleLotMethod,
+  LotMethod, SaleLotMethod, PeriodDrivers
 } from '../types'
 
 const base = '/api/v1/portal'
@@ -85,6 +85,9 @@ export const portalApi = {
   realized: (params: RealizedFilters) =>
     apiClient.get<PortalRealizedResponse>(`${base}/realized`, { params: clean(params) }).then((r) => r.data),
 
+  /** What drove one period's gain or loss; asked for only when a row's figure is opened. */
+  periodDrivers: (params: PortalScope & { start_date: string; end_date: string }) =>
+    apiClient.get<PeriodDrivers>(`${base}/performance/drivers`, { params: clean(params) }).then((r) => r.data),
   performance: (params: PerformanceFilters) =>
     apiClient
       .get<PortalPerformanceResponse>(`${base}/performance`, { params: clean(params) })

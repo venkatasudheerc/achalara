@@ -117,6 +117,20 @@ export function usePortalPerformance(filters: PerformanceFilters, enabled = true
   })
 }
 
+/**
+ * What drove one period's gain or loss. Asked for only once a row's figure is opened
+ * (`enabled`), and kept: opening the same row again asks nothing until the page reloads.
+ */
+export function usePeriodDrivers(scope: PortalScope, start: string, end: string, enabled: boolean) {
+  const as_client = usePreviewClient()
+  return useQuery({
+    queryKey: ['portal', 'period-drivers', as_client, scope, start, end],
+    queryFn: () => portalApi.periodDrivers({ ...scope, as_client, start_date: start, end_date: end }),
+    enabled,
+    staleTime: Infinity,
+  })
+}
+
 /** The client's own named groups of accounts. */
 export function usePortalGroups() {
   const asClient = usePreviewClient()
