@@ -15,9 +15,9 @@ The `saa` schema holds only the engine's own records: the policy and its version
 each run froze, runs, prompts, outputs, proposals, decisions and the paper portfolio. It holds no
 price history. A run's frozen returns are a record of that run, never read as prices or updated.
 
-The funds the engine relies on are a group of their own (`asset_class`) in the tracked funds list,
-and freezing a run refuses to start when any of them lacks a recent price, so removing one from
-tracking cannot go unnoticed.
+The tracked funds list notes which funds the engine relies on (each keeps its own group, such as
+`bond` or `gold`, since a fund has only one), and freezing a run refuses to start when any of them
+lacks a recent price, so removing one from tracking cannot go unnoticed.
 
 ## Why
 
