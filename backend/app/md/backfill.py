@@ -35,6 +35,7 @@ from typing import Callable, Dict, List, Optional, Sequence
 
 from sqlalchemy.orm import Session
 
+from app.md import issuer
 from app.md.closes import tracked
 from app.md.jobs import tracked_run
 from app.md.models import (
@@ -63,6 +64,11 @@ MIN_OVERLAP = 250  # about a year of days both sources have
 # The newest days both sources have are left out of the comparison: a fresh dividend can
 # reach one source's adjusted series a few days before the other's.
 SETTLE_DAYS = 10
+
+# Where each kind of fetched file is kept in source_file (its source column).
+ISHARES_SOURCE = "ishares_returns"
+SSGA_NAV_SOURCE = "ssga_nav"
+SSGA_DISTRIBUTIONS_SOURCE = "ssga_distributions"
 
 # The fund company's check: agrees or not_available lets a fund join.
 ISSUER_OK = ("agrees", "not_available")
@@ -110,9 +116,19 @@ def _annual(series: Dict[date, Decimal], first: date, last: date) -> float:
 
 
 def check(
-    db: Session, security_id: str, source: str = SOURCE, now: Optional[datetime] = None
+    db: Session,
+    security_id: str,
+    company: Optional[issuer.Growth] = None,
+    expects_company: bool = False,
+    source: str = SOURCE,
+    now: Optional[datetime] = None,
 ) -> PriceAdjBackfillCheck:
-    """Work out and store whether a fund's older closes may be joined to Webull's."""
+    """Work out and store whether a fund's older closes may be joined to Webull's.
+
+    ``company`` is the fund company's yearly growth (``issuer``); without it, a fund
+    the company publishes for (``expects_company``) waits, and any other is judged
+    on the price checks alone.
+    """
     now = now or datetime.now(timezone.utc)
     webull = {
         r.price_date: r.adj_close
@@ -134,26 +150,29 @@ def check(
     common = sorted(set(webull) & set(older))[:-SETTLE_DAYS]
     row.overlap_days = len(common)
     row.days_apart_share = row.worst_day_gap = row.year_gap = row.longest_gap = None
+    row.issuer_years = row.issuer_gap = row.issuer_drift = None
+    row.webull_off_years = row.webull_misses = None
     row.impossible_days = 0
-    row.issuer = row.issuer if row.issuer in ("agrees", "differs", "not_available") else "not_run"
     reasons: List[str] = []
+    overlap: List[str] = []  # the two sources disagree where both have closes
+    day_gaps: Dict[date, float] = {}
 
     if len(common) < MIN_OVERLAP:
         reasons.append(f"only {len(common)} days in common with Webull (needs {MIN_OVERLAP})")
     else:
         ours, theirs = _returns(webull, common), _returns(older, common)
-        gaps = [abs(ours[d] - theirs[d]) for d in ours]
-        apart = sum(1 for g in gaps if g > DAY_GAP) / len(gaps)
+        day_gaps = {d: abs(ours[d] - theirs[d]) for d in ours}
+        apart = sum(1 for g in day_gaps.values() if g > DAY_GAP) / len(day_gaps)
         row.days_apart_share = Decimal(f"{apart:.6f}")
-        row.worst_day_gap = Decimal(f"{max(gaps):.6f}")
+        row.worst_day_gap = Decimal(f"{max(day_gaps.values()):.6f}")
         year_gap = abs(_annual(webull, common[0], common[-1]) - _annual(older, common[0], common[-1]))
         row.year_gap = Decimal(f"{year_gap:.6f}")
         if apart > DAYS_APART_LIMIT:
-            reasons.append(
+            overlap.append(
                 f"daily returns differ by more than {DAY_GAP:.1%} on {apart:.1%} of common days"
             )
         if year_gap > YEAR_GAP:
-            reasons.append(f"annual return differs by {year_gap:.2%} over the common days")
+            overlap.append(f"annual return differs by {year_gap:.2%} over the common days")
 
     before = sorted(d for d in older if row.webull_from is None or d <= row.webull_from)
     moves = _returns(older, before)
@@ -171,13 +190,52 @@ def check(
         if longest > GAP_LIMIT:
             reasons.append(f"{longest} weekdays with no close before {at.isoformat()}")
 
-    if row.issuer == "differs":
-        reasons.append("the fund company's yearly returns differ")
-    elif row.issuer == "not_run":
-        reasons.append("the fund company's yearly returns are not checked yet")
+    if company is not None:
+        result = issuer.compare(
+            company,
+            {d: float(c) for d, c in older.items()},
+            {d: float(c) for d, c in webull.items()},
+            now.year,
+        )
+        row.issuer, row.issuer_years = result.status, result.years or None
+        if result.gap is not None:
+            row.issuer_gap = Decimal(f"{result.gap:.6f}")
+            row.issuer_drift = Decimal(f"{result.drift:.6f}")
+        if result.status == "differs":
+            reasons.append(result.note)
+        elif result.status == "not_available":
+            reasons.append(f"the fund company's figures could not be compared ({result.note})")
+        if result.webull_off_years:
+            row.webull_off_years = ",".join(str(y) for y in result.webull_off_years)
+            misses = sorted(
+                d for d, g in day_gaps.items() if g > DAY_GAP and d.year in result.webull_off_years
+            )
+            row.webull_misses = ",".join(d.isoformat() for d in misses) or None
+        if result.status == "agrees" and result.webull_off_years:
+            # The company sides with the older source: Webull's own series is what is off,
+            # so the two sources' disagreement where both have closes does not count.
+            overlap = []
+    elif expects_company:
+        row.issuer = "not_run"
+        reasons.append("the fund company's file could not be fetched or read; run again")
+    else:
+        row.issuer = "not_available"
 
+    reasons = overlap + reasons
     row.joined = not reasons and row.issuer in ISSUER_OK
-    row.note = ("; ".join(reasons) if reasons else "all checks agree")[:500]
+    notes = list(reasons)
+    if row.webull_off_years:
+        years = row.webull_off_years.replace(",", ", ")
+        missed = f"Webull's adjusted closes miss what the fund company reports in {years}"
+        if row.webull_misses:
+            missed += f" ({len(row.webull_misses.split(','))} days listed)"
+        notes.append(missed)
+    if not notes:
+        notes.append(
+            "all checks agree"
+            + ("" if row.issuer == "agrees" else " (no fund company figures for this fund)")
+        )
+    row.note = "; ".join(notes)[:500]
     db.flush()
     return row
 
@@ -190,10 +248,13 @@ class BackfillService:
         db: Session,
         fetch: Optional[Callable] = None,
         sleep: Callable[[float], None] = time.sleep,
+        issuer_fetch: Optional[Callable[[str], bytes]] = None,
     ):
         self.db = db
         self._fetch = fetch or yahoo_chart.fetch
+        self._issuer_fetch = issuer_fetch or issuer.download
         self._sleep = sleep
+        self._fetched: Dict[str, bytes] = {}  # company files fetched in this run
 
     def _security_id(self, symbol: str) -> Optional[str]:
         link = (
@@ -203,22 +264,71 @@ class BackfillService:
         )
         return link.security_id if link else None
 
-    def _keep(self, symbol: str, payload: dict, closes: int, as_of: date, now: datetime) -> SourceFile:
-        content = json.dumps(payload, sort_keys=True).encode()
+    def _keep(self, source: str, name: str, content: bytes, as_of: date, rows: int, now: datetime) -> SourceFile:
+        """Keep a fetched file as it came (one per source, name and day)."""
         stored = (
             self.db.query(SourceFile)
-            .filter(SourceFile.source == SOURCE, SourceFile.name == symbol, SourceFile.as_of == as_of)
+            .filter(SourceFile.source == source, SourceFile.name == name, SourceFile.as_of == as_of)
             .first()
         )
         if stored is None:
-            stored = SourceFile(source=SOURCE, name=symbol, as_of=as_of)
+            stored = SourceFile(source=source, name=name, as_of=as_of)
             self.db.add(stored)
         stored.content = gzip.compress(content)
         stored.sha256 = hashlib.sha256(content).hexdigest()
-        stored.rows = closes
+        stored.rows = rows
         stored.fetched_at = now
         self.db.flush()
         return stored
+
+    def _kept(self, source: str, name: str) -> Optional[bytes]:
+        """The latest file kept under a source and name."""
+        stored = (
+            self.db.query(SourceFile)
+            .filter(SourceFile.source == source, SourceFile.name == name)
+            .order_by(SourceFile.as_of.desc())
+            .first()
+        )
+        return gzip.decompress(stored.content) if stored else None
+
+    def _company_file(self, source: str, name: str, url: str, fetch: bool, run, now: datetime) -> Optional[bytes]:
+        if not fetch:
+            return self._kept(source, name)
+        if name in self._fetched:
+            return self._fetched[name]
+        self._sleep(PACE_SECONDS)
+        try:
+            content = self._issuer_fetch(url)
+        finally:
+            if run is not None:
+                run.requests += 1
+        self._keep(source, name, content, now.date(), 0, now)
+        self._fetched[name] = content
+        return content
+
+    def _company(self, symbol: str, fetch: bool, run=None, now: Optional[datetime] = None) -> Optional[issuer.Growth]:
+        """The fund company's yearly growth for a fund: fetched and kept, or read
+        from the file last kept. None when it cannot be had."""
+        now = now or datetime.now(timezone.utc)
+        company, fund_id = issuer.FUNDS[symbol]
+        try:
+            if company == "ishares":
+                content = self._company_file(
+                    ISHARES_SOURCE, symbol, issuer.ISHARES_URL.format(id=fund_id), fetch, run, now
+                )
+                return issuer.ishares_yearly(content) if content else None
+            nav = self._company_file(
+                SSGA_NAV_SOURCE, symbol, issuer.SSGA_NAV_URL.format(id=fund_id), fetch, run, now
+            )
+            paid = self._company_file(
+                SSGA_DISTRIBUTIONS_SOURCE, "SPDR", issuer.SSGA_DISTRIBUTIONS_URL, fetch, run, now
+            )
+            if not nav or not paid:
+                return None
+            return issuer.ssga_yearly(nav, issuer.ssga_distributions(paid, symbol))
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("The fund company's figures for %s could not be read: %s", symbol, exc)
+            return None
 
     def load(self, symbols: Optional[Sequence[str]] = None, now: Optional[datetime] = None) -> List[Outcome]:
         """Fetch, keep, store and check each fund (every tracked fund when none is named)."""
@@ -245,7 +355,8 @@ class BackfillService:
                 if not closes:
                     outcomes.append(Outcome(symbol, 0, None, "Yahoo sent no adjusted closes"))
                     continue
-                stored = self._keep(symbol, payload, len(closes), closes[-1][0], now)
+                content = json.dumps(payload, sort_keys=True).encode()
+                stored = self._keep(SOURCE, symbol, content, closes[-1][0], len(closes), now)
                 self.db.query(PriceAdjBackfill).filter(
                     PriceAdjBackfill.security_id == security_id, PriceAdjBackfill.source == SOURCE
                 ).delete(synchronize_session=False)
@@ -264,7 +375,10 @@ class BackfillService:
                     ],
                 )
                 run.rows_written += len(closes)
-                outcomes.append(Outcome(symbol, len(closes), check(self.db, security_id, now=now)))
+                expects = symbol in issuer.FUNDS
+                company = self._company(symbol, fetch=True, run=run, now=now) if expects else None
+                result = check(self.db, security_id, company, expects, now=now)
+                outcomes.append(Outcome(symbol, len(closes), result))
                 self.db.commit()
             joined = sum(1 for o in outcomes if o.check and o.check.joined)
             run.note = f"{len(names)} funds asked; {joined} joined"
@@ -287,6 +401,8 @@ class BackfillService:
                 .filter(PriceAdjBackfill.security_id == security_id, PriceAdjBackfill.source == SOURCE)
                 .count()
             )
-            outcomes.append(Outcome(symbol, count, check(self.db, security_id, now=now)))
+            expects = symbol in issuer.FUNDS
+            company = self._company(symbol, fetch=False, now=now) if expects else None
+            outcomes.append(Outcome(symbol, count, check(self.db, security_id, company, expects, now=now)))
         self.db.commit()
         return sorted(outcomes, key=lambda o: o.symbol)

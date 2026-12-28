@@ -690,8 +690,26 @@ login may read; each comment starts "For the portfolio engine":
   follows (`index_member_hist`), and every tracked fund: never a security added only because a
   client holds it.
 - `md.security_close`: `symbol`, `price_date`, `adj_close` (splits and dividends, a total
-  return), `currency`, for the securities in `security_list`.
+  return), `currency`, `source`, for the securities in `security_list`. `source` is `webull`, or,
+  for a fund whose older closes passed their checks, `yahoo` for the days before Webull's first,
+  scaled on each read so the two meet on that day.
 - `md.index_close`: `symbol` (without `^`), `price_date`, `close` (a price return), `source`.
+
+**Older fund closes** (migration `e7b3d1f5a9c2`, `app/md/backfill.py`, loaded by hand with
+`md-backfill`):
+
+- `md.price_adj_backfill`: a fund's adjusted close (`security_id`, `source`, `price_date`,
+  `adj_close`, `source_file_id`) from a source other than Webull (Yahoo), for the years before
+  Webull's. Kept apart from `price_adj_daily`, so Webull's series, and Research, never mix sources.
+  Each load replaces the fund's rows from that source; every answer is kept in `md.source_file`.
+- `md.price_adj_backfill_check`: per fund and source, whether its older closes may be joined
+  (`joined`) and why (`note`): the overlap with Webull (`overlap_days`, `days_apart_share`,
+  `worst_day_gap`, `year_gap`), before Webull's first day (`impossible_days`, `longest_gap`),
+  and the fund company's yearly NAV returns (`issuer`: `agrees`, `differs`, `not_available`,
+  `not_run`; `issuer_years`, `issuer_gap`, `issuer_drift`). Where the company sides with the older
+  source and Webull's own years are off (`webull_off_years`, the days in `webull_misses`), the
+  fund joins and the Market data page lists Webull's misses. Worked out again by every load and by
+  `md-backfill --check-only`, from the rows and the kept files.
 
 They are the engine's contract: Postgres refuses to drop or retype a column a view uses, so a change
 that would break the engine fails in `md`'s migration. The migration grants them to

@@ -504,4 +504,10 @@ class PriceAdjBackfillCheck(MdModel):
     impossible_days = Column(Integer, nullable=False)  # before Webull: moves past MOVE_LIMIT
     longest_gap = Column(Integer)  # weekdays with no close, before Webull
     issuer = Column(String(20), nullable=False)  # agrees | differs | not_available | not_run
+    issuer_years = Column(Integer)  # ended years compared with the fund company's
+    issuer_gap = Column(Numeric(10, 6))  # the source less the company, a year
+    issuer_drift = Column(Numeric(10, 6))  # the most they stood apart at a year end
+    # Webull's years, and days, the company shows it missed (a dividend not adjusted).
+    webull_off_years = Column(String(60))
+    webull_misses = Column(Text)
     note = Column(String(500))

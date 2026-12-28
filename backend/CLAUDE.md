@@ -93,6 +93,9 @@ python -m app.cli plaid-raw [--login "Vanguard" --client "Pat Example" --product
 # Read only: do a new Plaid login's trades match what another login's feed of the same account stored?
 python -m app.cli compare-feeds --client "Pat Example" [--days 90]
 
+# Funds' older adjusted closes from Yahoo, checked against Webull's and the fund company's (by hand, once; --check-only fetches nothing)
+python -m app.cli md-backfill [--symbol SPY] [--check-only]
+
 # Market indices' daily bars, for research: load a downloaded file, then top up
 python -m app.cli load-index-file --symbol SPX --file SP500_daily.csv --source some-name --replace
 python -m app.cli load-index-history
@@ -1107,6 +1110,20 @@ separate from client data in `public` and `perf`. Plan, design, operation and li
   daily bars, adjusted for splits and dividends (a total return), about five years deep. When the
   source rewrites a series, the window is fetched again and older days on file are rescaled by the
   same factor; never mix these with prices as traded (`price_daily_hist`).
+- **Funds' older closes (`md/backfill.py`, `md.price_adj_backfill`) are loaded by hand, never on a
+  schedule** (`python -m app.cli md-backfill [--symbol X] [--check-only]`): Yahoo's adjusted closes
+  for the years before Webull's, kept apart from `price_adj_daily` and joined to it only in the view
+  `md.security_close`, for a fund whose checks pass (`price_adj_backfill_check`). The checks: the
+  returns where both sources have closes (the newest `SETTLE_DAYS` left out, while a fresh dividend
+  reaches both), no impossible move or long gap before Webull, and the fund company's yearly NAV
+  returns over the whole span, annualised (`md/issuer.py`: iShares' fund download, State Street's
+  NAV history and distributions; a year alone can differ by ten points in a crisis, when a fund
+  trades at a discount to NAV, so the span decides). The companies' files are fetched only by this
+  command, kept in `md.source_file`, and for personal use only (their terms allow personal,
+  non-commercial use). Invesco's (PICB, DBC) refuse scripts and Vanguard's are not read: those funds
+  join on the price checks alone. **Webull's adjusted series misses some dividends** (monthly payers in
+  2023-25): where the company sides with Yahoo, the fund joins and the Market data page names it.
+  Webull's rows are never rewritten here.
 - **Index levels in `md` (`md/levels.py`, `md.index_level_hist`)** come from the Yahoo feed the app
   uses (`utils/yahoo_chart.py`, shared); a level is a price return, and every result says its basis.
   **One list of indices: `levels.INDEX_LEVELS_INFO`** (code, Yahoo symbol, name, country,
@@ -1159,7 +1176,7 @@ separate from client data in `public` and `perf`. Plan, design, operation and li
   industry's sector > SEC code; for industry: manual > Webull > SEC. A Webull industry's sector is
   worked out from its index members (`ishares_majority`), not written by hand.
 - By hand: `python -m app.cli md-index-membership`, `md-identifiers [--names-only]`, `md-classification
-  [--refresh]`, `md-daily-closes`, `md-adjusted-history`, `md-index-levels`, `md-refresh-returns`,
+  [--refresh]`, `md-daily-closes`, `md-adjusted-history`, `md-backfill [--symbol XYZ] [--check-only]`, `md-index-levels`, `md-refresh-returns`,
   `md-track-fund [--symbol XYZ --group gold] [--remove]`, `md-track-fund --file app/md/tracked_funds.txt [--apply]` (the list of tracked funds; each ticker is checked with Webull first, so a typo never becomes a security, and nothing changes without `--apply`), and `md-set-sector --symbol XYZ --sector IT --industry "…"` (never overwritten).
 - **The Market data page (`/app/market-data`)** reads `GET /api/v1/admin/market-data/status`
   (`app/md/status_report.py`, through `read.market_data_status`): jobs, indices, coverage, tables and

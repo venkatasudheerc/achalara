@@ -4,7 +4,7 @@ import json
 from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
 
-from app.md import backfill
+from app.md import backfill, issuer
 from app.md.backfill import BackfillService, check
 from app.md.models import (
     JobRun,
@@ -122,20 +122,65 @@ def test_a_load_keeps_the_answer_and_stores_the_closes_apart(db):
     assert run.outcome == "ok" and run.requests == 1 and run.rows_written == len(closes)
 
 
-def test_agreeing_series_wait_only_for_the_fund_company(db):
+def test_agreeing_series_join_on_the_price_checks_where_no_company_publishes(db):
     closes = _series()
-    security_id = _fund(db, webull=_webull(closes))
+    _fund(db, webull=_webull(closes))
     (outcome,) = _load(db, {"ZZBOND": closes})
     result = outcome.check
     assert result.first_day == date(2015, 1, 2) and result.webull_from == WEBULL_FROM
     assert result.overlap_days > 1000
     assert result.days_apart_share == 0 and result.impossible_days == 0
+    assert result.issuer == "not_available" and result.joined
+    assert result.note == "all checks agree (no fund company figures for this fund)"
+
+
+def _growth(closes):
+    """The company's yearly growth, worked out from the same closes."""
+    ends = issuer.year_ends(closes)
+    return {y: ends[y] / ends[y - 1] for y in ends if y - 1 in ends}
+
+
+def test_the_company_agreeing_lets_a_fund_join(db):
+    closes = _series()
+    security_id = _fund(db, webull=_webull(closes))
+    _load(db, {"ZZBOND": closes})
+    result = check(db, security_id, _growth(closes), True, now=NOW)
+    assert result.issuer == "agrees" and result.joined and result.note == "all checks agree"
+    assert result.issuer_years >= 10 and abs(result.issuer_gap) < Decimal("0.0001")
+
+
+def test_a_fund_the_company_publishes_for_waits_without_its_figures(db):
+    closes = _series()
+    security_id = _fund(db, webull=_webull(closes))
+    _load(db, {"ZZBOND": closes})
+    result = check(db, security_id, None, True, now=NOW)
     assert result.issuer == "not_run" and not result.joined
-    assert result.note == "the fund company's yearly returns are not checked yet"
-    # Where no fund company's figures exist, the price checks alone decide.
-    result.issuer = "not_available"
-    assert check(db, security_id, now=NOW).joined
-    assert check(db, security_id, now=NOW).note == "all checks agree"
+    assert "could not be fetched or read" in result.note
+
+
+def test_the_company_disagreeing_keeps_a_fund_out(db):
+    closes = _series()
+    security_id = _fund(db, webull=_webull(closes))
+    _load(db, {"ZZBOND": closes})
+    lower = {y: g - 0.01 for y, g in _growth(closes).items()}  # a point a year less
+    result = check(db, security_id, lower, True, now=NOW)
+    assert result.issuer == "differs" and not result.joined
+    assert "differs from the company's" in result.note
+
+
+def test_webull_missing_a_dividend_is_listed_and_does_not_keep_the_fund_out(db):
+    closes = _series()
+    webull = _webull(closes)
+    missed = date(2024, 6, 3)
+    for day in webull:
+        if day >= missed:
+            webull[day] *= 0.99  # a 1% dividend Webull never adjusted for
+    security_id = _fund(db, webull=webull)
+    _load(db, {"ZZBOND": closes})
+    result = check(db, security_id, _growth(closes), True, now=NOW)
+    assert result.issuer == "agrees" and result.joined
+    assert result.webull_off_years == "2024" and result.webull_misses == "2024-06-03"
+    assert "Webull's adjusted closes miss" in result.note
 
 
 def test_series_that_drift_apart_are_not_joined(db):
@@ -209,3 +254,84 @@ def test_a_second_load_replaces_the_first_and_check_only_fetches_nothing(db):
     outcomes = BackfillService(db, fake).check_only(now=NOW)
     assert [o.symbol for o in outcomes] == ["ZZBOND"] and fake.asked == []
     assert db.get(PriceAdjBackfillCheck, (security_id, "yahoo")).first_day == date(2018, 1, 2)
+
+
+def test_the_ishares_reader_chains_whole_years():
+    rows = "".join(
+        f'<ss:Row><ss:Cell><ss:Data ss:Type="String">{m} 28, 2024</ss:Data></ss:Cell>'
+        f'<ss:Cell><ss:Data ss:Type="String">1.0</ss:Data></ss:Cell></ss:Row>'
+        for m in ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
+    )
+    partial = (
+        '<ss:Row><ss:Cell><ss:Data ss:Type="String">Jan 31, 2025</ss:Data></ss:Cell>'
+        '<ss:Cell><ss:Data ss:Type="String">--</ss:Data></ss:Cell></ss:Row>'
+    )
+    content = (
+        '<?xml version="1.0"?><ss:Workbook><ss:Worksheet ss:Name="Historical"><ss:Table>'
+        '<ss:Row><ss:Cell><ss:Data ss:Type="String">Jan 31, 2023</ss:Data></ss:Cell>'
+        '<ss:Cell><ss:Data ss:Type="String">50</ss:Data></ss:Cell></ss:Row></ss:Table></ss:Worksheet>'
+        f'<ss:Worksheet ss:Name="Performance"><ss:Table>{rows}{partial}</ss:Table></ss:Worksheet>'
+        "</ss:Workbook>"
+    ).encode()
+    growth = issuer.ishares_yearly(content)
+    assert list(growth) == [2024] and abs(growth[2024] - 1.01 ** 12) < 1e-12
+
+
+def _xlsx(rows):
+    from io import BytesIO
+
+    from openpyxl import Workbook
+
+    book = Workbook()
+    for row in rows:
+        book.active.append(row)
+    out = BytesIO()
+    book.save(out)
+    return out.getvalue()
+
+
+def test_the_spdr_reader_adds_distributions_and_allows_for_a_split():
+    nav = _xlsx(
+        [
+            ("Fund Name:", "Invented SPDR"),
+            ("Date", "NAV", "Shares Outstanding", "Total Net Assets"),
+            ("31-Dec-2023", 100.0, 1000.0, 0),
+            ("29-Dec-2024", 102.0, 1000.0, 0),
+            ("30-Dec-2024", 99.0, 1000.0, 0),  # a 3.00 distribution goes ex
+            ("31-Dec-2024", 49.5, 2000.0, 0),  # a two-for-one split
+            ("31-Dec-2025", 51.0, 2000.0, 0),
+        ]
+    )
+    paid = issuer.ssga_distributions(
+        _xlsx(
+            [
+                ("FUND NAME", "TICKER", "CUSIP", "EX-DATE", "RECORD DATE", "PAYABLE DATE", "DIVIDEND ($)", "ST", "LT"),
+                ("Invented SPDR", "ZZSP", "x", "12/30/2024", "", "", " 2.000000 ", "0.500000", "0.500000"),
+                ("Another fund", "ZZOT", "x", "12/30/2024", "", "", "9", "", ""),
+            ]
+        ),
+        "ZZSP",
+    )
+    assert paid == {date(2024, 12, 30): 3.0}
+    growth = issuer.ssga_yearly(nav, paid)
+    assert abs(growth[2024] - 1.02) < 1e-9  # 102 before the distribution, split undone
+    assert abs(growth[2025] - 51.0 / 49.5) < 1e-9
+
+
+def test_the_market_data_page_names_webulls_misses_and_funds_not_joined(db):
+    from app.md.status_report import _backfill
+
+    closes = _series()
+    webull = _webull(closes)
+    for day in webull:
+        if day >= date(2024, 6, 3):
+            webull[day] *= 0.99
+    missed_id = _fund(db, "ZZMISS", webull=webull)
+    waiting_id = _fund(db, "ZZWAIT", webull=_webull(closes))
+    _load(db, {"ZZMISS": closes, "ZZWAIT": closes})
+    check(db, missed_id, _growth(closes), True, now=NOW)
+    check(db, waiting_id, None, True, now=NOW)
+    attention = []
+    _backfill(db, attention)
+    assert any("for 1 fund(s): ZZMISS" in line for line in attention)
+    assert any("1 fund(s) have older closes not joined to Webull's: ZZWAIT" in line for line in attention)
