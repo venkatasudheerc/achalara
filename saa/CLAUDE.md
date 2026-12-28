@@ -2,7 +2,8 @@
 
 Guidance for `saa/` (strategic asset allocation). Why it is separate:
 `../smriti/decisions/2026-12-26-saa-is-its-own-project.md`. **Built so far: Phase 0** (its schema,
-login, migrations, container and CI; the policy; freezing a run's inputs). No calculations yet.
+login, migrations, container and CI; the policy; freezing a run's inputs) and Phase 1's risk
+figures (`frame.py`, `risk.py`). Return methods and optimisers are next.
 
 ## Boundaries
 
@@ -38,6 +39,10 @@ login, migrations, container and CI; the policy; freezing a run's inputs). No ca
   its answer is checked against the figures it was given.
 - **The output is a proposal** for a person to approve. Nothing here places a trade.
 - **Tests use invented data and never call a paid or outside service.**
+- **Figures follow one set of conventions** (`risk.py`): total returns; estimates from monthly
+  returns over the months every fund has (from July 2010 with the paper's policy, PICB's first full
+  month); a year is 12 months; portfolios rebalanced monthly; cash is the cash class's fund. Every
+  report carries its definitions. A calculation reads only a run's frozen rows (`frame.load`).
 - **Nothing runs all the time.** The container starts for a run and exits
   (`docker compose run --rm saa <command>`); it gets only its own login, never `deploy/.env`.
 
@@ -45,7 +50,7 @@ login, migrations, container and CI; the policy; freezing a run's inputs). No ca
 
 | Path | What |
 |---|---|
-| `saa/` (the package) | `config.py` (its own settings, from `saa/.env` or the environment), `db.py`, `base.py` (`SaaModel`, schema `saa`), `models.py` (policy and runs), `policy.py` (versions, the paper's), `inputs.py` (freezing and verifying a run), `status.py`, `__main__.py` |
+| `saa/` (the package) | `config.py` (its own settings, from `saa/.env` or the environment), `db.py`, `base.py` (`SaaModel`, schema `saa`), `models.py` (policy and runs), `policy.py` (versions, the paper's), `inputs.py` (freezing and verifying a run), `frame.py` (a run's inputs as tables: daily, monthly, the months every fund has), `risk.py` (risk figures, each with its definition in `DEFINITIONS`), `status.py`, `__main__.py` |
 | `migrations/` | Its own Alembic history; version table `saa.alembic_version` |
 | `sql/create_login.sql` | The login and the `saa` schema it owns; safe to run again (it also gives tables back after a restore) |
 | `tests/` | `test_offline.py` needs nothing; `test_login_rights.py` needs Postgres (marked `postgres`) |
@@ -71,6 +76,7 @@ export SAA_DATABASE_URL=postgresql://saa_engine:<password>@localhost:5432/saa_te
 .venv/bin/python -m saa freeze [--as-of 2026-12-24] [--note TEXT]  # freeze a run's inputs
 .venv/bin/python -m saa runs                                      # the runs frozen so far
 .venv/bin/python -m saa verify <run id>   # whether today's data still gives the run's inputs
+.venv/bin/python -m saa risk <run id>     # risk figures of the benchmark and of equal weights
 
 # Tests: the Postgres ones also need the owner's address, on a database made for tests
 SAA_TEST_ADMIN_URL=postgresql://postgres:<password>@localhost:5432/saa_test .venv/bin/pytest

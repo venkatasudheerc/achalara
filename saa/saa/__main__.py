@@ -9,6 +9,7 @@
                               freeze a run's inputs (refused, with every reason, if incomplete)
   runs                        the runs frozen so far
   verify RUN                  whether today's data still gives a run's frozen inputs
+  risk RUN                    the risk report of the benchmark and of equal weights, from a run's inputs
 """
 import argparse
 import sys
@@ -112,6 +113,34 @@ def _verify(args) -> int:
     return 0 if same else 1
 
 
+def _risk(args) -> int:
+    import pandas as pd
+
+    from saa import frame, risk
+    from saa.models import Run
+    from saa.policy import rules
+
+    with db.session() as session:
+        run = session.get(Run, args.run_id)
+        if run is None:
+            print(f"No run {args.run_id}", file=sys.stderr)
+            return 1
+        found = rules(session, run.policy_id, run.version)
+        inputs = frame.load(session, run, found)
+    months = inputs.common(found.symbols)
+    cash = next((a.symbol for a in found.assets if a.code == "cash"), None)
+    universe = inputs.universe
+    portfolios = {
+        "Benchmark": inputs.benchmark,
+        "Equal weights": pd.Series(1 / len(universe), index=universe),
+    }
+    for title, weights in portfolios.items():
+        figures = risk.report(weights, months, inputs.benchmark, cash)
+        print("\n".join(figures.lines(title)))
+        print()
+    return 0
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(prog="python -m saa", description="The portfolio engine.")
     commands = parser.add_subparsers(dest="command", required=True)
@@ -130,6 +159,9 @@ def main(argv=None) -> int:
     freeze.add_argument("--note")
     freeze.set_defaults(run=_freeze)
     commands.add_parser("runs").set_defaults(run=_runs)
+    risk_cmd = commands.add_parser("risk")
+    risk_cmd.add_argument("run_id", metavar="RUN")
+    risk_cmd.set_defaults(run=_risk)
     verify = commands.add_parser("verify")
     verify.add_argument("run_id", metavar="RUN")
     verify.set_defaults(run=_verify)
