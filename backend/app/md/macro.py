@@ -18,6 +18,7 @@ import hashlib
 import json
 import logging
 import time
+import urllib.error
 import urllib.parse
 import urllib.request
 from collections import defaultdict
@@ -40,6 +41,10 @@ _HOST = "https://api.stlouisfed.org/fred/"
 _FIRST = "1776-07-04"  # FRED's earliest real-time day: every revision
 _OPEN = "9999-12-31"  # FRED's "still the latest"
 PAGE = 100000  # FRED's most observations per answer
+# FRED allows 2,000 vintage dates in one request's real-time period, and counts the one in
+# force on its first day as well: windows step by fewer, to leave room.
+VINTAGES = 1900
+VINTAGE_PAGE = 10000  # FRED's most vintage dates in one answer
 REREAD_DAYS = 7  # each run reads revisions again from a week before the last
 PACE_SECONDS = 0.6  # FRED allows 120 requests a minute; this stays near half
 
@@ -171,7 +176,10 @@ class MacroService:
         run.requests += 1
         return self._fetch(path, params)
 
-    def _keep(self, code: str, answers: List[dict], rows: int, today: date, now: datetime) -> None:
+    def _keep(self, code: str, since: Optional[date], answers: List[dict], rows: int, today: date, now: datetime) -> None:
+        """Keep a run's answers for one series, named by where they start, so a whole
+        history read is never replaced by a later, shorter read the same day."""
+        code = f"{code} from {since.isoformat() if since else _FIRST}"
         content = json.dumps(answers, sort_keys=True).encode()
         stored = (
             self.db.query(SourceFile)
@@ -185,6 +193,40 @@ class MacroService:
         stored.sha256 = hashlib.sha256(content).hexdigest()
         stored.rows = rows
         stored.fetched_at = now
+
+    def _windows(self, code: str, since: Optional[date], run, answers: List[dict]) -> List[Tuple[str, str]]:
+        """The real-time windows to ask for: each holds at most VINTAGES vintage dates
+        (a daily series has one nearly every day), and ends the day before the next
+        begins, so a value that carries across a boundary joins up again."""
+        first = since.isoformat() if since else _FIRST
+        # Always the whole list: FRED answers a server error to a window with no vintages,
+        # as a week of a monthly series often is.
+        dates: List[str] = []
+        while True:
+            answer = self._ask(
+                "series/vintagedates",
+                {
+                    "series_id": code,
+                    "realtime_start": _FIRST,
+                    "realtime_end": _OPEN,
+                    "limit": str(VINTAGE_PAGE),
+                    "offset": str(len(dates)),
+                },
+                run,
+            )
+            answers.append(answer)
+            page = answer.get("vintage_dates") or []
+            dates += page
+            if len(page) < VINTAGE_PAGE:
+                break
+        dates = [d for d in dates if d > first]
+        if len(dates) <= VINTAGES:
+            return [(first, _OPEN)]
+        starts = [first] + [dates[i] for i in range(VINTAGES, len(dates), VINTAGES)]
+        ends = [
+            (date.fromisoformat(s) - timedelta(days=1)).isoformat() for s in starts[1:]
+        ] + [_OPEN]
+        return list(zip(starts, ends))
 
     def _one(self, entry: Series, run, today: date, now: datetime) -> Outcome:
         outcome = Outcome(entry.code)
@@ -202,30 +244,39 @@ class MacroService:
         series.frequency = info.get("frequency_short")
         series.seasonal = info.get("seasonal_adjustment_short")
         since = None if series.revisions_through is None else series.revisions_through - timedelta(days=REREAD_DAYS)
-        answers, rows, offset = [], [], 0
-        while True:
-            answer = self._ask(
-                "series/observations",
-                {
-                    "series_id": entry.code,
-                    "realtime_start": since.isoformat() if since else _FIRST,
-                    "realtime_end": _OPEN,
-                    "limit": str(PAGE),
-                    "offset": str(offset),
-                },
-                run,
-            )
-            answers.append(answer)
-            observations = answer.get("observations") or []
-            for o in observations:
-                value = _value(o.get("value", "."))
-                if value is None:
-                    continue
-                rows.append((date.fromisoformat(o["date"]), date.fromisoformat(o["realtime_start"]), _day(o["realtime_end"]), value))
-            offset += len(observations)
-            if len(observations) < PAGE or offset >= int(answer.get("count") or 0):
-                break
-        self._keep(entry.code, answers, len(rows), today, now)
+        answers, rows = [], []
+        for start, end in self._windows(entry.code, since, run, answers):
+            offset = 0
+            while True:
+                answer = self._ask(
+                    "series/observations",
+                    {
+                        "series_id": entry.code,
+                        "realtime_start": start,
+                        "realtime_end": end,
+                        "limit": str(PAGE),
+                        "offset": str(offset),
+                    },
+                    run,
+                )
+                answers.append(answer)
+                observations = answer.get("observations") or []
+                for o in observations:
+                    value = _value(o.get("value", "."))
+                    if value is None:
+                        continue
+                    rows.append(
+                        (
+                            date.fromisoformat(o["date"]),
+                            date.fromisoformat(o["realtime_start"]),
+                            _day(o["realtime_end"]),
+                            value,
+                        )
+                    )
+                offset += len(observations)
+                if len(observations) < PAGE or offset >= int(answer.get("count") or 0):
+                    break
+        self._keep(entry.code, since, answers, len(rows), today, now)
         outcome.rows_read = len(rows)
         outcome.rows_written = apply(self.db, entry.code, rows, since)
         if rows:
@@ -253,8 +304,10 @@ class MacroService:
                     outcomes.append(outcome)
                 except Exception as exc:  # noqa: BLE001
                     # Never the exception's text: an HTTP error could carry the address, and with it the key.
-                    logger.warning("Macro series %s could not be fetched (%s)", entry.code, type(exc).__name__)
-                    outcomes.append(Outcome(entry.code, problem=f"could not be fetched ({type(exc).__name__})"))
+                    # The status code is safe to log; the address and the error's text are not.
+                    kind = type(exc).__name__ + (f" {exc.code}" if isinstance(exc, urllib.error.HTTPError) else "")
+                    logger.warning("Macro series %s could not be fetched (%s)", entry.code, kind)
+                    outcomes.append(Outcome(entry.code, problem=f"could not be fetched ({kind})"))
             run.rows_written = sum(o.rows_written for o in outcomes)
             failed = [o.code for o in outcomes if o.problem]
             run.note = (

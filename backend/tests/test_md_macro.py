@@ -30,8 +30,9 @@ def _obs(observed, known_from, known_to, value):
 class FakeFred:
     """FRED's answers for invented series: metadata and real-time observations."""
 
-    def __init__(self, observations, fail=()):
+    def __init__(self, observations, fail=(), too_many=()):
         self.observations, self.fail, self.asked = observations, fail, []
+        self.too_many = too_many
 
     def __call__(self, path, params):
         self.asked.append((path, dict(params)))
@@ -41,12 +42,21 @@ class FakeFred:
         if path == "series":
             return {"seriess": [{"title": f"Invented {code}", "units": "Percent", "frequency_short": "Q", "seasonal_adjustment_short": "SA"}]}
         rows = self.observations[code]
-        start, offset, limit = params["realtime_start"], int(params["offset"]), int(params["limit"])
+        start = params["realtime_start"]
+        end = params["realtime_end"]
+        if path == "series/vintagedates":
+            assert (start, end) == ("1776-07-04", "9999-12-31")  # always the whole list
+            dates = sorted({o["realtime_start"] for o in rows})
+            offset, limit = int(params["offset"]), int(params["limit"])
+            return {"vintage_dates": dates[offset : offset + limit]}
+        if code in self.too_many and (start, end) == ("1776-07-04", "9999-12-31"):
+            raise OSError("400: more than 2000 vintage dates")
+        offset, limit = int(params["offset"]), int(params["limit"])
         # FRED cuts each row's real-time period to the window asked for.
         window = [
-            {**o, "realtime_start": max(o["realtime_start"], start)}
+            {**o, "realtime_start": max(o["realtime_start"], start), "realtime_end": min(o["realtime_end"], end)}
             for o in rows
-            if o["realtime_end"] >= start
+            if o["realtime_end"] >= start and o["realtime_start"] <= end
         ]
         return {"count": len(window), "offset": offset, "observations": window[offset : offset + limit]}
 
@@ -94,10 +104,11 @@ def test_a_first_run_keeps_every_revision_and_the_answers(db):
     assert series.first_observed == date(2026, 4, 1) and series.revisions_through == date(2026, 12, 1)
     first_ask = next(p for path, p in fake.asked if path == "series/observations")
     assert first_ask["realtime_start"] == "1776-07-04"
-    kept = db.query(SourceFile).filter_by(source="fred", name="ZZGDP").one()
-    assert json.loads(gzip.decompress(kept.content))[0]["observations"]
+    kept = db.query(SourceFile).filter_by(source="fred", name="ZZGDP from 1776-07-04").one()
+    answers = json.loads(gzip.decompress(kept.content))
+    assert answers[0]["vintage_dates"] and answers[1]["observations"]
     run = db.query(JobRun).filter_by(job=macro.JOB).one()
-    assert run.outcome == "ok" and run.requests == 4 and run.rows_written == 4
+    assert run.outcome == "ok" and run.requests == 6 and run.rows_written == 4
 
 
 def test_a_later_run_adds_only_revisions_and_repeats_safely(db):
@@ -124,6 +135,9 @@ def test_a_later_run_adds_only_revisions_and_repeats_safely(db):
     assert _rows(db, "ZZGDP") == expected
     _service(db, FakeFred({"ZZGDP": revised, "ZZRATE": RATE})).run(LATER_RUN)
     assert _rows(db, "ZZGDP") == expected
+    # The whole history read first is still kept beside the shorter read after it.
+    names = {f.name for f in db.query(SourceFile).filter_by(source="fred")}
+    assert {"ZZGDP from 1776-07-04", "ZZGDP from 2026-11-24"} <= names
 
 
 def test_one_series_failing_does_not_stop_the_others_or_show_the_key(db, caplog):
@@ -148,3 +162,34 @@ def test_the_worker_runs_the_job_on_its_schedule():
     assert job.id in JOBS
     fire = job.trigger().get_next_fire_time(None, datetime(2026, 12, 28, 12, 0, tzinfo=timezone.utc))
     assert fire.hour == 19 and fire.weekday() < 5
+
+
+def test_a_daily_series_is_read_in_windows_of_vintages_that_join_up(db, monkeypatch):
+    monkeypatch.setattr(macro, "VINTAGES", 2)
+    # Five vintages of one value, then a revision: no row may break at a window's edge.
+    rows = [
+        _obs("2026-11-02", "2026-11-03", "2026-11-09", "4.10"),
+        _obs("2026-11-03", "2026-11-04", "9999-12-31", "4.20"),
+        _obs("2026-11-04", "2026-11-05", "9999-12-31", "4.30"),
+        _obs("2026-11-05", "2026-11-06", "9999-12-31", "4.40"),
+        _obs("2026-11-02", "2026-11-10", "9999-12-31", "4.15"),
+    ]
+    fake = FakeFred({"ZZGDP": rows, "ZZRATE": RATE}, too_many=("ZZGDP",))
+    _service(db, fake).run(FIRST_RUN)
+    windows = [
+        (p["realtime_start"], p["realtime_end"])
+        for path, p in fake.asked
+        if path == "series/observations" and p["series_id"] == "ZZGDP"
+    ]
+    assert windows == [
+        ("1776-07-04", "2026-11-04"),
+        ("2026-11-05", "2026-11-09"),
+        ("2026-11-10", "9999-12-31"),
+    ]
+    assert _rows(db, "ZZGDP") == [
+        (date(2026, 11, 2), date(2026, 11, 3), date(2026, 11, 9), Decimal("4.100000")),
+        (date(2026, 11, 2), date(2026, 11, 10), None, Decimal("4.150000")),
+        (date(2026, 11, 3), date(2026, 11, 4), None, Decimal("4.200000")),
+        (date(2026, 11, 4), date(2026, 11, 5), None, Decimal("4.300000")),
+        (date(2026, 11, 5), date(2026, 11, 6), None, Decimal("4.400000")),
+    ]

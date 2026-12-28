@@ -1117,7 +1117,15 @@ separate from client data in `public` and `perf`. Plan, design, operation and li
   job `md_macro_series` (7:00 PM Eastern on weekdays; FRED, not Webull, so the quiet hours do not apply)
   reads revisions from a week before its last run; a first run reads the whole history. `FRED_API_KEY`
   is sent in each request's address, so **never log a request's address or an HTTP error's text**:
-  log the error's type only. Without a key the job is skipped. Every answer is kept in `md.source_file`.
+  log the error's type and status code only. Without a key the job is skipped. Every answer is kept in
+  `md.source_file`, named by series and the day its read starts (`GDPC1 from 1776-07-04`), so a later
+  read never replaces a whole history. **FRED's limits shape the reads:** at most 2,000 vintage dates in
+  one request's real-time period, counting the one in force on its first day, so a series is read in
+  windows of `VINTAGES` (1,900) vintages, each ending the day before the next begins so a value carried
+  across joins up into one row (a daily series has a vintage nearly every day); and its vintage list is
+  always fetched whole, since FRED answers a server error to a window with none. The weekly stress
+  indexes (NFCI, STLFSI4) are re-estimated across their whole history every week, so they hold most of
+  the rows (about 1.3 million of 1.5 million at the first load, 166 MB with the index).
 - **Funds' older closes (`md/backfill.py`, `md.price_adj_backfill`) are loaded by hand, never on a
   schedule** (`python -m app.cli md-backfill [--symbol X] [--check-only]`): Yahoo's adjusted closes
   for the years before Webull's, kept apart from `price_adj_daily` and joined to it only in the view
