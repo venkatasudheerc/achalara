@@ -6,6 +6,8 @@ login, migrations, container and CI; the policy; freezing a run's inputs) and Ph
 figures (`frame.py`, `risk.py`), return methods (`returns.py`), the 19 optimisers (`optimise.py`) and
 the policy checker (`check.py`), the ensembles (`ensemble.py`) and one command for a whole run
 (`pipeline.py`, `python -m saa report`), with the 2008 stress test (`stress.py`). **Phase 1 is done.**
+Phase 2 so far: the Claude client (`claude.py`), prompts and calls (`prompts.py`, `saa.prompt`,
+`saa.agent_call`) and the macro scores (`macro_scores.py`, rules proposed for the owner's review).
 
 ## Boundaries
 
@@ -71,6 +73,16 @@ the policy checker (`check.py`), the ensembles (`ensemble.py`) and one command f
   late 2007) has its weight spread across the others in proportion that month, and the result says
   which and for how long. The drawdown limit reads the deeper of that fall and the fall over the
   months on file.
+- **Claude is asked through `claude.ask` only**: Claude Opus 5.5 at effort `high`, an answer
+  constrained to a JSON schema, a server-side fallback on refusal (the answer records which model
+  served it). Only market and macro figures are sent, never anything about clients. Every call is
+  stored in `saa.agent_call` (prompt version, figures sent, raw answer, model, tokens, request id,
+  and whether code accepted it), never changed.
+- **Prompts live in `saa.prompt`, never in the repository** (the owner's choice while it is public):
+  `python -m saa prompt add NAME --file PATH --approved-by NAME`, a new version each time; keep the
+  file under the local `docs/`, never in a committed path.
+- **The macro scores are rules in code** (`macro_scores.RULES`): each indicator's figure, its two
+  thresholds and which side is +1 (`up`). An agent reads them and computes nothing.
 - **Nothing runs all the time.** The container starts for a run and exits
   (`docker compose run --rm saa <command>`); it gets only its own login, never `deploy/.env`.
 
@@ -107,6 +119,8 @@ export SAA_DATABASE_URL=postgresql://saa_engine:<password>@localhost:5432/saa_te
 .venv/bin/python -m saa risk <run id>     # risk figures of the benchmark and of equal weights
 .venv/bin/python -m saa returns <run id>  # each class's expected return by every method
 .venv/bin/python -m saa report <run id> [--store]  # the whole run: estimates, 19 candidates, ensembles, checked
+.venv/bin/python -m saa macro <run id>    # the macro scores from the run's frozen macro values
+.venv/bin/python -m saa prompt show macro # a stored prompt
 
 # Tests: the Postgres ones also need the owner's address, on a database made for tests
 SAA_TEST_ADMIN_URL=postgresql://postgres:<password>@localhost:5432/saa_test .venv/bin/pytest
