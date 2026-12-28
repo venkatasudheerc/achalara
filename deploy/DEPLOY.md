@@ -239,10 +239,10 @@ membership at 7:00 Tuesday to Saturday, daily closes at 8:30 PM on weekdays (the
 traded; a day missed is lost, so the worker catches up once after a restart), adjusted history at
 9:00 PM, US index levels at 9:15 PM and 6:15 AM, Indian index levels on weekdays at 6:00 PM India time
 (7:30 AM Eastern in winter, 8:30 AM in summer), the history limit at 9:45 PM (off unless
-`MD_HISTORY_YEARS` is set), the return tables at 9:50 PM and 6:30 AM, and sectors and industries
+`MD_HISTORY_YEARS` is set), the return tables at 9:50 PM and 6:30 AM, the macro series from FRED at 7:00 PM on weekdays, and sectors and industries
 at 10:30 PM. Set
 `SEC_CONTACT_EMAIL` in `deploy/.env` (the SEC requires a contact in each request; without it SEC
-lookups are skipped). `OPENFIGI_API_KEY` is optional. The backend applies market data's migrations
+lookups are skipped). `OPENFIGI_API_KEY` is optional. `FRED_API_KEY` (free, from fred.stlouisfed.org) lets the macro series job (7:00 PM on weekdays) run; without it the job is skipped. The backend applies market data's migrations
 at start too (`alembic -n md upgrade head`, a history of their own). `MD_DATABASE_URL` is only for
 giving market data a database of its own; left empty, it shares the app's.
 

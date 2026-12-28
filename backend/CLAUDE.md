@@ -1110,6 +1110,14 @@ separate from client data in `public` and `perf`. Plan, design, operation and li
   daily bars, adjusted for splits and dividends (a total return), about five years deep. When the
   source rewrites a series, the window is fetched again and older days on file are rescaled by the
   same factor; never mix these with prices as traded (`price_daily_hist`).
+- **Macro series (`md/macro.py`, `md.macro_series`, `md.macro_value_hist`) come from FRED with every
+  revision**, each value kept with the days it was known (`known_from`, `known_to`), so a question about
+  a past day reads only what was published by then and a first reading is never lost. One list:
+  `macro.SERIES` (code and area: growth, inflation, policy, conditions); names and units are FRED's. The
+  job `md_macro_series` (7:00 PM Eastern on weekdays; FRED, not Webull, so the quiet hours do not apply)
+  reads revisions from a week before its last run; a first run reads the whole history. `FRED_API_KEY`
+  is sent in each request's address, so **never log a request's address or an HTTP error's text**:
+  log the error's type only. Without a key the job is skipped. Every answer is kept in `md.source_file`.
 - **Funds' older closes (`md/backfill.py`, `md.price_adj_backfill`) are loaded by hand, never on a
   schedule** (`python -m app.cli md-backfill [--symbol X] [--check-only]`): Yahoo's adjusted closes
   for the years before Webull's, kept apart from `price_adj_daily` and joined to it only in the view
@@ -1176,7 +1184,7 @@ separate from client data in `public` and `perf`. Plan, design, operation and li
   industry's sector > SEC code; for industry: manual > Webull > SEC. A Webull industry's sector is
   worked out from its index members (`ishares_majority`), not written by hand.
 - By hand: `python -m app.cli md-index-membership`, `md-identifiers [--names-only]`, `md-classification
-  [--refresh]`, `md-daily-closes`, `md-adjusted-history`, `md-backfill [--symbol XYZ] [--check-only]`, `md-index-levels`, `md-refresh-returns`,
+  [--refresh]`, `md-daily-closes`, `md-adjusted-history`, `md-backfill [--symbol XYZ] [--check-only]`, `md-macro-series`, `md-index-levels`, `md-refresh-returns`,
   `md-track-fund [--symbol XYZ --group gold] [--remove]`, `md-track-fund --file app/md/tracked_funds.txt [--apply]` (the list of tracked funds; each ticker is checked with Webull first, so a typo never becomes a security, and nothing changes without `--apply`), and `md-set-sector --symbol XYZ --sector IT --industry "…"` (never overwritten).
 - **The Market data page (`/app/market-data`)** reads `GET /api/v1/admin/market-data/status`
   (`app/md/status_report.py`, through `read.market_data_status`): jobs, indices, coverage, tables and

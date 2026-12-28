@@ -17,7 +17,8 @@ schema, login, migrations, container and CI); no tables or calculations yet.
   macro series) are not kept here but once, in `md`, read through `md` views marked for the engine
   (`md.security_list` and `md.security_close`: every security ever in an index, and the tracked
   funds, with older years from Yahoo for funds whose checks passed, marked by `source`;
-  `md.index_close`), never `md`'s tables. `status` fails if the login can read
+  `md.index_close`; `md.macro_series_list` and `md.macro_value`, each value with the days it was
+  known, so a run reads only what was published by its date), never `md`'s tables. `status` fails if the login can read
   anything else in `md`.
 - **Everything is keyed by a policy and its version,** never by a person.
 - **Achalara must work without the engine.** Nothing in `backend/` or `frontend/` may fail because

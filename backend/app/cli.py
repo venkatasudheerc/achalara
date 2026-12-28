@@ -666,6 +666,19 @@ def md_daily_closes() -> int:
     return 0
 
 
+def md_macro_series() -> int:
+    """The macro series from FRED now (their whole revision history the first time)."""
+    from app.md.database import MdSession
+    from app.md.macro import run_macro_series
+
+    db = MdSession()
+    try:
+        print(run_macro_series(db))
+    finally:
+        db.close()
+    return 0
+
+
 def md_backfill(symbols: Optional[List[str]], check_only: bool) -> int:
     """Older adjusted closes from Yahoo, checked against Webull's (or the checks alone)."""
     from app.md.backfill import BackfillService
@@ -1111,6 +1124,10 @@ def main(argv=None) -> int:
         "md-adjusted-history",
         help="market data: adjusted daily closes now (in full where none are on file)",
     )
+    commands.add_parser(
+        "md-macro-series",
+        help="market data: macro series from FRED now (every revision the first time)",
+    )
     backfill = commands.add_parser(
         "md-backfill",
         help="market data: funds' older adjusted closes from Yahoo, checked against Webull's "
@@ -1264,6 +1281,8 @@ def main(argv=None) -> int:
         return md_daily_closes()
     if args.command == "md-adjusted-history":
         return md_adjusted_history()
+    if args.command == "md-macro-series":
+        return md_macro_series()
     if args.command == "md-backfill":
         return md_backfill(args.symbol, args.check_only)
     if args.command == "md-index-levels":

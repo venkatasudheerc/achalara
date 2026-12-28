@@ -695,6 +695,19 @@ login may read; each comment starts "For the portfolio engine":
   scaled on each read so the two meet on that day.
 - `md.index_close`: `symbol` (without `^`), `price_date`, `close` (a price return), `source`.
 
+**Macro series** (migration `f2c8a6e4d1b9`, `app/md/macro.py`, job `md_macro_series`):
+
+- `md.macro_series`: one row per series in `macro.SERIES` (`code`, FRED's id; `source`; `area`:
+  growth, inflation, policy or conditions; `name`, `units`, `frequency`, `seasonal` as FRED gives
+  them; `first_observed`, `last_observed`; `revisions_through`, the day every revision has been
+  read to).
+- `md.macro_value_hist`: a value for one period (`observed`) as it was known from `known_from` to
+  `known_to` (empty while it is the latest). A revision starts a new row the day it was published
+  and ends the one before. The first run reads FRED's whole history of revisions; each later run
+  reads them again from a week before the last, so repeating it changes nothing.
+- Views for the engine: `md.macro_series_list` and `md.macro_value` (`code`, `observed`, `value`,
+  `known_from`, `known_to`).
+
 **Older fund closes** (migration `e7b3d1f5a9c2`, `app/md/backfill.py`, loaded by hand with
 `md-backfill`):
 

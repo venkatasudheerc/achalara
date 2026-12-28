@@ -511,3 +511,46 @@ class PriceAdjBackfillCheck(MdModel):
     webull_off_years = Column(String(60))
     webull_misses = Column(Text)
     note = Column(String(500))
+
+
+class MacroSeries(MdModel):
+    """One macro series market data follows (``md/macro.py`` lists them): what it is
+    and how far its values, and their revisions, have been read."""
+
+    __tablename__ = "macro_series"
+    __table_args__ = {"schema": SCHEMA}
+
+    code = Column(String(30), primary_key=True)  # the source's own id, e.g. CPIAUCSL
+    source = Column(String(20), nullable=False)  # fred
+    area = Column(String(20), nullable=False)  # growth | inflation | policy | conditions
+    name = Column(String(255), nullable=False)
+    units = Column(String(200))
+    frequency = Column(String(10))  # D, W, M, Q as the source gives it
+    seasonal = Column(String(10))  # SA, NSA, …
+    first_observed = Column(Date)
+    last_observed = Column(Date)
+    # The day up to which every revision has been read: the next run reads from a week before.
+    revisions_through = Column(Date)
+    fetched_at = Column(DateTime(timezone=True))
+
+
+class MacroValueHist(MdModel):
+    """A macro series' value for one period, as it was known between two days.
+
+    A revised figure is a new row from the day it was published; the one before
+    ends the day before. So a question about a past day reads only what was
+    published by then (``known_from`` on or before it, ``known_to`` empty or not
+    before it), and every first reading is kept.
+    """
+
+    __tablename__ = "macro_value_hist"
+    __table_args__ = (
+        Index("ix_md_macro_value_hist_code_known_to", "code", "known_to"),
+        {"schema": SCHEMA},
+    )
+
+    code = Column(String(30), ForeignKey(f"{SCHEMA}.macro_series.code"), primary_key=True)
+    observed = Column(Date, primary_key=True)  # the period: a day, or a week's, month's or quarter's start
+    known_from = Column(Date, primary_key=True)
+    known_to = Column(Date)  # empty while it is the latest
+    value = Column(Numeric(20, 6), nullable=False)
