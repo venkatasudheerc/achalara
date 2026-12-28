@@ -130,7 +130,10 @@ class Run(SaaModel):
     id = Column(String(36), primary_key=True, default=_uuid)
     policy_id = Column(String(40), nullable=False)
     version = Column(Integer, nullable=False)
-    as_of = Column(Date, nullable=False)  # the last day whose figures it uses
+    as_of = Column(Date, nullable=False)  # the last day whose prices it uses
+    # What was known: macro values published by this day (the day of the freeze, unless a
+    # run for an earlier day asks for that day, so nothing published after it gets in).
+    known_by = Column(Date, nullable=False)
     frozen_at = Column(DateTime(timezone=True), nullable=False, default=_now)
     # A digest of every frozen row, so a later check can tell whether the inputs
     # would come out the same today.

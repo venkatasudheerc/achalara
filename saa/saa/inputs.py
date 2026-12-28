@@ -54,7 +54,7 @@ class Frozen:
     def lines(self) -> List[str]:
         out = [
             f"Run {self.run.id}: policy {self.run.policy_id} version {self.run.version}, "
-            f"inputs as of {self.run.as_of.isoformat()}.",
+            f"prices to {self.run.as_of.isoformat()}, macro values as known on {self.run.known_by.isoformat()}.",
         ]
         for symbol, (first, days, sources) in sorted(self.funds.items()):
             split = ", ".join(f"{n} {s}" for s, n in sorted(sources.items()))
@@ -79,14 +79,15 @@ def read_closes(db: Session, symbols: List[str], as_of: Optional[date]) -> Close
     return out
 
 
-def read_macro(db: Session, as_of: date) -> Macro:
+def read_macro(db: Session, as_of: date, known_by: date) -> Macro:
+    """Values for periods up to ``as_of``, as they were known on ``known_by``."""
     rows = db.execute(
         text(
             "select code, observed, value, known_from from md.macro_value "
-            "where observed <= :as_of and known_from <= :as_of "
-            "and (known_to is null or known_to >= :as_of) order by code, observed"
+            "where observed <= :as_of and known_from <= :known_by "
+            "and (known_to is null or known_to >= :known_by) order by code, observed"
         ),
-        {"as_of": as_of},
+        {"as_of": as_of, "known_by": known_by},
     )
     return [(code, observed, Decimal(value), known_from) for code, observed, value, known_from in rows]
 
@@ -128,8 +129,8 @@ def daily_returns(closes: Closes) -> Returns:
     return out
 
 
-def digest(rules: Rules, as_of: date, returns: Returns, macro: Macro) -> str:
-    h = hashlib.sha256(f"{rules.policy_id}|{rules.version}|{as_of.isoformat()}\n".encode())
+def digest(rules: Rules, as_of: date, known_by: date, returns: Returns, macro: Macro) -> str:
+    h = hashlib.sha256(f"{rules.policy_id}|{rules.version}|{as_of.isoformat()}|{known_by.isoformat()}\n".encode())
     for symbol in sorted(returns):
         for day, ret, source in returns[symbol]:
             h.update(f"R|{symbol}|{day.isoformat()}|{ret}|{source}\n".encode())
@@ -138,29 +139,41 @@ def digest(rules: Rules, as_of: date, returns: Returns, macro: Macro) -> str:
     return h.hexdigest()
 
 
-def _work_out(db: Session, rules: Rules, as_of: Optional[date]):
+def _work_out(db: Session, rules: Rules, as_of: Optional[date], known_by: date):
     closes = read_closes(db, rules.symbols, as_of)
     day, reasons = run_day(closes, as_of)
     if day is None:
         raise Refused(reasons)
     closes = {s: [r for r in rows if r[0] <= day] for s, rows in closes.items()}
-    macro = read_macro(db, day)
+    if known_by < day:
+        reasons.append(f"known by {known_by.isoformat()} is before the prices' day {day.isoformat()}")
+    macro = read_macro(db, day, known_by)
     if not macro:
-        reasons.append(f"no macro value was known on {day.isoformat()} (has the macro series job run?)")
+        reasons.append(f"no macro value was known on {known_by.isoformat()} (has the macro series job run?)")
     if reasons:
         raise Refused(reasons)
     returns = daily_returns(closes)
     return day, returns, macro
 
 
-def freeze(db: Session, rules: Rules, as_of: Optional[date] = None, note: Optional[str] = None) -> Frozen:
-    """Freeze a run's inputs for a policy version; refused with reasons if incomplete."""
-    day, returns, macro = _work_out(db, rules, as_of)
+def freeze(
+    db: Session,
+    rules: Rules,
+    as_of: Optional[date] = None,
+    note: Optional[str] = None,
+    known_by: Optional[date] = None,
+) -> Frozen:
+    """Freeze a run's inputs for a policy version; refused with reasons if incomplete.
+
+    ``known_by`` is today unless a run for an earlier day names that day."""
+    known_by = known_by or date.today()
+    day, returns, macro = _work_out(db, rules, as_of, known_by)
     run = Run(
         policy_id=rules.policy_id,
         version=rules.version,
         as_of=day,
-        digest=digest(rules, day, returns, macro),
+        known_by=known_by,
+        digest=digest(rules, day, known_by, returns, macro),
         note=note,
     )
     db.add(run)
@@ -193,10 +206,10 @@ def freeze(db: Session, rules: Rules, as_of: Optional[date] = None, note: Option
 def verify(db: Session, run: Run, rules: Rules) -> Tuple[bool, str]:
     """Whether today's data still gives the run's frozen inputs."""
     try:
-        day, returns, macro = _work_out(db, rules, run.as_of)
+        day, returns, macro = _work_out(db, rules, run.as_of, run.known_by)
     except Refused as refused:
         return False, f"Today's data cannot give the inputs again: {refused}"
-    if digest(rules, day, returns, macro) == run.digest:
+    if digest(rules, day, run.known_by, returns, macro) == run.digest:
         return True, "Today's data gives exactly the inputs this run froze."
     return False, (
         "Today's data gives different inputs (a source rewrote its history, or a revision "

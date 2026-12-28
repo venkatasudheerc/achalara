@@ -86,6 +86,7 @@ def upgrade() -> None:
         sa.Column("policy_id", sa.String(40), nullable=False),
         sa.Column("version", sa.Integer, nullable=False),
         sa.Column("as_of", sa.Date, nullable=False),
+        sa.Column("known_by", sa.Date, nullable=False),
         sa.Column("frozen_at", sa.DateTime(timezone=True), nullable=False),
         sa.Column("digest", sa.String(64), nullable=False),
         sa.Column("note", sa.Text),

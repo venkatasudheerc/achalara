@@ -101,13 +101,14 @@ def test_a_version_needs_an_approver_and_a_whole_benchmark(session):
 
 def test_a_freeze_copies_returns_and_the_macro_values_known_that_day(market, session):
     add_paper(session, "someone")
-    frozen = freeze(session, rules(session, "paper"), note="test")
+    frozen = freeze(session, rules(session, "paper"), note="test", known_by=LAST)
     session.commit()
     run = frozen.run
     assert run.as_of == LAST and len(frozen.funds) == 19
     first, days, sources = frozen.funds["SPY"]
     assert days == sum(sources.values()) and set(sources) == {"yahoo", "webull"}
     # Known on 24 December: October's revised reading; November's came on the 28th.
+    assert run.known_by == LAST
     macro = session.execute(text("select code, observed, value from saa.run_macro where run_id = :r"), {"r": run.id}).all()
     assert macro == [("ZZCPI", date(2026, 10, 1), Decimal("3.200000"))]
     assert verify(session, run, rules(session, "paper")) == (True, "Today's data gives exactly the inputs this run froze.")
@@ -125,7 +126,7 @@ def test_a_missing_fund_refuses_the_run_with_its_reasons(market, session, admin)
         conn.execute(text("delete from md.security_close where symbol = 'PICB'"))
         conn.execute(text("delete from md.security_close where symbol = 'GLD' and price_date > '2026-12-10'"))
     with pytest.raises(Refused) as refused:
-        freeze(session, rules(session, "paper"))
+        freeze(session, rules(session, "paper"), known_by=LAST)
     reasons = refused.value.reasons
     assert "PICB: no prices in market data" in reasons
     assert any(r.startswith("GLD: its last close is") for r in reasons)

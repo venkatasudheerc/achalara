@@ -5,10 +5,11 @@
   policy [--policy ID]        show a policy's latest version (or --version N)
   policy add-paper --approved-by NAME
                               store the paper's policy as a new version of "paper"
-  freeze [--policy ID] [--as-of DATE] [--note TEXT]
+  freeze [--policy ID] [--as-of DATE] [--known-by DATE] [--note TEXT]
                               freeze a run's inputs (refused, with every reason, if incomplete)
   runs                        the runs frozen so far
   verify RUN                  whether today's data still gives a run's frozen inputs
+  returns RUN                 each asset class's expected return by every method, from a run's inputs
   risk RUN                    the risk report of the benchmark and of equal weights, from a run's inputs
 """
 import argparse
@@ -68,7 +69,7 @@ def _freeze(args) -> int:
     with db.session() as session:
         try:
             found = rules(session, args.policy, args.version)
-            frozen = freeze(session, found, args.as_of, args.note)
+            frozen = freeze(session, found, args.as_of, args.note, args.known_by)
         except PolicyError as exc:
             print(exc, file=sys.stderr)
             return 1
@@ -141,6 +142,22 @@ def _risk(args) -> int:
     return 0
 
 
+def _returns(args) -> int:
+    from saa import frame, returns
+    from saa.models import Run
+    from saa.policy import rules
+
+    with db.session() as session:
+        run = session.get(Run, args.run_id)
+        if run is None:
+            print(f"No run {args.run_id}", file=sys.stderr)
+            return 1
+        inputs = frame.load(session, run, rules(session, run.policy_id, run.version))
+    print(f"Expected returns a year over the next 10, from run {run.id} (inputs as of {run.as_of}):")
+    print("\n".join(returns.lines(returns.estimate(inputs))))
+    return 0
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(prog="python -m saa", description="The portfolio engine.")
     commands = parser.add_subparsers(dest="command", required=True)
@@ -157,11 +174,15 @@ def main(argv=None) -> int:
     freeze.add_argument("--version", type=int)
     freeze.add_argument("--as-of", type=date.fromisoformat)
     freeze.add_argument("--note")
+    freeze.add_argument("--known-by", type=date.fromisoformat, help="macro values as known on this day (default today)")
     freeze.set_defaults(run=_freeze)
     commands.add_parser("runs").set_defaults(run=_runs)
     risk_cmd = commands.add_parser("risk")
     risk_cmd.add_argument("run_id", metavar="RUN")
     risk_cmd.set_defaults(run=_risk)
+    returns_cmd = commands.add_parser("returns")
+    returns_cmd.add_argument("run_id", metavar="RUN")
+    returns_cmd.set_defaults(run=_returns)
     verify = commands.add_parser("verify")
     verify.add_argument("run_id", metavar="RUN")
     verify.set_defaults(run=_verify)

@@ -94,7 +94,8 @@ def test_returns_come_from_the_closes_and_the_digest_is_stable():
     assert returns == {"ZZA": [(date(2026, 1, 5), Decimal("0.0100000000"), "webull")]}
     rules = Rules("zz", 1, "someone", [], [], [])
     macro = [("ZZM", date(2025, 12, 1), Decimal("2.5"), date(2025, 12, 10))]
-    first = digest(rules, date(2026, 1, 5), returns, macro)
-    assert first == digest(rules, date(2026, 1, 5), returns, macro)
+    first = digest(rules, date(2026, 1, 5), date(2026, 1, 6), returns, macro)
+    assert first == digest(rules, date(2026, 1, 5), date(2026, 1, 6), returns, macro)
+    assert first != digest(rules, date(2026, 1, 5), date(2026, 1, 7), returns, macro)
     changed = {"ZZA": [(date(2026, 1, 5), Decimal("0.0100000001"), "webull")]}
-    assert digest(rules, date(2026, 1, 5), changed, macro) != first
+    assert digest(rules, date(2026, 1, 5), date(2026, 1, 6), changed, macro) != first
