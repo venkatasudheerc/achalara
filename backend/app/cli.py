@@ -692,6 +692,20 @@ def md_shiller() -> int:
     return 0
 
 
+def md_fund_figures() -> int:
+    """Today's bond fund yields and BlackRock's forecasts, for the engine (by hand)."""
+    from app.md.database import MdSession
+    from app.md.fund_figures import FundFigures
+
+    db = MdSession()
+    try:
+        for line in FundFigures(db).run():
+            print(line)
+    finally:
+        db.close()
+    return 0
+
+
 def md_backfill(symbols: Optional[List[str]], check_only: bool) -> int:
     """Older adjusted closes from Yahoo, checked against Webull's (or the checks alone)."""
     from app.md.backfill import BackfillService
@@ -1142,6 +1156,10 @@ def main(argv=None) -> int:
         help="market data: macro series from FRED now (every revision the first time)",
     )
     commands.add_parser("md-shiller", help="market data: Shiller's S&P price, dividends, earnings and CAPE now")
+    commands.add_parser(
+        "md-fund-figures",
+        help="market data: bond funds' yields and BlackRock's forecasts now, for the engine (by hand, before a run)",
+    )
     backfill = commands.add_parser(
         "md-backfill",
         help="market data: funds' older adjusted closes from Yahoo, checked against Webull's "
@@ -1299,6 +1317,8 @@ def main(argv=None) -> int:
         return md_macro_series()
     if args.command == "md-shiller":
         return md_shiller()
+    if args.command == "md-fund-figures":
+        return md_fund_figures()
     if args.command == "md-backfill":
         return md_backfill(args.symbol, args.check_only)
     if args.command == "md-index-levels":

@@ -707,6 +707,10 @@ login may read; each comment starts "For the portfolio engine":
   reads them again from a week before the last, so repeating it changes nothing.
 - Shiller's S&P data (`md/shiller.py`) is kept in the same two tables, `source` `shiller` and `area`
   `valuation`, each value known from the day it was fetched.
+- So are the figures `md-fund-figures` fetches by hand: bond funds' yields (`FUND_YTM_<fund>`, area
+  `valuation`, observed on the day the fund's figures describe) and BlackRock's expected returns
+  (`SURVEY_BLK_<asset>`, area `survey`, observed on the day its data is as of). Codes hold up to 60
+  characters.
 - Views for the engine: `md.macro_series_list` and `md.macro_value` (`code`, `observed`, `value`,
   `known_from`, `known_to`).
 

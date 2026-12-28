@@ -32,14 +32,35 @@ GROWTH_YEARS = 40  # real earnings growth is measured over this many years
 METHODS: Dict[str, str] = {
     "historical_premium": "the fund's past return over cash's, since both have prices (at least 10 years), "
     "plus today's 3-month Treasury yield",
-    "yield": "today's yield of bonds like the fund's: Treasuries at its maturity, investment-grade corporates "
-    "as the average of Moody's Aaa and Baa yields; a bond's yield is a strong guide to its next 10 years",
+    "yield": "the fund's own yield to maturity where its company gives one (its bonds' yields weighted by "
+    "their share), else today's yield of bonds like its: Treasuries at its maturity, investment-grade "
+    "corporates as the average of Moody's Aaa and Baa; a bond's yield is a strong guide to its next 10 "
+    "years. Not net of defaults, so a corporate fund's (high yield above all) runs high, and an unhedged "
+    "foreign fund's leaves out currency moves",
     "building_block": "Shiller's dividend yield, plus real earnings growth over the last 40 years (10-year "
     "average earnings, after inflation), plus 10-year breakeven inflation, plus CAPE going back to its "
     "median of the last 30 years over 10 years",
     "cape": "one over Shiller's CAPE (an earnings yield, after inflation), plus 10-year breakeven inflation",
     "equilibrium": "the returns that make the policy's benchmark the best mix (Black-Litterman's equilibrium): "
     "today's 3-month yield plus 2.5 times the covariance with the benchmark",
+    "survey": "BlackRock's published expected return over 10 years for the asset that stands for the class "
+    "(its capital market assumptions, fetched by hand before the run); a near match is said",
+}
+
+# Asset class code → (BlackRock's series, how close). Shown to the owner before it is relied on.
+SURVEY: Dict[str, tuple] = {
+    "us_large_cap": ("SURVEY_BLK_US_LARGE_CAP_EQUITIES", "match"),
+    "us_small_cap": ("SURVEY_BLK_US_SMALL_CAP_EQUITIES", "match"),
+    "intl_developed": ("SURVEY_BLK_GLOBAL_EX_US_LARGE_CAP_EQUITIES", "near: World ex-US, with Canada"),
+    "emerging_markets": ("SURVEY_BLK_EMERGING_LARGE_CAP_EQUITIES", "match"),
+    "intermediate_treasuries": ("SURVEY_BLK_US_GOVERNMENT_ALL_MATURITIES", "match: all maturities"),
+    "long_treasuries": ("SURVEY_BLK_US_GOVERNMENT_10_YEARS", "match: 10 years and more"),
+    "ig_corporates": ("SURVEY_BLK_US_CREDIT_ALL_MATURITIES", "match"),
+    "hy_corporates": ("SURVEY_BLK_US_HIGH_YIELD", "match"),
+    "intl_sovereigns": ("SURVEY_BLK_GLOBAL_EX_US_TREASURIES_HEDGED", "near: hedged, where BWX is not"),
+    "em_debt": ("SURVEY_BLK_USD_EM_DEBT", "match"),
+    "reits": ("SURVEY_BLK_LISTED_REITS", "near: developed-world REITs, not US only"),
+    "cash": ("SURVEY_BLK_US_CASH", "match"),
 }
 
 # Asset class code → how its bond yield is read (FRED codes, averaged).
@@ -107,6 +128,9 @@ class Methods:
         )
 
     def bond_yield(self, code: str, symbol: str) -> Estimate:
+        own = _percent(self.inputs, f"FUND_YTM_{symbol}")
+        if own is not None:
+            return Estimate(own, f"{symbol}'s own yield to maturity, {own:.2%}")
         codes = YIELDS.get(code)
         if not codes:
             return Estimate(None, "no yield on file for this class")
@@ -155,6 +179,17 @@ class Methods:
         now = float(table.CAPE.dropna().iloc[-1])
         return Estimate(1 / now + self.inflation, f"1 / CAPE {now:.1f} = {1 / now:.2%}, plus inflation {self.inflation:.2%}")
 
+    def survey(self, code: str, symbol: str) -> Estimate:
+        found = SURVEY.get(code)
+        if not found:
+            return Estimate(None, "no published forecast for this class")
+        series, closeness = found
+        value = _percent(self.inputs, series)
+        if value is None:
+            return Estimate(None, f"BlackRock's figures not fetched before this run ({series})")
+        observed = self.inputs.macro_series(series).index[-1]
+        return Estimate(value, f"BlackRock, data as of {observed:%Y-%m-%d} ({closeness})")
+
     def equilibrium_all(self) -> Dict[str, Estimate]:
         """Every fund's equilibrium return at once (they come from one covariance)."""
         symbols = self.inputs.rules.symbols
@@ -177,6 +212,7 @@ def estimate(inputs: Inputs) -> List[ClassReturns]:
         "yield": methods.bond_yield,
         "building_block": methods.building_block,
         "cape": methods.cape,
+        "survey": methods.survey,
     }
     out = []
     for asset in inputs.rules.assets:

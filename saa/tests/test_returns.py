@@ -107,3 +107,19 @@ def test_every_method_says_how_it_works():
     results = returns.estimate(inputs)
     assert {name for r in results for name in r.estimates} == set(returns.METHODS)
     assert all(e.why for r in results for e in r.estimates.values())
+
+
+def test_a_funds_own_yield_comes_first_and_the_survey_says_how_close():
+    rows = RATES + [
+        ("FUND_YTM_ZZB", date(2026, 12, 24), 4.9, AS_OF),
+        ("SURVEY_BLK_US_GOVERNMENT_ALL_MATURITIES", date(2026, 9, 30), 5.51, AS_OF),
+        ("SURVEY_BLK_GLOBAL_EX_US_TREASURIES_HEDGED", date(2026, 9, 30), 5.34, AS_OF),
+    ]
+    inputs = _inputs(_daily(["ZZB", "ZZW"]), rows, [("intermediate_treasuries", "ZZB"), ("intl_sovereigns", "ZZW")], [("ZZB", 1)])
+    methods = returns.Methods(inputs)
+    own = methods.bond_yield("intermediate_treasuries", "ZZB")
+    assert own.value == pytest.approx(0.049) and "own yield" in own.why
+    assert methods.survey("intermediate_treasuries", "ZZB").value == pytest.approx(0.0551)
+    near = methods.survey("intl_sovereigns", "ZZW")
+    assert near.value == pytest.approx(0.0534) and "near: hedged" in near.why
+    assert methods.survey("gold", "ZZG").value is None

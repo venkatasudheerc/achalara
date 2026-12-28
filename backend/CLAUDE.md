@@ -93,6 +93,9 @@ python -m app.cli plaid-raw [--login "Vanguard" --client "Pat Example" --product
 # Read only: do a new Plaid login's trades match what another login's feed of the same account stored?
 python -m app.cli compare-feeds --client "Pat Example" [--days 90]
 
+# Bond funds' yields and BlackRock's forecasts, for the engine (by hand, before a run)
+python -m app.cli md-fund-figures
+
 # Funds' older adjusted closes from Yahoo, checked against Webull's and the fund company's (by hand, once; --check-only fetches nothing)
 python -m app.cli md-backfill [--symbol SPY] [--check-only]
 
@@ -1132,6 +1135,13 @@ separate from client data in `public` and `perf`. Plan, design, operation and li
   series of area `valuation` (`SHILLER_P`, `_D`, `_E`, `_CPI`, `_CAPE`), each value known from the day it
   was fetched, so a later file's change is a revision. A file of fewer than 1,000 months is reported
   as a failed run and nothing changes. Read with `xlrd` (the file is old binary Excel).
+- **Fund companies' figures and BlackRock's forecasts (`md/fund_figures.py`, `md-fund-figures`) are
+  fetched by hand before an engine run, never on a schedule**, each file kept and each figure stored as
+  a macro series known from the day it was fetched: a bond fund's yield to maturity (`FUND_YTM_<fund>`;
+  iShares: its bonds' yields weighted by their share of the fund, from the download's Holdings sheet;
+  State Street: its product file's figure) and BlackRock's US-dollar assets' expected returns over 10
+  years (`SURVEY_BLK_<asset>`, area `survey`). Which asset stands for which of the engine's classes is
+  the engine's choice. Personal use only, as for the companies' other files.
 - **Funds' older closes (`md/backfill.py`, `md.price_adj_backfill`) are loaded by hand, never on a
   schedule** (`python -m app.cli md-backfill [--symbol X] [--check-only]`): Yahoo's adjusted closes
   for the years before Webull's, kept apart from `price_adj_daily` and joined to it only in the view

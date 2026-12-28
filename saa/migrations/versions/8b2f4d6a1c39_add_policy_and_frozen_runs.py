@@ -105,7 +105,7 @@ def upgrade() -> None:
     op.create_table(
         "run_macro",
         sa.Column("run_id", sa.String(36), sa.ForeignKey(f"{S}.run.id", ondelete="CASCADE"), primary_key=True),
-        sa.Column("code", sa.String(30), primary_key=True),
+        sa.Column("code", sa.String(60), primary_key=True),
         sa.Column("observed", sa.Date, primary_key=True),
         sa.Column("value", sa.Numeric(20, 6), nullable=False),
         sa.Column("known_from", sa.Date, nullable=False),

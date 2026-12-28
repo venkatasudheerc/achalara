@@ -521,9 +521,9 @@ class MacroSeries(MdModel):
     __tablename__ = "macro_series"
     __table_args__ = {"schema": SCHEMA}
 
-    code = Column(String(30), primary_key=True)  # the source's own id, e.g. CPIAUCSL
+    code = Column(String(60), primary_key=True)  # the source's own id, e.g. CPIAUCSL
     source = Column(String(20), nullable=False)  # fred
-    area = Column(String(20), nullable=False)  # growth | inflation | policy | conditions | valuation
+    area = Column(String(20), nullable=False)  # growth | inflation | policy | conditions | valuation | survey
     name = Column(String(255), nullable=False)
     units = Column(String(200))
     frequency = Column(String(10))  # D, W, M, Q as the source gives it
@@ -550,7 +550,7 @@ class MacroValueHist(MdModel):
         {"schema": SCHEMA},
     )
 
-    code = Column(String(30), ForeignKey(f"{SCHEMA}.macro_series.code"), primary_key=True)
+    code = Column(String(60), ForeignKey(f"{SCHEMA}.macro_series.code"), primary_key=True)
     observed = Column(Date, primary_key=True)  # the period: a day, or a week's, month's or quarter's start
     known_from = Column(Date, primary_key=True)
     known_to = Column(Date)  # empty while it is the latest

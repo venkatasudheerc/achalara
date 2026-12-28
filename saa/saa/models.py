@@ -159,7 +159,7 @@ class RunMacro(SaaModel):
     __tablename__ = "run_macro"
 
     run_id = Column(String(36), ForeignKey(f"{SCHEMA}.run.id", ondelete="CASCADE"), primary_key=True)
-    code = Column(String(30), primary_key=True)
+    code = Column(String(60), primary_key=True)
     observed = Column(Date, primary_key=True)
     value = Column(Numeric(20, 6), nullable=False)
     known_from = Column(Date, nullable=False)

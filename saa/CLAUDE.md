@@ -48,9 +48,11 @@ figures (`frame.py`, `risk.py`) and its first return methods (`returns.py`). The
 - **Expected returns: a class gets only the methods that have inputs** (`returns.py`): historical
   premium (all), bond yield (Treasuries, cash and investment-grade corporates from FRED), building
   block and CAPE (US large cap, from Shiller), equilibrium (from the policy's benchmark, risk
-  aversion 2.5). Nothing is made up to fill a gap; the blend is the plain average of those that
-  ran. Fund-company yields and valuations and the managers' published forecasts are fetched by hand
-  before a run (step 1.2b). Every choice a method makes is stated in `METHODS`.
+  aversion 2.5), survey (BlackRock's capital market assumptions, through `returns.SURVEY`, which says
+  where a class is only a near match). The yield method prefers a fund's own yield to maturity
+  (`FUND_YTM_<fund>`). Nothing is made up to fill a gap; the blend is the plain average of those
+  that ran. Before a run, fetch the fund figures by hand (`python -m app.cli md-fund-figures`), then
+  freeze. Every choice a method makes is stated in `METHODS`.
 - **Nothing runs all the time.** The container starts for a run and exits
   (`docker compose run --rm saa <command>`); it gets only its own login, never `deploy/.env`.
 
