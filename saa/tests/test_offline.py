@@ -48,3 +48,53 @@ def test_status_needs_the_schema():
 def test_unknown_command_is_refused():
     with pytest.raises(SystemExit):
         main(["trade"])
+
+
+def test_a_run_day_is_the_last_day_every_fund_has_a_close():
+    from datetime import date
+    from decimal import Decimal
+
+    from saa.inputs import run_day
+
+    closes = {
+        "ZZA": [(date(2026, 12, 23), Decimal(1), "webull"), (date(2026, 12, 24), Decimal(1), "webull")],
+        "ZZB": [(date(2026, 12, 23), Decimal(1), "webull")],
+    }
+    assert run_day(closes, None) == (date(2026, 12, 23), [])
+    day, reasons = run_day({**closes, "ZZC": []}, None)
+    assert reasons == ["ZZC: no prices in market data"]
+
+
+def test_a_fund_that_stopped_updating_refuses_the_run():
+    from datetime import date
+    from decimal import Decimal
+
+    from saa.inputs import run_day
+
+    closes = {
+        "ZZA": [(date(2026, 12, 24), Decimal(1), "webull")],
+        "ZZOLD": [(date(2026, 12, 1), Decimal(1), "webull")],
+    }
+    day, reasons = run_day(closes, None)
+    assert day == date(2026, 12, 24)
+    assert len(reasons) == 1 and reasons[0].startswith("ZZOLD: its last close is 2026-12-01")
+    day, reasons = run_day(closes, date(2026, 12, 24))
+    assert reasons and "ZZOLD" in reasons[0]
+
+
+def test_returns_come_from_the_closes_and_the_digest_is_stable():
+    from datetime import date
+    from decimal import Decimal
+
+    from saa.inputs import daily_returns, digest
+    from saa.policy import Rules
+
+    closes = {"ZZA": [(date(2026, 1, 2), Decimal("100"), "yahoo"), (date(2026, 1, 5), Decimal("101"), "webull")]}
+    returns = daily_returns(closes)
+    assert returns == {"ZZA": [(date(2026, 1, 5), Decimal("0.0100000000"), "webull")]}
+    rules = Rules("zz", 1, "someone", [], [], [])
+    macro = [("ZZM", date(2025, 12, 1), Decimal("2.5"), date(2025, 12, 10))]
+    first = digest(rules, date(2026, 1, 5), returns, macro)
+    assert first == digest(rules, date(2026, 1, 5), returns, macro)
+    changed = {"ZZA": [(date(2026, 1, 5), Decimal("0.0100000001"), "webull")]}
+    assert digest(rules, date(2026, 1, 5), changed, macro) != first

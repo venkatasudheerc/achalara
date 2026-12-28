@@ -1,8 +1,8 @@
 # CLAUDE.md: the portfolio engine
 
 Guidance for `saa/` (strategic asset allocation). Why it is separate:
-`../smriti/decisions/2026-12-26-saa-is-its-own-project.md`. **Built so far: the skeleton** (its
-schema, login, migrations, container and CI); no tables or calculations yet.
+`../smriti/decisions/2026-12-26-saa-is-its-own-project.md`. **Built so far: Phase 0** (its schema,
+login, migrations, container and CI; the policy; freezing a run's inputs). No calculations yet.
 
 ## Boundaries
 
@@ -20,7 +20,15 @@ schema, login, migrations, container and CI); no tables or calculations yet.
   `md.index_close`; `md.macro_series_list` and `md.macro_value`, each value with the days it was
   known, so a run reads only what was published by its date), never `md`'s tables. `status` fails if the login can read
   anything else in `md`.
-- **Everything is keyed by a policy and its version,** never by a person.
+- **Everything is keyed by a policy and its version,** never by a person. A stored version is
+  never changed or removed, and a run's frozen inputs are never changed (a run may be removed
+  whole). The engine's login owns the schema, so a grant cannot hold this: the trigger
+  `saa.refuse_change` does. A change of rules is a new version, added only by
+  `python -m saa policy`, with the name of the person who approved it. Version 1 of `paper` is the
+  paper's policy (`policy.PAPER_*`): a starting point, not the household's own rules.
+- **A run computes only from what it froze** (`inputs.freeze`): every fund's daily total return and
+  the macro values as known on its day, read from `md`'s views. It is refused, with every reason,
+  when a fund has no prices or stopped updating (`STALE_DAYS`), or no macro value was known.
 - **Achalara must work without the engine.** Nothing in `backend/` or `frontend/` may fail because
   the engine is stopped, missing or wrong. The backend never runs the engine's migrations.
 
@@ -37,7 +45,7 @@ schema, login, migrations, container and CI); no tables or calculations yet.
 
 | Path | What |
 |---|---|
-| `saa/` (the package) | `config.py` (its own settings, from `saa/.env` or the environment), `db.py`, `base.py` (`SaaModel`, schema `saa`), `models.py`, `status.py`, `__main__.py` |
+| `saa/` (the package) | `config.py` (its own settings, from `saa/.env` or the environment), `db.py`, `base.py` (`SaaModel`, schema `saa`), `models.py` (policy and runs), `policy.py` (versions, the paper's), `inputs.py` (freezing and verifying a run), `status.py`, `__main__.py` |
 | `migrations/` | Its own Alembic history; version table `saa.alembic_version` |
 | `sql/create_login.sql` | The login and the `saa` schema it owns; safe to run again (it also gives tables back after a restore) |
 | `tests/` | `test_offline.py` needs nothing; `test_login_rights.py` needs Postgres (marked `postgres`) |
@@ -58,6 +66,11 @@ docker exec -i pms-db psql -q -U postgres -d saa_test \
 export SAA_DATABASE_URL=postgresql://saa_engine:<password>@localhost:5432/saa_test
 .venv/bin/python -m saa migrate        # or: .venv/bin/alembic upgrade head
 .venv/bin/python -m saa status         # what the login can reach; fails if it can read client data
+.venv/bin/python -m saa policy add-paper --approved-by "<name>"   # the paper's policy as a new version
+.venv/bin/python -m saa policy [--policy paper] [--version N]      # a version in plain lines
+.venv/bin/python -m saa freeze [--as-of 2026-12-24] [--note TEXT]  # freeze a run's inputs
+.venv/bin/python -m saa runs                                      # the runs frozen so far
+.venv/bin/python -m saa verify <run id>   # whether today's data still gives the run's inputs
 
 # Tests: the Postgres ones also need the owner's address, on a database made for tests
 SAA_TEST_ADMIN_URL=postgresql://postgres:<password>@localhost:5432/saa_test .venv/bin/pytest

@@ -20,7 +20,9 @@ SELECT format(
 GRANT CONNECT ON DATABASE :"db" TO :"engine";
 CREATE SCHEMA IF NOT EXISTS saa AUTHORIZATION :"engine";
 ALTER SCHEMA saa OWNER TO :"engine";
-ALTER ROLE :"engine" SET search_path = saa;
+-- No search path of its own: every name it uses carries its schema, and a default of saa
+-- would make Alembic read the tables back without one.
+ALTER ROLE :"engine" RESET search_path;
 REVOKE ALL ON SCHEMA public FROM :"engine";
 
 -- Give back what a restore handed to the database's owner.
