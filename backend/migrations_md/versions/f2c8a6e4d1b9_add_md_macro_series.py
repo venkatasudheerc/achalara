@@ -33,7 +33,7 @@ VIEWS = {
                first_observed, last_observed
           from md.macro_series
         """,
-        "the macro series it may use: area is growth, inflation, policy or conditions; "
+        "the macro series it may use: area is growth, inflation, policy, conditions or valuation; "
         "frequency and units as the source gives them.",
     ),
     "macro_value": (

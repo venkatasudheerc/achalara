@@ -514,15 +514,16 @@ class PriceAdjBackfillCheck(MdModel):
 
 
 class MacroSeries(MdModel):
-    """One macro series market data follows (``md/macro.py`` lists them): what it is
-    and how far its values, and their revisions, have been read."""
+    """One macro series market data follows (``md/macro.py`` lists FRED's,
+    ``md/shiller.py`` Shiller's): what it is and how far its values, and their
+    revisions, have been read."""
 
     __tablename__ = "macro_series"
     __table_args__ = {"schema": SCHEMA}
 
     code = Column(String(30), primary_key=True)  # the source's own id, e.g. CPIAUCSL
     source = Column(String(20), nullable=False)  # fred
-    area = Column(String(20), nullable=False)  # growth | inflation | policy | conditions
+    area = Column(String(20), nullable=False)  # growth | inflation | policy | conditions | valuation
     name = Column(String(255), nullable=False)
     units = Column(String(200))
     frequency = Column(String(10))  # D, W, M, Q as the source gives it

@@ -1126,6 +1126,12 @@ separate from client data in `public` and `perf`. Plan, design, operation and li
   always fetched whole, since FRED answers a server error to a window with none. The weekly stress
   indexes (NFCI, STLFSI4) are re-estimated across their whole history every week, so they hold most of
   the rows (about 1.3 million of 1.5 million at the first load, 166 MB with the index).
+- **Shiller's S&P data (`md/shiller.py`, job `md_shiller`, the 6th of each month, or `md-shiller`)**:
+  price, dividends, earnings, CPI and CAPE since 1871, from shillerdata.com (the Yale copy stopped in
+  2023; the file's address changes with each upload, so it is found from the page). Stored as macro
+  series of area `valuation` (`SHILLER_P`, `_D`, `_E`, `_CPI`, `_CAPE`), each value known from the day it
+  was fetched, so a later file's change is a revision. A file of fewer than 1,000 months is reported
+  as a failed run and nothing changes. Read with `xlrd` (the file is old binary Excel).
 - **Funds' older closes (`md/backfill.py`, `md.price_adj_backfill`) are loaded by hand, never on a
   schedule** (`python -m app.cli md-backfill [--symbol X] [--check-only]`): Yahoo's adjusted closes
   for the years before Webull's, kept apart from `price_adj_daily` and joined to it only in the view

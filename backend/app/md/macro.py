@@ -73,8 +73,11 @@ SERIES: List[Series] = [
     # Monetary policy
     Series("DFF", "policy"),  # effective federal funds rate, daily
     Series("DGS3MO", "policy"),  # 3-month Treasury yield
+    Series("DGS1", "policy"),  # 1-year Treasury yield
     Series("DGS2", "policy"),  # 2-year Treasury yield
+    Series("DGS5", "policy"),  # 5-year Treasury yield
     Series("DGS10", "policy"),  # 10-year Treasury yield
+    Series("DGS30", "policy"),  # 30-year Treasury yield
     Series("DFII10", "policy"),  # 10-year real yield (TIPS)
     Series("T10Y2Y", "policy"),  # 10-year less 2-year
     Series("T10Y3M", "policy"),  # 10-year less 3-month
@@ -82,6 +85,8 @@ SERIES: List[Series] = [
     Series("NFCI", "conditions"),  # Chicago Fed financial conditions, weekly
     Series("STLFSI4", "conditions"),  # St. Louis Fed financial stress, weekly
     Series("BAA10Y", "conditions"),  # Moody's Baa corporate less 10-year Treasury
+    Series("DAAA", "conditions"),  # Moody's seasoned Aaa corporate yield
+    Series("DBAA", "conditions"),  # Moody's seasoned Baa corporate yield
 ]
 
 

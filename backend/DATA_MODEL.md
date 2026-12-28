@@ -705,6 +705,8 @@ login may read; each comment starts "For the portfolio engine":
   `known_to` (empty while it is the latest). A revision starts a new row the day it was published
   and ends the one before. The first run reads FRED's whole history of revisions; each later run
   reads them again from a week before the last, so repeating it changes nothing.
+- Shiller's S&P data (`md/shiller.py`) is kept in the same two tables, `source` `shiller` and `area`
+  `valuation`, each value known from the day it was fetched.
 - Views for the engine: `md.macro_series_list` and `md.macro_value` (`code`, `observed`, `value`,
   `known_from`, `known_to`).
 
