@@ -19,6 +19,9 @@ class SaaSettings(BaseSettings):
     # The engine's own login (deploy/create-saa-login.sh): owns the saa schema,
     # reads only what it is granted, and nothing in public or perf.
     saa_database_url: str = ""
+    # The engine's own Claude key, so its cost shows on its own. Empty: the SDK's other
+    # credentials (an `ant auth login` profile) are used.
+    anthropic_api_key: str = ""
     log_level: str = "INFO"
 
     @field_validator("saa_database_url")

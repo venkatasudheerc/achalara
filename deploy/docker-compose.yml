@@ -80,7 +80,7 @@ services:
         condition: service_healthy
 
   # The portfolio engine (saa/): a one-off run, never started by "up" (its own
-  # profile). It gets only its own login, not .env, so it holds no other secret,
+  # profile). It gets only its own login and Claude key, not .env, so it holds no other secret,
   # and a hard memory limit, so a run that grows stops itself, never the database.
   #   docker compose run --rm saa migrate | status
   saa:
@@ -88,6 +88,7 @@ services:
     profiles: ["saa"]
     environment:
       SAA_DATABASE_URL: postgresql://${SAA_ENGINE_USER:-saa_engine}:${SAA_ENGINE_PASSWORD:-}@db:5432/${POSTGRES_DB:-achalara}
+      ANTHROPIC_API_KEY: ${SAA_ANTHROPIC_API_KEY:-}
     mem_limit: 700m
     memswap_limit: 700m
     depends_on:

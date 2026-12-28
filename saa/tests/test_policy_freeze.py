@@ -64,7 +64,7 @@ def session(engine_login, admin):
     # them as the owner, with the guard set aside for that alone.
     with admin.begin() as conn:
         conn.execute(text("set session_replication_role = replica"))
-        for table in ("run_weight", "run_portfolio", "run_estimate", "run_macro", "run_return", "run", "policy_limit", "policy_benchmark", "policy_asset", "policy_version", "policy"):
+        for table in ("agent_call", "prompt", "run_weight", "run_portfolio", "run_estimate", "run_macro", "run_return", "run", "policy_limit", "policy_benchmark", "policy_asset", "policy_version", "policy"):
             conn.execute(text(f"delete from saa.{table}"))
 
 
@@ -152,5 +152,22 @@ def test_a_runs_results_are_stored_once_and_never_changed(market, session):
     stored = session.query(RunPortfolio).filter_by(run_id=run.id).one()
     stored.verdict = "changed"
     with pytest.raises(DBAPIError, match="never changed"):
+        session.flush()
+    session.rollback()
+
+
+def test_a_prompt_only_gains_versions(session):
+    from saa import prompts
+    from saa.models import Prompt
+
+    assert prompts.add(session, "zzagent", "First instructions.", "someone") == 1
+    with pytest.raises(prompts.PromptError, match="already has this text"):
+        prompts.add(session, "zzagent", "First instructions.", "someone")
+    assert prompts.add(session, "zzagent", "Second instructions.", "someone") == 2
+    assert prompts.get(session, "zzagent").version == 2 and prompts.get(session, "zzagent", 1).text == "First instructions."
+    session.commit()
+    found = session.get(Prompt, ("zzagent", 1))
+    found.text = "rewritten"
+    with pytest.raises(DBAPIError, match="a change is a new version"):
         session.flush()
     session.rollback()

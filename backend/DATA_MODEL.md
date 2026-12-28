@@ -805,6 +805,10 @@ not kept here but once, in `md`, which the engine reads through views.
   `why_not`, expected return and volatility, tracking error, deepest fall, `stress_fall` and
   `stress_note` from the 2008 test, `refused`, `verdict`) and
   `saa.run_weight` (`name`, `symbol`, `weight`).
+- `saa.prompt` (`name`, `version`, `text`, `approved_by`, `note`): an agent's instructions, kept here
+  and not in the repository; a version is never changed or removed. `saa.agent_call` (`run_id`,
+  `agent`, the prompt version, `model_asked`, `model_served`, `effort`, `sent`, `answer`,
+  `stop_reason`, tokens, `request_id`, `accepted`, `problem`): every call to Claude, never changed.
 
 - Owned by the engine's own login (`saa/sql/create_login.sql`), which has no rights in `public` or
   `perf` and in `md` only on the views granted to it. It cannot create schemas or roles.

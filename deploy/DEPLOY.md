@@ -275,6 +275,9 @@ sudo docker compose run --rm saa migrate
 sudo docker compose run --rm saa status      # fails if the login can read client data
 ```
 
+The engine's macro reading calls Claude with its own key, `SAA_ANTHROPIC_API_KEY` in `deploy/.env`,
+which `docker-compose.yml` hands the engine's container alone.
+
 After a restore, run `create-saa-login.sh` again: `restore.sh` restores without owners, which
 hands the engine's tables to the owner login, and the script gives them back. The backend never
 runs the engine's migrations, and Achalara works whether or not the engine is set up.
