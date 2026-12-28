@@ -46,11 +46,12 @@ def work_out(db: Session, run: Run, rules: Rules) -> Result:
     ctx = optimise.context(inputs, estimates)
     sigma_all = risk.covariance(inputs.common(rules.symbols))
     inflation = returns.Methods(inputs).inflation
+    all_months = inputs.monthly
     result = Result(run, rules, estimates, span=f"{ctx.months.index[0]:%Y-%m} to {ctx.months.index[-1]:%Y-%m}")
 
     def judged(p: Portfolio) -> Portfolio:
         if p.weights is not None:
-            p.figures = check.figures(p.weights, rules, ctx.mu, sigma_all, ctx.months, inflation)
+            p.figures = check.figures(p.weights, rules, ctx.mu, sigma_all, ctx.months, inflation, all_months)
             p.verdict = check.check(p.figures, rules)
         return p
 
@@ -95,6 +96,8 @@ def store(db: Session, result: Result) -> None:
                 expected_volatility=None if f is None else f.expected_volatility,
                 tracking_error=None if f is None else f.tracking_error,
                 max_drawdown=None if f is None else f.max_drawdown,
+                stress_fall=None if f is None or f.stress is None else f.stress.fall,
+                stress_note=None if f is None or f.stress is None else f.stress.said()[:300],
                 refused=None if v is None else v.refused,
                 verdict=None if v is None else v.summary()[:300],
             )
@@ -115,19 +118,22 @@ def store(db: Session, result: Result) -> None:
 def lines(result: Result) -> List[str]:
     out = [f"Run {result.run.id}: prices to {result.run.as_of}, known by {result.run.known_by}; estimates over {result.span}."]
     for kind, title in (("candidate", "Candidates (19 methods)"), ("ensemble", "Ensembles (of the candidates within every hard limit)")):
-        out += ["", title, f"{'':26}{'return':>8}{'vol':>7}{'track':>7}{'fall':>7}  verdict; largest weights"]
+        out += ["", title, f"{'':26}{'return':>8}{'vol':>7}{'track':>7}{'fall':>7}{'2008':>7}  verdict; largest weights"]
         for p in result.of(kind):
             if p.weights is None:
                 out.append(f"{p.name:26}  not available: {p.why_not}")
                 continue
             f = p.figures
             top = ", ".join(f"{s} {w:.0%}" for s, w in p.weights.sort_values(ascending=False).head(4).items() if w >= 0.005)
+            fall_2008 = f"{f.stress.fall:>7.1%}" if f.stress is not None else f"{'':>7}"
             out.append(
                 f"{p.name:26}{f.expected_return:>8.2%}{f.expected_volatility:>7.2%}{f.tracking_error:>7.2%}"
-                f"{f.max_drawdown:>7.1%}  {p.verdict.summary()}; {top}"
+                f"{f.max_drawdown:>7.1%}{fall_2008}  {p.verdict.summary()}; {top}"
             )
     out += ["", "return and vol: expected, from the blended estimates and the covariance; track: expected tracking error",
-            "against the benchmark; fall: the deepest fall over the months on file (risk.DEFINITIONS)."]
+            "against the benchmark; fall: the deepest fall over the months on file (risk.DEFINITIONS); 2008: the fall",
+            "from 2007-10 to 2009-03, a fund with no price in a month having its weight spread across the others",
+            "that month (stress.py). The drawdown limit reads the deeper of the two."]
     return out
 
 

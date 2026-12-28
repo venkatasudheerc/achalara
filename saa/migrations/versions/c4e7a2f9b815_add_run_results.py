@@ -43,6 +43,8 @@ def upgrade() -> None:
         sa.Column("expected_volatility", sa.Numeric(12, 8)),
         sa.Column("tracking_error", sa.Numeric(12, 8)),
         sa.Column("max_drawdown", sa.Numeric(12, 8)),
+        sa.Column("stress_fall", sa.Numeric(12, 8)),
+        sa.Column("stress_note", sa.String(300)),
         sa.Column("refused", sa.Boolean),
         sa.Column("verdict", sa.String(300)),
         schema=S,

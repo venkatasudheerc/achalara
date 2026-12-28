@@ -191,7 +191,9 @@ class RunPortfolio(SaaModel):
     expected_return = Column(Numeric(12, 8))
     expected_volatility = Column(Numeric(12, 8))
     tracking_error = Column(Numeric(12, 8))
-    max_drawdown = Column(Numeric(12, 8))
+    max_drawdown = Column(Numeric(12, 8))  # over the months on file
+    stress_fall = Column(Numeric(12, 8))  # the 2008 test's (stress.py)
+    stress_note = Column(String(300))  # which funds' weights were spread, and for how long
     refused = Column(Boolean)  # broke a hard limit
     verdict = Column(String(300))
 

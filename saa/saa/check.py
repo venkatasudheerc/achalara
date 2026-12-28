@@ -8,8 +8,9 @@ pass unchecked.
 
 Figures, each as ``risk.py`` defines it: expected return and volatility from the
 run's estimates and covariance; tracking error against the benchmark ex ante; the
-deepest fall over the months every fund has (from July 2010 with the paper's
-policy). Real return is the expected return less 10-year breakeven inflation.
+deepest fall: the deeper of the fall over the months every fund has (from July
+2010 with the paper's policy) and the 2008 stress test's (``stress.py``). Real
+return is the expected return less 10-year breakeven inflation.
 """
 from dataclasses import dataclass, field
 from typing import Callable, Dict, List, Optional, Tuple
@@ -35,6 +36,12 @@ class Figures:
     max_drawdown: float
     inflation: float
     months: str  # the span the drawdown is measured over
+    stress: Optional["object"] = None  # the 2008 test (stress.Stress), when run
+
+    @property
+    def worst_fall(self) -> float:
+        """The deeper of the fall over the months on file and the 2008 test's."""
+        return min(self.max_drawdown, self.stress.fall) if self.stress is not None else self.max_drawdown
 
 
 def figures(
@@ -44,7 +51,9 @@ def figures(
     sigma_all: pd.DataFrame,
     months: pd.DataFrame,
     inflation: float,
+    all_months: Optional[pd.DataFrame] = None,
 ) -> Figures:
+    """``all_months``: every fund's monthly returns since launch, for the 2008 test."""
     """``sigma_all`` covers the universe and the benchmark's funds; ``months`` the universe."""
     universe = [a.symbol for a in rules.assets]
     symbols = list(sigma_all.columns)
@@ -61,7 +70,17 @@ def figures(
         max_drawdown=risk.max_drawdown(pd.Series(path)),
         inflation=inflation,
         months=f"{months.index[0]:%Y-%m} to {months.index[-1]:%Y-%m}",
+        stress=None if all_months is None else _stress(weights.reindex(universe).fillna(0.0), all_months),
     )
+
+
+def _stress(weights, all_months):
+    from saa import stress
+
+    try:
+        return stress.run(weights, all_months)
+    except ValueError:
+        return None
 
 
 def _within(value: float, low: Optional[float], high: Optional[float]) -> bool:
@@ -93,7 +112,10 @@ def _volatility(f: Figures, low, high) -> Tuple[bool, str]:
 
 
 def _max_drawdown(f: Figures, low, high) -> Tuple[bool, str]:
-    return _within(f.max_drawdown, low, high), f"deepest fall {f.max_drawdown:.1%}, {f.months}"
+    said = f"deepest fall {f.max_drawdown:.1%}, {f.months}"
+    if f.stress is not None:
+        said += f"; in 2008 {f.stress.said()}"
+    return _within(f.worst_fall, low, high), said
 
 
 CHECKS: Dict[str, Callable[[Figures, Optional[float], Optional[float]], Tuple[bool, str]]] = {
@@ -134,7 +156,7 @@ VALUES: Dict[str, Callable[[Figures], float]] = {
     "tracking_error": lambda f: f.tracking_error,
     "real_return": lambda f: f.expected_return - f.inflation,
     "volatility": lambda f: f.expected_volatility,
-    "max_drawdown": lambda f: f.max_drawdown,
+    "max_drawdown": lambda f: f.worst_fall,
 }
 
 

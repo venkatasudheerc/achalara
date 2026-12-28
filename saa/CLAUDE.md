@@ -5,7 +5,7 @@ Guidance for `saa/` (strategic asset allocation). Why it is separate:
 login, migrations, container and CI; the policy; freezing a run's inputs) and Phase 1's risk
 figures (`frame.py`, `risk.py`), return methods (`returns.py`), the 19 optimisers (`optimise.py`) and
 the policy checker (`check.py`), the ensembles (`ensemble.py`) and one command for a whole run
-(`pipeline.py`, `python -m saa report`). **Phase 1 is done** but for the 2008 stress test.
+(`pipeline.py`, `python -m saa report`), with the 2008 stress test (`stress.py`). **Phase 1 is done.**
 
 ## Boundaries
 
@@ -66,6 +66,11 @@ the policy checker (`check.py`), the ensembles (`ensemble.py`) and one command f
   candidates within every hard limit; choosing among them is judgment, not built. Regime-conditional
   and composite-score weighting say they are not available (the macro reading; scoring rules not
   designed).
+- **The 2008 stress test spreads, never invents** (`stress.py`, the owner's choice of 2026-12-28): from
+  October 2007 to March 2009, a fund with no price in a month (PICB before June 2010; BWX and EMB in
+  late 2007) has its weight spread across the others in proportion that month, and the result says
+  which and for how long. The drawdown limit reads the deeper of that fall and the fall over the
+  months on file.
 - **Nothing runs all the time.** The container starts for a run and exits
   (`docker compose run --rm saa <command>`); it gets only its own login, never `deploy/.env`.
 
@@ -73,7 +78,7 @@ the policy checker (`check.py`), the ensembles (`ensemble.py`) and one command f
 
 | Path | What |
 |---|---|
-| `saa/` (the package) | `config.py` (its own settings, from `saa/.env` or the environment), `db.py`, `base.py` (`SaaModel`, schema `saa`), `models.py` (policy and runs), `policy.py` (versions, the paper's), `inputs.py` (freezing and verifying a run), `frame.py` (a run's inputs as tables: daily, monthly, the months every fund has), `risk.py` (risk figures, each with its definition in `DEFINITIONS`), `returns.py` (expected returns by method, each described in `METHODS`), `optimise.py` (the 19 ways of building a portfolio, in `METHODS` with their groups and settings), `check.py` (a candidate against its policy's limits), `ensemble.py` (the seven ways of combining the candidates within every hard limit), `pipeline.py` (a whole run, and storing its results once), `status.py`, `__main__.py` |
+| `saa/` (the package) | `config.py` (its own settings, from `saa/.env` or the environment), `db.py`, `base.py` (`SaaModel`, schema `saa`), `models.py` (policy and runs), `policy.py` (versions, the paper's), `inputs.py` (freezing and verifying a run), `frame.py` (a run's inputs as tables: daily, monthly, the months every fund has), `risk.py` (risk figures, each with its definition in `DEFINITIONS`), `returns.py` (expected returns by method, each described in `METHODS`), `optimise.py` (the 19 ways of building a portfolio, in `METHODS` with their groups and settings), `check.py` (a candidate against its policy's limits), `ensemble.py` (the seven ways of combining the candidates within every hard limit), `pipeline.py` (a whole run, and storing its results once), `stress.py` (the fall from October 2007 to March 2009), `status.py`, `__main__.py` |
 | `migrations/` | Its own Alembic history; version table `saa.alembic_version` |
 | `sql/create_login.sql` | The login and the `saa` schema it owns; safe to run again (it also gives tables back after a restore) |
 | `tests/` | `test_offline.py` needs nothing; `test_login_rights.py` needs Postgres (marked `postgres`) |

@@ -802,7 +802,8 @@ not kept here but once, in `md`, which the engine reads through views.
 - A run's results, stored once by `python -m saa report --store` and never changed:
   `saa.run_estimate` (`symbol`, `method`, `value`, `why`: each class's expected return by each method
   and the blend), `saa.run_portfolio` (`name`, `kind` candidate or ensemble, `group`, `does`,
-  `why_not`, expected return and volatility, tracking error, deepest fall, `refused`, `verdict`) and
+  `why_not`, expected return and volatility, tracking error, deepest fall, `stress_fall` and
+  `stress_note` from the 2008 test, `refused`, `verdict`) and
   `saa.run_weight` (`name`, `symbol`, `weight`).
 
 - Owned by the engine's own login (`saa/sql/create_login.sql`), which has no rights in `public` or
