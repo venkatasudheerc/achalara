@@ -15,6 +15,7 @@ import uuid
 from sqlalchemy import (
     Index,
     BigInteger,
+    Boolean,
     Numeric,
     Column,
     Date,
@@ -446,3 +447,61 @@ class IndexLevelHist(MdModel):
     close = Column(Numeric(18, 4), nullable=False)
     source = Column(String(20), nullable=False)  # yahoo
     fetched_at = Column(DateTime(timezone=True), nullable=False)
+
+
+class PriceAdjBackfill(MdModel):
+    """A fund's adjusted close for a day before Webull's history begins, from
+    another source (Yahoo), loaded once by hand (``md-backfill``).
+
+    Kept apart from ``price_adj_daily`` so Webull's series, and what Research
+    shows from it, never mixes sources. Every answer is kept in ``source_file``.
+    The two meet only in the view ``md.security_close``, and only for a fund
+    whose checks passed (``price_adj_backfill_check``): it scales these closes,
+    on each read, to Webull's on the first day both have.
+    """
+
+    __tablename__ = "price_adj_backfill"
+    __table_args__ = {"schema": SCHEMA}
+
+    security_id = Column(
+        String(36),
+        ForeignKey(f"{SCHEMA}.security.id", ondelete="CASCADE"),
+        primary_key=True,
+    )
+    source = Column(String(20), primary_key=True)  # yahoo
+    price_date = Column(Date, primary_key=True)
+    adj_close = Column(Numeric(18, 6), nullable=False)
+    source_file_id = Column(String(36), ForeignKey(f"{SCHEMA}.source_file.id"))
+    fetched_at = Column(DateTime(timezone=True), nullable=False)
+
+
+class PriceAdjBackfillCheck(MdModel):
+    """Whether a fund's older closes from a source agree with Webull's well
+    enough to be joined to them, and why (``md.backfill.check``).
+
+    Worked out again from the stored closes by every load and by
+    ``md-backfill --check-only``, so it always says what the rows say now.
+    """
+
+    __tablename__ = "price_adj_backfill_check"
+    __table_args__ = {"schema": SCHEMA}
+
+    security_id = Column(
+        String(36),
+        ForeignKey(f"{SCHEMA}.security.id", ondelete="CASCADE"),
+        primary_key=True,
+    )
+    source = Column(String(20), primary_key=True)
+    checked_at = Column(DateTime(timezone=True), nullable=False)
+    joined = Column(Boolean, nullable=False)
+    first_day = Column(Date)  # the source's first close
+    webull_from = Column(Date)  # Webull's first close: older days come from the source
+    overlap_days = Column(Integer, nullable=False)
+    # Share of overlapping days whose returns differ by more than DAY_GAP.
+    days_apart_share = Column(Numeric(8, 6))
+    worst_day_gap = Column(Numeric(10, 6))  # in return, 0.001 = 0.1 percentage point
+    year_gap = Column(Numeric(10, 6))  # annual return over the overlap, the same unit
+    impossible_days = Column(Integer, nullable=False)  # before Webull: moves past MOVE_LIMIT
+    longest_gap = Column(Integer)  # weekdays with no close, before Webull
+    issuer = Column(String(20), nullable=False)  # agrees | differs | not_available | not_run
+    note = Column(String(500))

@@ -7,7 +7,7 @@
     python -m app.cli md-index-membership
 """
 import argparse
-from typing import Optional
+from typing import List, Optional
 import getpass
 import sys
 from datetime import date
@@ -666,6 +666,24 @@ def md_daily_closes() -> int:
     return 0
 
 
+def md_backfill(symbols: Optional[List[str]], check_only: bool) -> int:
+    """Older adjusted closes from Yahoo, checked against Webull's (or the checks alone)."""
+    from app.md.backfill import BackfillService
+    from app.md.database import MdSession
+
+    db = MdSession()
+    try:
+        service = BackfillService(db)
+        outcomes = service.check_only() if check_only else service.load(symbols)
+        for outcome in outcomes:
+            print(outcome.line())
+        joined = sum(1 for o in outcomes if o.check and o.check.joined)
+    finally:
+        db.close()
+    print(f"{joined} of {len(outcomes)} joined to Webull's history in md.security_close")
+    return 0
+
+
 def md_adjusted_history() -> int:
     """Fetch adjusted history now: in full for securities without it."""
     from app.md.adjusted import run_adjusted_history
@@ -1093,6 +1111,15 @@ def main(argv=None) -> int:
         "md-adjusted-history",
         help="market data: adjusted daily closes now (in full where none are on file)",
     )
+    backfill = commands.add_parser(
+        "md-backfill",
+        help="market data: funds' older adjusted closes from Yahoo, checked against Webull's "
+        "(every tracked fund, or those named); run by hand, once",
+    )
+    backfill.add_argument("--symbol", action="append", help="one fund; repeat for more")
+    backfill.add_argument(
+        "--check-only", action="store_true", help="work out the checks again, fetching nothing"
+    )
     levels_cmd = commands.add_parser(
         "md-index-levels", help="market data: index levels now (in full the first time)"
     )
@@ -1237,6 +1264,8 @@ def main(argv=None) -> int:
         return md_daily_closes()
     if args.command == "md-adjusted-history":
         return md_adjusted_history()
+    if args.command == "md-backfill":
+        return md_backfill(args.symbol, args.check_only)
     if args.command == "md-index-levels":
         return md_index_levels(args.market)
     if args.command == "md-refresh-returns":
