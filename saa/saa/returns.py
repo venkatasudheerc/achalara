@@ -47,7 +47,8 @@ METHODS: Dict[str, str] = {
     "(its capital market assumptions, fetched by hand before the run); a near match is said",
 }
 
-# Asset class code → (BlackRock's series, how close). Shown to the owner before it is relied on.
+# Asset class code → (BlackRock's series, how close). Confirmed by the owner on 2026-12-28,
+# near matches included and marked.
 SURVEY: Dict[str, tuple] = {
     "us_large_cap": ("SURVEY_BLK_US_LARGE_CAP_EQUITIES", "match"),
     "us_small_cap": ("SURVEY_BLK_US_SMALL_CAP_EQUITIES", "match"),
