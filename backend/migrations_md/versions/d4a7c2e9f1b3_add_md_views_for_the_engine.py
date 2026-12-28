@@ -1,4 +1,4 @@
-"""add md views the portfolio engine reads: fund_close and index_close
+"""add md views the portfolio engine reads: security_list, security_close, index_close
 
 The engine (saa/) reads market data only through these views, as its own login
 (SAA_ENGINE_USER, saa_engine by default), which has no right to the tables
@@ -30,21 +30,41 @@ depends_on = None
 # The start of every engine view's comment; saa/sql/create_login.sql looks for it.
 ENGINE_MARK = "For the portfolio engine"
 
+# The securities the engine may see: every one ever in an index market data
+# follows, and every tracked fund. A security added only because a client holds
+# it (md_seed_holdings) is in neither, so nothing about holdings reaches the engine.
+ELIGIBLE = """
+    select security_id from md.index_member_hist
+    union
+    select security_id from md.tracked_fund
+"""
+
 VIEWS = {
-    # Tracked funds only: a curated list, never derived from what clients hold.
-    "fund_close": (
-        """
-        select sym.symbol, p.price_date, p.adj_close, sec.currency,
-               tf.removed_on is null as tracked
-          from md.tracked_fund tf
-          join md.security sec on sec.id = tf.security_id
+    "security_list": (
+        f"""
+        select sym.symbol, sec.name, sec.kind, sec.currency, sec.status,
+               exists (select 1 from md.index_member m where m.security_id = sec.id) as in_index,
+               (tf.security_id is not null and tf.removed_on is null) as tracked
+          from md.security sec
           join md.security_symbol sym
             on sym.security_id = sec.id and sym.market_code = sec.market_code
-          join md.price_adj_daily p on p.security_id = tf.security_id
-         where sec.market_code = 'US'
+          left join md.tracked_fund tf on tf.security_id = sec.id
+         where sec.market_code = 'US' and sec.id in ({ELIGIBLE})
         """,
-        "adjusted daily closes (splits and dividends, a total return) of the tracked "
-        "funds; tracked is false once a fund stops being tracked.",
+        "the securities it may use: every one ever in an index market data follows, and "
+        "every tracked fund (tracked is false once a fund stops being tracked).",
+    ),
+    "security_close": (
+        f"""
+        select sym.symbol, p.price_date, p.adj_close, sec.currency
+          from md.price_adj_daily p
+          join md.security sec on sec.id = p.security_id
+          join md.security_symbol sym
+            on sym.security_id = sec.id and sym.market_code = sec.market_code
+         where sec.market_code = 'US' and sec.id in ({ELIGIBLE})
+        """,
+        "adjusted daily closes (splits and dividends, a total return) of the securities "
+        "in security_list.",
     ),
     "index_close": (
         """

@@ -685,9 +685,12 @@ Built so far: index membership, identifiers, sector and industry; prices and fun
 **Views for the portfolio engine** (migration `d4a7c2e9f1b3`), the only part of `md` the engine's
 login may read; each comment starts "For the portfolio engine":
 
-- `md.fund_close`: `symbol`, `price_date`, `adj_close` (splits and dividends, a total return),
-  `currency`, `tracked` (false once a fund stops being tracked). Tracked funds only, never the
-  other securities, whose list holds symbols clients own.
+- `md.security_list`: `symbol`, `name`, `kind`, `currency`, `status`, `in_index` (a member of
+  an index today), `tracked` (a tracked fund now). Every security ever in an index market data
+  follows (`index_member_hist`), and every tracked fund: never a security added only because a
+  client holds it.
+- `md.security_close`: `symbol`, `price_date`, `adj_close` (splits and dividends, a total
+  return), `currency`, for the securities in `security_list`.
 - `md.index_close`: `symbol` (without `^`), `price_date`, `close` (a price return), `source`.
 
 They are the engine's contract: Postgres refuses to drop or retype a column a view uses, so a change

@@ -15,7 +15,8 @@ schema, login, migrations, container and CI); no tables or calculations yet.
   if it ever does.
 - **Write only to the `saa` schema,** through the engine's own migrations. Market facts (prices,
   macro series) are not kept here but once, in `md`, read through `md` views marked for the engine
-  (`md.fund_close`, `md.index_close`), never `md`'s tables. `status` fails if the login can read
+  (`md.security_list` and `md.security_close`: every security ever in an index, and the tracked
+  funds; `md.index_close`), never `md`'s tables. `status` fails if the login can read
   anything else in `md`.
 - **Everything is keyed by a policy and its version,** never by a person.
 - **Achalara must work without the engine.** Nothing in `backend/` or `frontend/` may fail because
