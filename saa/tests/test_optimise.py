@@ -19,12 +19,12 @@ def _context(vols=(0.20, 0.15, 0.10, 0.08, 0.05, 0.01), corr=0.3, seed=3):
     np.fill_diagonal(c, 1.0)
     sigma = pd.DataFrame(np.outer(vols, vols) * c, index=SYMBOLS, columns=SYMBOLS)
     rng = np.random.default_rng(seed)
+    mu = pd.Series([0.09, 0.08, 0.07, 0.06, 0.05, 0.04], index=SYMBOLS)
     months = pd.DataFrame(
-        rng.multivariate_normal(np.full(n, 0.005), sigma.to_numpy() / 12, size=180),
+        rng.multivariate_normal(mu.to_numpy() / 12, sigma.to_numpy() / 12, size=180),
         index=pd.date_range("2010-07-31", periods=180, freq="ME"),
         columns=SYMBOLS,
     )
-    mu = pd.Series([0.09, 0.08, 0.07, 0.06, 0.05, 0.04], index=SYMBOLS)
     return optimise.Context(
         mu=mu, sigma=sigma, months=months, cash_rate=0.04, cash="ZZCASH", equilibrium=mu - 0.005,
         factors={"equity": "ZZA", "bonds": "ZZD"}, factor_targets={"equity": 0.6, "bonds": 0.4},

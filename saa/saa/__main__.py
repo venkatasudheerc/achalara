@@ -10,7 +10,7 @@
   runs                        the runs frozen so far
   verify RUN                  whether today's data still gives a run's frozen inputs
   returns RUN                 each asset class's expected return by every method, from a run's inputs
-  candidates RUN              every optimiser's portfolio, checked against the policy
+  report RUN [--store]        the whole run: estimates, the 19 candidates, the ensembles, each checked
   risk RUN                    the risk report of the benchmark and of equal weights, from a run's inputs
 """
 import argparse
@@ -159,11 +159,11 @@ def _returns(args) -> int:
     return 0
 
 
-def _candidates(args) -> int:
+def _report(args) -> int:
     import resource
     import time
 
-    from saa import check, frame, optimise, returns, risk
+    from saa import pipeline
     from saa.models import Run
     from saa.policy import rules
 
@@ -173,29 +173,23 @@ def _candidates(args) -> int:
         if run is None:
             print(f"No run {args.run_id}", file=sys.stderr)
             return 1
-        found = rules(session, run.policy_id, run.version)
-        inputs = frame.load(session, run, found)
-    estimates = returns.estimate(inputs)
-    ctx = optimise.context(inputs, estimates)
-    candidates = optimise.run_all(ctx)
-    sigma_all = risk.covariance(inputs.common(found.symbols))
-    inflation = returns.Methods(inputs).inflation
-    print(f"Candidates from run {run.id} ({ctx.months.index[0]:%Y-%m} to {ctx.months.index[-1]:%Y-%m}):")
-    print(f"{'':26}{'return':>8}{'vol':>7}{'track':>7}{'fall':>7}  verdict; largest weights")
-    for c in candidates:
-        if c.weights is None:
-            print(f"{c.method.name:26}  not available: {c.why_not}")
-            continue
-        f = check.figures(c.weights, found, ctx.mu, sigma_all, ctx.months, inflation)
-        verdict = check.check(f, found)
-        top = ", ".join(f"{s} {w:.0%}" for s, w in c.weights.sort_values(ascending=False).head(4).items() if w >= 0.005)
-        print(
-            f"{c.method.name:26}{f.expected_return:>8.2%}{f.expected_volatility:>7.2%}{f.tracking_error:>7.2%}"
-            f"{f.max_drawdown:>7.1%}  {verdict.summary()}; {top}"
-        )
+        result = pipeline.work_out(session, run, rules(session, run.policy_id, run.version))
+        print("\n".join(pipeline.lines(result)))
+        if args.store:
+            try:
+                pipeline.store(session, result)
+            except ValueError as exc:
+                print(exc, file=sys.stderr)
+                return 1
+            session.commit()
+            print("\nStored with the run.")
+    counts = pipeline.summary(result)
     peak = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
     peak_mb = peak / 1024 / 1024 if sys.platform == "darwin" else peak / 1024
-    print(f"\n{len(candidates)} methods in {time.monotonic() - started:.1f} s, at most {peak_mb:.0f} MB of memory.")
+    print(
+        f"\n{counts['candidates']} candidates and {counts['ensembles']} ensembles ({counts['made']} made, "
+        f"{counts['refused']} refused) in {time.monotonic() - started:.1f} s, at most {peak_mb:.0f} MB of memory."
+    )
     return 0
 
 
@@ -224,9 +218,10 @@ def main(argv=None) -> int:
     returns_cmd = commands.add_parser("returns")
     returns_cmd.add_argument("run_id", metavar="RUN")
     returns_cmd.set_defaults(run=_returns)
-    candidates_cmd = commands.add_parser("candidates")
-    candidates_cmd.add_argument("run_id", metavar="RUN")
-    candidates_cmd.set_defaults(run=_candidates)
+    report_cmd = commands.add_parser("report")
+    report_cmd.add_argument("run_id", metavar="RUN")
+    report_cmd.add_argument("--store", action="store_true", help="keep the results with the run (once)")
+    report_cmd.set_defaults(run=_report)
     verify = commands.add_parser("verify")
     verify.add_argument("run_id", metavar="RUN")
     verify.set_defaults(run=_verify)

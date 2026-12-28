@@ -163,3 +163,50 @@ class RunMacro(SaaModel):
     observed = Column(Date, primary_key=True)
     value = Column(Numeric(20, 6), nullable=False)
     known_from = Column(Date, nullable=False)
+
+
+class RunEstimate(SaaModel):
+    """A class's expected return by one method, as a run worked it out (or none, and why)."""
+
+    __tablename__ = "run_estimate"
+
+    run_id = Column(String(36), ForeignKey(f"{SCHEMA}.run.id", ondelete="CASCADE"), primary_key=True)
+    symbol = Column(String(30), primary_key=True)
+    method = Column(String(40), primary_key=True)  # one of returns.METHODS, or blend
+    value = Column(Numeric(12, 8))  # a year; empty where the method had no input
+    why = Column(String(500), nullable=False)
+
+
+class RunPortfolio(SaaModel):
+    """A candidate or an ensemble a run worked out, with its figures and verdict."""
+
+    __tablename__ = "run_portfolio"
+
+    run_id = Column(String(36), ForeignKey(f"{SCHEMA}.run.id", ondelete="CASCADE"), primary_key=True)
+    name = Column(String(40), primary_key=True)
+    kind = Column(String(20), nullable=False)  # candidate | ensemble
+    group = Column(String(30), nullable=False)
+    does = Column(String(300), nullable=False)
+    why_not = Column(String(300))  # set when it could not be made
+    expected_return = Column(Numeric(12, 8))
+    expected_volatility = Column(Numeric(12, 8))
+    tracking_error = Column(Numeric(12, 8))
+    max_drawdown = Column(Numeric(12, 8))
+    refused = Column(Boolean)  # broke a hard limit
+    verdict = Column(String(300))
+
+
+class RunWeight(SaaModel):
+    """One fund's weight in a run's candidate or ensemble."""
+
+    __tablename__ = "run_weight"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["run_id", "name"], [f"{SCHEMA}.run_portfolio.run_id", f"{SCHEMA}.run_portfolio.name"], ondelete="CASCADE"
+        ),
+    )
+
+    run_id = Column(String(36), primary_key=True)
+    name = Column(String(40), primary_key=True)
+    symbol = Column(String(30), primary_key=True)
+    weight = Column(Numeric(12, 10), nullable=False)

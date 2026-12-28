@@ -64,7 +64,7 @@ def session(engine_login, admin):
     # them as the owner, with the guard set aside for that alone.
     with admin.begin() as conn:
         conn.execute(text("set session_replication_role = replica"))
-        for table in ("run_macro", "run_return", "run", "policy_limit", "policy_benchmark", "policy_asset", "policy_version", "policy"):
+        for table in ("run_weight", "run_portfolio", "run_estimate", "run_macro", "run_return", "run", "policy_limit", "policy_benchmark", "policy_asset", "policy_version", "policy"):
             conn.execute(text(f"delete from saa.{table}"))
 
 
@@ -131,3 +131,26 @@ def test_a_missing_fund_refuses_the_run_with_its_reasons(market, session, admin)
     assert "PICB: no prices in market data" in reasons
     assert any(r.startswith("GLD: its last close is") for r in reasons)
     assert session.query(Run).count() == 0
+
+
+def test_a_runs_results_are_stored_once_and_never_changed(market, session):
+    import pandas as pd
+
+    from saa import pipeline, returns
+    from saa.models import RunPortfolio
+
+    add_paper(session, "someone")
+    found = rules(session, "paper")
+    run = freeze(session, found, known_by=LAST).run
+    estimate = returns.ClassReturns("cash", "Cash", "BIL", {"yield": returns.Estimate(0.04, "invented")})
+    portfolio = pipeline.Portfolio("equal_weight", "candidate", "heuristic", "invented", pd.Series({"BIL": 1.0}))
+    result = pipeline.Result(run, found, [estimate], [portfolio])
+    pipeline.store(session, result)
+    session.commit()
+    with pytest.raises(ValueError, match="already stored"):
+        pipeline.store(session, result)
+    stored = session.query(RunPortfolio).filter_by(run_id=run.id).one()
+    stored.verdict = "changed"
+    with pytest.raises(DBAPIError, match="never changed"):
+        session.flush()
+    session.rollback()
