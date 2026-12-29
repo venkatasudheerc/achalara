@@ -278,6 +278,19 @@ sudo docker compose run --rm saa status      # fails if the login can read clien
 The engine's macro reading calls Claude with its own key, `SAA_ANTHROPIC_API_KEY` in `deploy/.env`,
 which `docker-compose.yml` hands the engine's container alone.
 
+**The macro page (Research → Economy) is the engine's.** Each weekday evening, after market data
+loads the macro series (7:00 PM Eastern), the engine scores them and publishes the result; Achalara
+only displays it. Once the engine's login is set up, add its line beside the backup's (the server's
+clock is UTC; 00:45 UTC Tuesday to Saturday is 7:45 PM Eastern in winter, 8:45 PM in summer), and
+fill in past months once:
+
+```sh
+echo "45 0 * * 2-6 root cd /srv/achalara/deploy && docker compose run --rm saa publish-macro >> /srv/achalara-backups/saa-publish.log 2>&1" | sudo tee /etc/cron.d/achalara-saa > /dev/null
+sudo docker compose run --rm saa publish-macro --since 2016-01-01
+```
+
+Until the engine has published, the page says so and the rest of Research is unchanged.
+
 After a restore, run `create-saa-login.sh` again: `restore.sh` restores without owners, which
 hands the engine's tables to the owner login, and the script gives them back. The backend never
 runs the engine's migrations, and Achalara works whether or not the engine is set up.

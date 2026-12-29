@@ -64,7 +64,7 @@ def session(engine_login, admin):
     # them as the owner, with the guard set aside for that alone.
     with admin.begin() as conn:
         conn.execute(text("set session_replication_role = replica"))
-        for table in ("agent_call", "prompt", "run_weight", "run_portfolio", "run_estimate", "run_macro", "run_return", "run", "policy_limit", "policy_benchmark", "policy_asset", "policy_version", "policy"):
+        for table in ("macro_published", "agent_call", "prompt", "run_weight", "run_portfolio", "run_estimate", "run_macro", "run_return", "run", "policy_limit", "policy_benchmark", "policy_asset", "policy_version", "policy"):
             conn.execute(text(f"delete from saa.{table}"))
 
 
@@ -219,3 +219,20 @@ def test_a_macro_reading_is_kept_whether_accepted_or_not(market, session):
     assert [c.accepted for c in calls] == [True, False]
     assert calls[0].prompt_version == 1 and calls[0].request_id == "req_invented"
     assert set(json.loads(calls[0].sent)) == {"known_by", "areas", "facts"}
+
+
+def test_publishing_keeps_one_row_a_day_and_the_view_reads_it(market, session):
+    import json
+
+    from saa import publish
+
+    publish.publish(session, LAST)
+    row = publish.publish(session, LAST)  # again the same day: replaced, not added
+    session.commit()
+    rows = session.execute(text("select day, scores from saa.macro_page")).all()
+    assert [r.day for r in rows] == [LAST]
+    scores = json.loads(rows[0].scores)
+    assert scores["known_by"] == LAST.isoformat() and set(scores["areas"]) == {"growth", "inflation", "policy", "conditions"}
+    assert row.day == LAST
+    session.execute(text("delete from saa.macro_published"))
+    session.commit()

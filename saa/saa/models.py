@@ -255,3 +255,15 @@ class AgentCall(SaaModel):
     accepted = Column(Boolean, nullable=False)  # code checked the answer against what it was given
     problem = Column(Text)  # why not accepted
     called_at = Column(DateTime(timezone=True), nullable=False, default=_now)
+
+
+class MacroPublished(SaaModel):
+    """The engine's macro scores for one day, as known that day, published for
+    Achalara's Research page (through the view saa.macro_page). One row a day:
+    publishing again the same day replaces it."""
+
+    __tablename__ = "macro_published"
+
+    day = Column(Date, primary_key=True)
+    scores = Column(Text, nullable=False)  # macro_scores.Scores.as_dict(), as JSON
+    published_at = Column(DateTime(timezone=True), nullable=False, default=_now)

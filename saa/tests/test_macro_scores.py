@@ -56,3 +56,9 @@ def test_an_indicator_with_no_series_is_left_out_of_its_area():
     payload = scores.as_dict()
     assert payload["areas"]["inflation"]["indicators"][2]["indicator"] == "breakeven_10y"
     assert payload["known_by"] == "2026-12-28"
+
+
+def test_each_area_score_has_its_word():
+    assert macro_scores.word("growth", 0.5) == "strong" and macro_scores.word("growth", 0.2) == "mixed"
+    assert macro_scores.word("inflation", -0.67) == "cool" and macro_scores.word("policy", 0.0) == "neutral"
+    assert macro_scores.word("conditions", -0.5) == "loose" and macro_scores.word("conditions", None) is None

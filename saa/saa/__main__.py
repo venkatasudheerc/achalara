@@ -10,6 +10,8 @@
   prompt show NAME | prompt add NAME --file PATH --approved-by NAME
                               an agent's stored instructions (kept in saa.prompt, never in the repository)
   macro RUN [--ask]           the macro scores from a run's frozen macro values; --ask: the macro agent's reading
+  publish-macro [--day D] [--since D]
+                              the macro scores as known on a day, published for Achalara's Research page
   runs                        the runs frozen so far
   verify RUN                  whether today's data still gives a run's frozen inputs
   returns RUN                 each asset class's expected return by every method, from a run's inputs
@@ -257,6 +259,25 @@ def _macro(args) -> int:
     return 0
 
 
+def _publish_macro(args) -> int:
+    import time
+
+    from saa import publish
+
+    started = time.monotonic()
+    days = publish.month_ends(args.since, date.today()) if args.since else []
+    days.append(args.day or date.today())
+    with db.session() as session:
+        for day in days:
+            row = publish.publish(session, day)
+        session.commit()
+        print("\n".join(publish.lines(row)))
+    if len(days) > 1:
+        print(f"({len(days)} days published, the month ends since {args.since} and {days[-1]})")
+    print(f"In {time.monotonic() - started:.1f} s.")
+    return 0
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(prog="python -m saa", description="The portfolio engine.")
     commands = parser.add_subparsers(dest="command", required=True)
@@ -298,6 +319,10 @@ def main(argv=None) -> int:
     macro_cmd.add_argument("run_id", metavar="RUN")
     macro_cmd.add_argument("--ask", action="store_true", help="ask the macro agent for the regime (calls Claude; kept in saa.agent_call)")
     macro_cmd.set_defaults(run=_macro)
+    publish_cmd = commands.add_parser("publish-macro")
+    publish_cmd.add_argument("--day", type=date.fromisoformat, help="the day to score, as known then (default today)")
+    publish_cmd.add_argument("--since", type=date.fromisoformat, help="also every month end since this day")
+    publish_cmd.set_defaults(run=_publish_macro)
     verify = commands.add_parser("verify")
     verify.add_argument("run_id", metavar="RUN")
     verify.set_defaults(run=_verify)

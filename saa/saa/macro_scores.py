@@ -96,6 +96,7 @@ class Scores:
             "areas": {
                 name: {
                     "score": self.area(name),
+                    "word": word(name, self.area(name)),
                     "indicators": [s.as_dict() for s in self.signals if s.rule.area == name],
                 }
                 for name in AREAS
@@ -105,15 +106,16 @@ class Scores:
 
 
 class Series:
-    """The run's macro series, by code: value by period observed."""
+    """Macro series by code (value by period observed), from a run's frozen values or
+    from market data as known on a day: anything with ``macro_series(code)``."""
 
-    def __init__(self, inputs: Inputs):
-        self.inputs = inputs
+    def __init__(self, source):
+        self.source = source
         self._cache: Dict[str, pd.Series] = {}
 
     def __getitem__(self, code: str) -> pd.Series:
         if code not in self._cache:
-            self._cache[code] = self.inputs.macro_series(code).dropna()
+            self._cache[code] = self.source.macro_series(code).dropna()
         return self._cache[code]
 
     def latest(self, code: str) -> Optional[Tuple[date, float]]:
@@ -228,9 +230,31 @@ RULES: List[Rule] = [
 ]
 
 
+# What an area's score is called: at or above +0.5, at or below -0.5, or between.
+WORDS: Dict[str, Tuple[str, str, str]] = {
+    "growth": ("strong", "mixed", "weak"),
+    "inflation": ("hot", "contained", "cool"),
+    "policy": ("tight", "neutral", "easy"),
+    "conditions": ("stressed", "normal", "loose"),
+}
+WORD_AT = 0.5
+
+
+def word(area: str, value: Optional[float]) -> Optional[str]:
+    if value is None:
+        return None
+    high, middle, low = WORDS[area]
+    return high if value >= WORD_AT else low if value <= -WORD_AT else middle
+
+
 def score(inputs: Inputs) -> Scores:
-    series = Series(inputs)
-    scores = Scores(known_by=inputs.run.known_by)
+    return score_series(inputs, inputs.run.known_by)
+
+
+def score_series(source, known_by: date) -> Scores:
+    """Score any source of macro series, as known on ``known_by``."""
+    series = Series(source)
+    scores = Scores(known_by=known_by)
     for rule in RULES:
         figure = rule.figure(series)
         scores.signals.append(Signal(rule, figure, None if figure is None else rule.signal(figure.value)))

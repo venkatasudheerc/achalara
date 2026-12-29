@@ -8,7 +8,9 @@ the policy checker (`check.py`), the ensembles (`ensemble.py`) and one command f
 (`pipeline.py`, `python -m saa report`), with the 2008 stress test (`stress.py`). **Phase 1 is done.**
 Phase 2 so far: the Claude client (`claude.py`), prompts and calls (`prompts.py`, `saa.prompt`,
 `saa.agent_call`), the macro scores (`macro_scores.py`, rules approved by the owner on 2026-12-28)
-and the macro agent (`macro_agent.py`). **Phase 2 ends here; what comes next is brainstormed first.**
+and the macro agent (`macro_agent.py`, built but not used: the owner put the AI agent and the
+chatbot off, 2026-12-28). The engine publishes its macro scores for Achalara's Research page
+(`publish.py`).
 
 ## Boundaries
 
@@ -89,6 +91,12 @@ and the macro agent (`macro_agent.py`). **Phase 2 ends here; what comes next is 
   relies on, a narrative). It is accepted only if each area's score is code's, each quoted figure is
   one it was given at the value given, and every number in its words is one it was given (dates,
   years and quarter labels aside). A refused answer is kept, with why. Nothing uses the regime yet.
+- **The macro page is the engine's; Achalara only displays it** (`publish.py`, the owner's choice of
+  2026-12-28): `python -m saa publish-macro` scores market data's macro values as known that day with
+  the engine's own rules, and keeps one row a day in `saa.macro_published` (the same day again
+  replaces it). Achalara reads the view `saa.macro_page`, read-only; that view's columns are the
+  contract. A short run each weekday evening (a cron line, `deploy/DEPLOY.md`); `--since` fills in
+  past month ends from what was known at each. The rules are never copied into the backend.
 - **Nothing runs all the time.** The container starts for a run and exits
   (`docker compose run --rm saa <command>`); it gets only its own login, never `deploy/.env`.
 
@@ -127,6 +135,7 @@ export SAA_DATABASE_URL=postgresql://saa_engine:<password>@localhost:5432/saa_te
 .venv/bin/python -m saa report <run id> [--store]  # the whole run: estimates, 19 candidates, ensembles, checked
 .venv/bin/python -m saa macro <run id> [--ask]  # the macro scores; --ask: the agent's reading (calls Claude)
 .venv/bin/python -m saa prompt show macro # a stored prompt
+.venv/bin/python -m saa publish-macro [--day D] [--since 2016-01-01]  # publish the macro page's scores
 
 # Tests: the Postgres ones also need the owner's address, on a database made for tests
 SAA_TEST_ADMIN_URL=postgresql://postgres:<password>@localhost:5432/saa_test .venv/bin/pytest
