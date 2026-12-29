@@ -10397,6 +10397,18 @@ components:
         rule:
           type: string
           title: Rule
+        plus_at:
+          type: number
+          title: Plus At
+          nullable: true
+        minus_at:
+          type: number
+          title: Minus At
+          nullable: true
+        up:
+          type: boolean
+          title: Up
+          default: true
         history:
           items:
             $ref: '#/components/schemas/RsEconomyPoint'
@@ -10412,6 +10424,9 @@ components:
       - how
       - signal
       - rule
+      - plus_at
+      - minus_at
+      - up
       - history
       title: RsEconomyIndicator
     RsEconomyPoint:

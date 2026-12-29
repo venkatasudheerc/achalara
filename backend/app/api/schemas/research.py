@@ -360,6 +360,9 @@ class RsEconomyIndicator(BaseModel):
     how: Optional[str] = None
     signal: Optional[int] = None  # +1, 0, -1; empty when there was no figure
     rule: str
+    plus_at: Optional[float] = None  # the rule's +1 threshold (empty: never +1)
+    minus_at: Optional[float] = None  # its -1 threshold (empty: never -1)
+    up: bool = True  # +1 on the high side
     history: List[RsEconomyPoint]
 
 

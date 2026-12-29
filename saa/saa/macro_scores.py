@@ -77,6 +77,9 @@ class Signal:
             "how": None if f is None else f.said,
             "signal": self.signal,
             "rule": r.said,
+            "plus_at": r.plus_at,
+            "minus_at": r.minus_at,
+            "up": r.up,
         }
 
 
