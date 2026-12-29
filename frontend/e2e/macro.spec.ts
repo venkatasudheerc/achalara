@@ -93,3 +93,16 @@ test('with nothing published Macro view says so', async ({ page, api }) => {
   await page.goto('/home/research/macro')
   await expect(page.getByRole('heading', { name: 'Not published yet' })).toBeVisible()
 })
+
+test('a staff preview stays a preview when switching between Markets and Macro view', async ({ page, api }) => {
+  signedIn(api)
+  marketsUnavailable(api)
+  api.on('GET /api/v1/auth/me', ADMIN).on('GET /api/v1/research/economy', PUBLISHED)
+  await page.goto('/home/research?as=client-1')
+  const research = page.getByRole('navigation', { name: 'Research' })
+  await research.getByRole('link', { name: 'Macro view' }).click()
+  await expect(page).toHaveURL(/\/home\/research\/macro\?as=client-1$/)
+  await expect(page.getByRole('heading', { name: 'Macro view', level: 1 })).toBeVisible()
+  await research.getByRole('link', { name: 'Markets' }).click()
+  await expect(page).toHaveURL(/\/home\/research\?as=client-1$/)
+})
