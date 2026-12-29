@@ -309,7 +309,7 @@ function Published({ data }: { data: RsEconomy }) {
   const rows = AREA_ORDER.flatMap((name) =>
     (data.areas.find((a) => a.area === name)?.indicators ?? []).map((indicator) => ({ area: name, indicator })))
   const recession = data.in_recession == null ? null
-    : `${data.in_recession ? 'An official (NBER) recession is on record' : 'No official (NBER) recession is on record'} for ${monthYear(data.recession_month)}.`
+    : `${data.in_recession ? 'An official (NBER) recession is on record' : 'No official (NBER) recession is on record'} as of ${monthYear(data.recession_month)}.`
   return (
     <>
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-[16px]">

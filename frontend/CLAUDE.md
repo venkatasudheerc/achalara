@@ -94,7 +94,7 @@ in `src/routes.tsx`), keeping a staff preview's `?as=`.
 
 **The new app (`/home`, `src/features/home/`)** is the 2026-11 redesign (designs in the local
 `docs/design/one-app/`). `HomeShell` is the frame: a menu bar (the "achalara" wordmark is home;
-Plan, Tax, and Research, a menu of Market patterns and Macro view), the person menu (Appearance, Manage Access unless the viewer is a minor,
+Plan, Tax, and Research, a menu of Markets and Macro view), the person menu (Appearance, Manage Access unless the viewer is a minor,
 Connections, Manage for staff, Sign out), and on a
 phone a bottom bar (Home, Plan, Tax, Research, More). `LandingPage` is an **account rail** plus
 **view tabs**:
@@ -343,7 +343,7 @@ Each feature directory contains its page component(s). Implemented:
 - `macro/MacroViewPage` — **Macro view**, its own page apart from Market patterns (stocks there,
   the economy here): `/app/macro` (staff menu, after Market patterns; under More on a phone) and
   `/home/research/macro`: in the new app, Research in the menu bar (and in the phone's bottom bar) opens
-  a menu of its two pages, Market patterns and Macro view (`RESEARCH` in `HomeShell`). It reads `useEconomy` (`/research/economy`): the portfolio
+  a menu of its two pages, Markets (Market patterns) and Macro view (`RESEARCH` in `HomeShell`). It reads `useEconomy` (`/research/economy`): the portfolio
   engine's macro scores as it publishes them each weekday; the page works none out. In the manner of
   a bank's macro chart pack: four area tiles (score, how many indicators sit at +1, 0 and −1, since
   when unchanged; no gauge, no adjective beyond the engine's word); one dense table (latest, a month

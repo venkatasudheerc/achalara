@@ -17,7 +17,7 @@ function marketsUnavailable(api: Api) {
 }
 
 /** the Research menu: in the top bar on a laptop, in the bottom bar on a phone. */
-async function openResearch(page: Page, choice: 'Market patterns' | 'Macro view') {
+async function openResearch(page: Page, choice: 'Markets' | 'Macro view') {
   const bars = page.getByRole('navigation', { name: 'Site' })
   await bars.getByRole('button', { name: 'Research' }).locator('visible=true').click()
   await page.getByRole('link', { name: new RegExp(`^${choice}`) }).locator('visible=true').click()
@@ -110,6 +110,6 @@ test('a staff preview stays a preview when moving between the two Research pages
   await openResearch(page, 'Macro view')
   await expect(page).toHaveURL(/\/home\/research\/macro\?as=client-1$/)
   await expect(page.getByRole('heading', { name: 'Macro view', level: 1 })).toBeVisible()
-  await openResearch(page, 'Market patterns')
+  await openResearch(page, 'Markets')
   await expect(page).toHaveURL(/\/home\/research\?as=client-1$/)
 })

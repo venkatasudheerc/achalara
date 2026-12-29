@@ -13,7 +13,7 @@ const PLACES = [
 
 /** Research's pages: stocks and indices, and the economy. Research opens a menu of them. */
 const RESEARCH = [
-  { to: '/home/research', label: 'Market patterns', about: 'Stocks, funds and indices' },
+  { to: '/home/research', label: 'Markets', about: 'This week, historical and seasonal' },
   { to: '/home/research/macro', label: 'Macro view', about: 'Growth, inflation, policy and conditions' },
 ]
 
