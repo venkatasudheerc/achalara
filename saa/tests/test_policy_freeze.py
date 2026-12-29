@@ -171,3 +171,51 @@ def test_a_prompt_only_gains_versions(session):
     with pytest.raises(DBAPIError, match="a change is a new version"):
         session.flush()
     session.rollback()
+
+
+def test_a_macro_reading_is_kept_whether_accepted_or_not(market, session):
+    import json
+    from types import SimpleNamespace
+
+    from saa import frame, macro_agent, prompts
+    from saa.models import AgentCall
+
+    add_paper(session, "someone")
+    prompts.add(session, "macro", "Invented instructions.", "someone")
+    found = rules(session, "paper")
+    run = freeze(session, found, known_by=LAST).run
+    inputs = frame.load(session, run, found)
+    sent = {}
+
+    def reply(body):
+        def create(**kwargs):
+            sent.update(json.loads(kwargs["messages"][0]["content"]))
+            return SimpleNamespace(
+                content=[SimpleNamespace(type="text", text=json.dumps(body(sent)))],
+                stop_reason="end_turn", model="claude-opus-5-5",
+                usage=SimpleNamespace(input_tokens=900, output_tokens=200), _request_id="req_invented",
+            )
+        return SimpleNamespace(beta=SimpleNamespace(messages=SimpleNamespace(create=create)))
+
+    def faithful(given):
+        return {
+            "regime": "expansion", "confidence": "low", "runner_up": None,
+            "areas": {a: {"score": v["score"], "reading": "Invented."} for a, v in given["areas"].items()},
+            "figures_relied_on": [], "narrative": "Invented, with no numbers.",
+        }
+
+    accepted = macro_agent.read(session, inputs, reply(faithful))
+    assert accepted.accepted and accepted.answer["regime"] == "expansion"
+
+    def unfaithful(given):
+        body = faithful(given)
+        body["narrative"] = "Growth will be 9.9% next year."
+        return body
+
+    refused = macro_agent.read(session, inputs, reply(unfaithful))
+    session.commit()
+    assert not refused.accepted and "says 9.9" in refused.call.problem
+    calls = session.query(AgentCall).filter_by(run_id=run.id).order_by(AgentCall.called_at).all()
+    assert [c.accepted for c in calls] == [True, False]
+    assert calls[0].prompt_version == 1 and calls[0].request_id == "req_invented"
+    assert set(json.loads(calls[0].sent)) == {"known_by", "areas", "facts"}

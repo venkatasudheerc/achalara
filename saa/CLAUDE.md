@@ -7,7 +7,8 @@ figures (`frame.py`, `risk.py`), return methods (`returns.py`), the 19 optimiser
 the policy checker (`check.py`), the ensembles (`ensemble.py`) and one command for a whole run
 (`pipeline.py`, `python -m saa report`), with the 2008 stress test (`stress.py`). **Phase 1 is done.**
 Phase 2 so far: the Claude client (`claude.py`), prompts and calls (`prompts.py`, `saa.prompt`,
-`saa.agent_call`) and the macro scores (`macro_scores.py`, rules proposed for the owner's review).
+`saa.agent_call`), the macro scores (`macro_scores.py`, rules approved by the owner on 2026-12-28)
+and the macro agent (`macro_agent.py`). **Phase 2 ends here; what comes next is brainstormed first.**
 
 ## Boundaries
 
@@ -83,6 +84,11 @@ Phase 2 so far: the Claude client (`claude.py`), prompts and calls (`prompts.py`
   file under the local `docs/`, never in a committed path.
 - **The macro scores are rules in code** (`macro_scores.RULES`): each indicator's figure, its two
   thresholds and which side is +1 (`up`). An agent reads them and computes nothing.
+- **The macro agent judges and explains; code checks it** (`macro_agent.check`): its answer has a
+  fixed shape (`SCHEMA`: regime, confidence, runner-up, each area's score and reading, the figures it
+  relies on, a narrative). It is accepted only if each area's score is code's, each quoted figure is
+  one it was given at the value given, and every number in its words is one it was given (dates,
+  years and quarter labels aside). A refused answer is kept, with why. Nothing uses the regime yet.
 - **Nothing runs all the time.** The container starts for a run and exits
   (`docker compose run --rm saa <command>`); it gets only its own login, never `deploy/.env`.
 
@@ -119,7 +125,7 @@ export SAA_DATABASE_URL=postgresql://saa_engine:<password>@localhost:5432/saa_te
 .venv/bin/python -m saa risk <run id>     # risk figures of the benchmark and of equal weights
 .venv/bin/python -m saa returns <run id>  # each class's expected return by every method
 .venv/bin/python -m saa report <run id> [--store]  # the whole run: estimates, 19 candidates, ensembles, checked
-.venv/bin/python -m saa macro <run id>    # the macro scores from the run's frozen macro values
+.venv/bin/python -m saa macro <run id> [--ask]  # the macro scores; --ask: the agent's reading (calls Claude)
 .venv/bin/python -m saa prompt show macro # a stored prompt
 
 # Tests: the Postgres ones also need the owner's address, on a database made for tests

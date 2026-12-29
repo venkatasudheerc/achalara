@@ -9,7 +9,7 @@
                               freeze a run's inputs (refused, with every reason, if incomplete)
   prompt show NAME | prompt add NAME --file PATH --approved-by NAME
                               an agent's stored instructions (kept in saa.prompt, never in the repository)
-  macro RUN                   the macro scores from a run's frozen macro values
+  macro RUN [--ask]           the macro scores from a run's frozen macro values; --ask: the macro agent's reading
   runs                        the runs frozen so far
   verify RUN                  whether today's data still gives a run's frozen inputs
   returns RUN                 each asset class's expected return by every method, from a run's inputs
@@ -230,6 +230,17 @@ def _macro(args) -> int:
             print(f"No run {args.run_id}", file=sys.stderr)
             return 1
         inputs = frame.load(session, run, rules(session, run.policy_id, run.version))
+        if args.ask:
+            from saa import macro_agent, prompts
+
+            try:
+                reading = macro_agent.read(session, inputs)
+            except prompts.PromptError as exc:
+                print(exc, file=sys.stderr)
+                return 1
+            session.commit()
+            print("\n".join(macro_agent.lines(reading)))
+            return 0 if reading.accepted else 1
     scores = macro_scores.score(inputs)
     print(f"Macro scores from run {run.id}, as known on {scores.known_by}:")
     for area in macro_scores.AREAS:
@@ -285,6 +296,7 @@ def main(argv=None) -> int:
     prompt_cmd.set_defaults(run=_prompt)
     macro_cmd = commands.add_parser("macro")
     macro_cmd.add_argument("run_id", metavar="RUN")
+    macro_cmd.add_argument("--ask", action="store_true", help="ask the macro agent for the regime (calls Claude; kept in saa.agent_call)")
     macro_cmd.set_defaults(run=_macro)
     verify = commands.add_parser("verify")
     verify.add_argument("run_id", metavar="RUN")
