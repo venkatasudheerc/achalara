@@ -1,11 +1,10 @@
 import { Suspense, lazy, type ComponentType } from 'react'
-import { NavLink, Navigate, Route, Routes, useLocation } from 'react-router-dom'
+import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { AppShell } from '@/components/AppShell'
 import { PageBoundary } from '@/components/PageBoundary'
 import { SkeletonCard } from '@/components/Skeleton'
 import { LoginPage } from '@/features/auth/LoginPage'
 import { RequireAuth } from '@/features/auth/RequireAuth'
-import { usePreviewClient } from '@/hooks/usePortal'
 import { HomeShell, MorePage } from '@/features/home/HomeShell'
 import { PlanPage } from '@/features/home/ComingSoonPage'
 
@@ -66,27 +65,10 @@ function OldPortalRedirect() {
   return <Navigate to={as ? `${to}${to.includes('?') ? '&' : '?'}as=${as}` : to} replace />
 }
 
-/** Research in the new app's frame: Markets (stocks and indices) and Macro view (the economy),
- *  two pages a switch apart. */
-function ResearchSwitch() {
-  // A staff preview (`?as=`) stays a preview on either page, as the menu's links do.
-  const preview = usePreviewClient()
-  const to = (path: string) => (preview ? `${path}?as=${preview}` : path)
-  const link = ({ isActive }: { isActive: boolean }) =>
-    `h-[36px] px-[16px] inline-flex items-center rounded-[7px] text-[14px] font-medium transition-colors ${
-      isActive ? 'bg-pine text-on-dark' : 'text-stone hover:text-summit-ink'}`
-  return (
-    <nav aria-label="Research" className="inline-flex self-start gap-[2px] p-[3px] rounded-[10px] border border-stone/40 bg-paper mb-[24px]">
-      <NavLink to={to('/home/research')} end className={link}>Markets</NavLink>
-      <NavLink to={to('/home/research/macro')} className={link}>Macro view</NavLink>
-    </nav>
-  )
-}
-
+/** Research's pages inside the new app's frame; the menu bar's Research opens either. */
 function HomeResearch({ macro = false }: { macro?: boolean }) {
   return (
     <main className="w-full px-[20px] md:px-[40px] pt-[32px] pb-[64px] flex flex-col">
-      <ResearchSwitch />
       {macro ? <MacroViewPage /> : <ResearchPage />}
     </main>
   )

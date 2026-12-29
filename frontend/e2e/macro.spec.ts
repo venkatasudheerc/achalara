@@ -1,5 +1,6 @@
 import type { Route } from '@playwright/test'
 import type { MeResponse, RsEconomy } from '../src/api/types'
+import type { Page } from '@playwright/test'
 import { test, expect, signedIn, ME, type Api } from './api'
 
 const ADMIN: MeResponse = { ...ME, id: 'user-admin', name: 'Admin', email: 'admin@example.com', role: 'admin', client_id: null }
@@ -13,6 +14,13 @@ function marketsUnavailable(api: Api) {
       await route.fulfill({ status: 503, json: { detail: 'Market data could not be read.' } })
     })
   }
+}
+
+/** the Research menu: in the top bar on a laptop, in the bottom bar on a phone. */
+async function openResearch(page: Page, choice: 'Market patterns' | 'Macro view') {
+  const bars = page.getByRole('navigation', { name: 'Site' })
+  await bars.getByRole('button', { name: 'Research' }).locator('visible=true').click()
+  await page.getByRole('link', { name: new RegExp(`^${choice}`) }).locator('visible=true').click()
 }
 
 const indicator = (name: string, describes: string, value: number, signal: number, plus: number, minus: number) => ({
@@ -51,14 +59,14 @@ const PUBLISHED: RsEconomy = {
   notes: ['The portfolio engine works these scores out; this page only shows them.'],
 }
 
-test('Macro view is its own page beside Markets, the summary first and every figure behind it', async ({ page, api }) => {
+test('Macro view opens from the Research menu, the summary first and every figure behind it', async ({ page, api }) => {
   signedIn(api)
   marketsUnavailable(api)
   api.on('GET /api/v1/research/economy', PUBLISHED)
   await page.goto('/home/research')
   // Market patterns no longer carries the economy.
   await expect(page.getByRole('tab', { name: 'Economy' })).toHaveCount(0)
-  await page.getByRole('navigation', { name: 'Research' }).getByRole('link', { name: 'Macro view' }).click()
+  await openResearch(page, 'Macro view')
   await expect(page).toHaveURL(/\/home\/research\/macro$/)
 
   await expect(page.getByRole('heading', { name: 'Macro view', level: 1 })).toBeVisible()
@@ -94,15 +102,14 @@ test('with nothing published Macro view says so', async ({ page, api }) => {
   await expect(page.getByRole('heading', { name: 'Not published yet' })).toBeVisible()
 })
 
-test('a staff preview stays a preview when switching between Markets and Macro view', async ({ page, api }) => {
+test('a staff preview stays a preview when moving between the two Research pages', async ({ page, api }) => {
   signedIn(api)
   marketsUnavailable(api)
   api.on('GET /api/v1/auth/me', ADMIN).on('GET /api/v1/research/economy', PUBLISHED)
   await page.goto('/home/research?as=client-1')
-  const research = page.getByRole('navigation', { name: 'Research' })
-  await research.getByRole('link', { name: 'Macro view' }).click()
+  await openResearch(page, 'Macro view')
   await expect(page).toHaveURL(/\/home\/research\/macro\?as=client-1$/)
   await expect(page.getByRole('heading', { name: 'Macro view', level: 1 })).toBeVisible()
-  await research.getByRole('link', { name: 'Markets' }).click()
+  await openResearch(page, 'Market patterns')
   await expect(page).toHaveURL(/\/home\/research\?as=client-1$/)
 })
