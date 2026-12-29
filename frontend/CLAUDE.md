@@ -352,7 +352,7 @@ Each feature directory contains its page component(s). Implemented:
   each on a phone); the signals at each month end for two years (a heatmap whose two poles are blue
   and plum, never gain or loss, each cell carrying +, · or −; `useSignalColours`, checked with the
   dataviz validator on the new look's surfaces); growth's score against inflation's over two years
-  beside the area scores by month; then each area's score and each indicator as a chart whose title
+  beside the area scores by month; then stocks against long-term Treasuries (`useStocksAndTreasuries`: the rolling 36-month correlation of SPY and TLT, from market data, not the engine; its own error state, so the engine's page never waits on it), then each area's score and each indicator as a chart whose title
   says where it stands (`takeaway`), with dashed thresholds, the latest figure at the line's end, a
   crosshair and "Show the figures". A chart's scale comes from where its figure usually sits (5th to
   95th percentile, its thresholds, its latest; `scaleFor`); what falls outside is drawn at the edge and
@@ -364,7 +364,12 @@ Each feature directory contains its page component(s). Implemented:
   old `/research` and `/portal/markets` addresses redirect there. Every size is an explicit pixel value. Four cards sit above
   the tabs (`research/Overview.tsx`, `GlanceCards`); the tabs are Overview (this week, so far while it runs and in full once it has ended, this month
   against a typical one, next month's record), Months by year (`MonthsTab`, a 12-month bar chart over
-  the year × month grid `MonthGrid`), Calendar days (`CalendarHeatmap`), Top performers, Sectors
+  the year × month grid `MonthGrid`), Calendar days (`CalendarHeatmap`), Top performers, Sectors,
+  Asset classes (`AssetClassesTab`, `useAssetClasses`: one line first, the stocks' average correlation,
+  with US large cap's against long-term Treasuries and gold beneath; a grid of the 18 classes' correlations,
+  each pair once below the diagonal, grouped by family, blue for moved together and plum for opposite
+  through a neutral middle, never gain or loss (`useSignalColours`); tickers only as row names on a
+  phone; Since 2010 or Last 3 years; then each class's yearly return and volatility)
   and Stock/ETF look-up (`LookupTab`: matches drop down as you type, a ticker column and a name
   column, stocks and funds grouped, typed letters highlighted; typing changes only the list; the page changes on a decision: Enter, a click, or a name chosen
   elsewhere on the page, and the choice is kept across tabs; the last 12 months, the stock beside its

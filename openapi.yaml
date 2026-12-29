@@ -2033,6 +2033,80 @@ paths:
         '503':
           description: Market data could not be read
           content: *id001
+  /api/v1/research/asset-classes:
+    get:
+      tags:
+      - research
+      summary: Research Asset Classes
+      description: 'How 18 asset classes have moved together: correlations of monthly total returns.'
+      operationId: research_asset_classes_api_v1_research_asset_classes_get
+      parameters:
+      - name: period
+        in: query
+        required: false
+        schema:
+          type: string
+          description: all or 3y
+          default: all
+          title: Period
+        description: all or 3y
+      - name: achalara_session
+        in: cookie
+        required: false
+        schema:
+          title: Achalara Session
+          type: string
+          nullable: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RsAssetClassesResponse'
+        '422':
+          description: A choice that is not allowed
+          content: *id001
+        '401':
+          description: Not signed in
+          content: *id001
+        '404':
+          description: Fewer than 12 months that every class's fund has on file
+          content: *id001
+        '503':
+          description: Market data could not be read
+          content: *id001
+  /api/v1/research/stocks-and-treasuries:
+    get:
+      tags:
+      - research
+      summary: Research Stocks And Treasuries
+      description: 'US stocks against long-term Treasuries: the rolling 36-month correlation.'
+      operationId: research_stocks_and_treasuries_api_v1_research_stocks_and_treasuries_get
+      parameters:
+      - name: achalara_session
+        in: cookie
+        required: false
+        schema:
+          title: Achalara Session
+          type: string
+          nullable: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RsStocksTreasuriesResponse'
+        '401':
+          description: Not signed in
+          content: *id001
+        '404':
+          description: Fewer than 36 months of both funds on file
+          content: *id001
+        '503':
+          description: Market data could not be read
+          content: *id001
   /api/v1/research/economy:
     get:
       tags:
@@ -10491,6 +10565,170 @@ components:
       - value
       - signal
       title: RsEconomyPoint
+    RsAssetClass:
+      properties:
+        symbol:
+          type: string
+          title: Symbol
+        label:
+          type: string
+          title: Label
+        family:
+          type: string
+          title: Family
+        annual_return:
+          type: number
+          title: Annual Return
+        volatility:
+          type: number
+          title: Volatility
+        first_month:
+          type: string
+          title: First Month
+      type: object
+      required:
+      - symbol
+      - label
+      - family
+      - annual_return
+      - volatility
+      - first_month
+      title: RsAssetClass
+    RsAssetFamily:
+      properties:
+        family:
+          type: string
+          title: Family
+        label:
+          type: string
+          title: Label
+      type: object
+      required:
+      - family
+      - label
+      title: RsAssetFamily
+    RsFamilyPair:
+      properties:
+        a:
+          type: string
+          title: A
+        b:
+          type: string
+          title: B
+        average:
+          type: number
+          title: Average
+      type: object
+      required:
+      - a
+      - b
+      - average
+      title: RsFamilyPair
+    RsAssetClassesResponse:
+      properties:
+        period:
+          type: string
+          title: Period
+        first_month:
+          type: string
+          title: First Month
+        last_month:
+          type: string
+          title: Last Month
+        months:
+          type: integer
+          title: Months
+        basis:
+          type: string
+          title: Basis
+        families:
+          items:
+            $ref: '#/components/schemas/RsAssetFamily'
+          type: array
+          title: Families
+        classes:
+          items:
+            $ref: '#/components/schemas/RsAssetClass'
+          type: array
+          title: Classes
+        matrix:
+          items:
+            items:
+              type: number
+              nullable: true
+            type: array
+          type: array
+          title: Matrix
+        between:
+          items:
+            $ref: '#/components/schemas/RsFamilyPair'
+          type: array
+          title: Between
+        notes:
+          items:
+            type: string
+          type: array
+          title: Notes
+      type: object
+      required:
+      - period
+      - first_month
+      - last_month
+      - months
+      - basis
+      - families
+      - classes
+      - matrix
+      - between
+      - notes
+      title: RsAssetClassesResponse
+    RsRollingPoint:
+      properties:
+        month:
+          type: string
+          title: Month
+        correlation:
+          title: Correlation
+          type: number
+          nullable: true
+      type: object
+      required:
+      - month
+      - correlation
+      title: RsRollingPoint
+    RsStocksTreasuriesResponse:
+      properties:
+        stocks:
+          type: string
+          title: Stocks
+        treasuries:
+          type: string
+          title: Treasuries
+        window_months:
+          type: integer
+          title: Window Months
+        basis:
+          type: string
+          title: Basis
+        points:
+          items:
+            $ref: '#/components/schemas/RsRollingPoint'
+          type: array
+          title: Points
+        notes:
+          items:
+            type: string
+          type: array
+          title: Notes
+      type: object
+      required:
+      - stocks
+      - treasuries
+      - window_months
+      - basis
+      - points
+      - notes
+      title: RsStocksTreasuriesResponse
     RsEconomyResponse:
       properties:
         published:

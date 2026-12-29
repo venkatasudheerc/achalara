@@ -402,3 +402,50 @@ class RsEconomyResponse(BaseModel):
     in_recession: Optional[bool] = None
     history: List[RsEconomyDay]
     notes: List[str]
+
+
+class RsAssetClass(BaseModel):
+    symbol: str
+    label: str
+    family: str
+    annual_return: float
+    volatility: float
+    first_month: str
+
+
+class RsAssetFamily(BaseModel):
+    family: str
+    label: str
+
+
+class RsFamilyPair(BaseModel):
+    a: str
+    b: str
+    average: float
+
+
+class RsAssetClassesResponse(BaseModel):
+    period: str
+    first_month: str
+    last_month: str
+    months: int
+    basis: str
+    families: List[RsAssetFamily]
+    classes: List[RsAssetClass]
+    matrix: List[List[Optional[float]]]
+    between: List[RsFamilyPair]
+    notes: List[str]
+
+
+class RsRollingPoint(BaseModel):
+    month: str
+    correlation: Optional[float] = None
+
+
+class RsStocksTreasuriesResponse(BaseModel):
+    stocks: str
+    treasuries: str
+    window_months: int
+    basis: str
+    points: List[RsRollingPoint]
+    notes: List[str]

@@ -13,6 +13,7 @@ BACKEND = Path(__file__).resolve().parent.parent
 RESEARCH_MODULES = (
     "app/md/performance.py",
     "app/md/insights.py",
+    "app/md/asset_classes.py",
     "app/api/routes/research.py",
 )
 FORBIDDEN = {"MdSession", "SessionLocal", "get_db", "engine"}

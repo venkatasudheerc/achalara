@@ -9,6 +9,7 @@ import { CalendarHeatmap } from './CalendarHeatmap'
 import { GlanceCards, OverviewTab } from './Overview'
 import { MonthsTab } from './MonthsTab'
 import { LookupTab } from './LookupTab'
+import { AssetClassesTab } from './AssetClassesTab'
 import { YearSpanControl, useYearSpan } from './YearSpan'
 import { DEFAULT_SERIES, SymbolPicker, type Choice } from './SymbolPicker'
 import {
@@ -16,13 +17,14 @@ import {
   capitalise, displayName, notFound, pct1, share, td, tdNum, th, thNum, unavailable, useIndexInfo,
 } from './ui'
 
-type Tab = 'overview' | 'months' | 'calendar' | 'top' | 'sectors' | 'lookup'
+type Tab = 'overview' | 'months' | 'calendar' | 'top' | 'sectors' | 'assets' | 'lookup'
 const TABS: { value: Tab; label: string }[] = [
   { value: 'overview', label: 'Overview' },
   { value: 'months', label: 'Months by year' },
   { value: 'calendar', label: 'Calendar days' },
   { value: 'top', label: 'Top performers' },
   { value: 'sectors', label: 'Sectors' },
+  { value: 'assets', label: 'Asset classes' },
   { value: 'lookup', label: 'Stock/ETF look-up' },
 ]
 
@@ -279,7 +281,7 @@ export function ResearchPage({ forAdvisor = false }: { forAdvisor?: boolean }) {
       <div className="flex flex-col gap-[8px]">
         <h1 className="font-display font-medium text-[32px] md:text-[40px] leading-tight">Markets</h1>
         <p className="text-[17px] text-stone max-w-[820px]">
-          How markets have behaved in the past: months, days, sectors and single stocks. A record of history, not advice.
+          How markets have behaved in the past: months, days, sectors, asset classes and single stocks. A record of history, not advice.
         </p>
       </div>
       <GlanceCards />
@@ -290,6 +292,7 @@ export function ResearchPage({ forAdvisor = false }: { forAdvisor?: boolean }) {
         {tab === 'calendar' && <CalendarTab choice={series} onChoice={setSeries} />}
         {tab === 'top' && <TopTab forAdvisor={forAdvisor} onLookup={openLookup} />}
         {tab === 'sectors' && <SectorsTab />}
+        {tab === 'assets' && <AssetClassesTab />}
         {tab === 'lookup' && <LookupTab choice={choice} onChoice={setChoice} onOpenMonths={openMonths} />}
       </div>
     </div>

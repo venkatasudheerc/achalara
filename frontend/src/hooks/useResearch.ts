@@ -32,6 +32,15 @@ export function useCalendarGrid(params: { symbol: string; start_year?: number; e
 
 /** Every index on file, US and Indian; it changes only when an index is added. */
 /** The engine's published macro scores; it publishes each weekday evening. */
+/** How the 18 asset classes have moved together: monthly figures, so an hour is fresh enough. */
+export function useAssetClasses(period: 'all' | '3y') {
+  return useQuery({ queryKey: ['research', 'asset-classes', period], queryFn: () => researchApi.assetClasses(period), staleTime: 60 * 60_000 })
+}
+
+export function useStocksAndTreasuries() {
+  return useQuery({ queryKey: ['research', 'stocks-and-treasuries'], queryFn: researchApi.stocksAndTreasuries, staleTime: 60 * 60_000 })
+}
+
 export function useEconomy() {
   return useQuery({ queryKey: ['research', 'economy'], queryFn: researchApi.economy, staleTime: 60 * 60_000 })
 }

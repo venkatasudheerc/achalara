@@ -16,6 +16,8 @@ from app.api.schemas.market_data import (
     MdSeasonalityResponse,
 )
 from app.api.schemas.research import (
+    RsAssetClassesResponse,
+    RsStocksTreasuriesResponse,
     RsCalendarResponse,
     RsContributorsResponse,
     RsEconomyResponse,
@@ -72,6 +74,18 @@ def research_economy():
     if found is None:
         return {"published": False, "areas": [], "history": [], "notes": ECONOMY_NOTES}
     return {**found, "notes": ECONOMY_NOTES}
+
+
+@router.get("/asset-classes", response_model=RsAssetClassesResponse)
+def research_asset_classes(period: str = Query("all", description="all or 3y")):
+    """How 18 asset classes have moved together: correlations of monthly total returns."""
+    return _answer(md_read.research, "asset_class_correlations", period=period)
+
+
+@router.get("/stocks-and-treasuries", response_model=RsStocksTreasuriesResponse)
+def research_stocks_and_treasuries():
+    """US stocks against long-term Treasuries: the rolling 36-month correlation."""
+    return _answer(md_read.research, "stocks_and_treasuries")
 
 
 @router.get("/index-contributors", response_model=RsContributorsResponse)

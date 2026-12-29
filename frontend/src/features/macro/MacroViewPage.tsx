@@ -1,5 +1,5 @@
 import { type ReactNode } from 'react'
-import { useEconomy } from '@/hooks/useResearch'
+import { useEconomy, useStocksAndTreasuries } from '@/hooks/useResearch'
 import type { RsEconomy, RsEconomyArea, RsEconomyIndicator } from '@/api/types'
 import { formatDate } from '@/lib/formatters'
 import { ErrorState } from '@/components/ErrorState'
@@ -281,6 +281,38 @@ function AreaSection({ area, data }: { area: RsEconomyArea; data: RsEconomy }) {
 
 const SHORT_AREA: Record<AreaName, string> = { growth: 'Growth', inflation: 'Inflation', policy: 'Policy', conditions: 'Conditions' }
 
+/** Market data's rolling stock-bond correlation: a market fact beside the engine's inflation
+ *  reading, since the usual offset between stocks and Treasuries has held less when inflation ran hot. */
+function StocksAndTreasuries() {
+  const q = useStocksAndTreasuries()
+  const data = q.data
+  const last = data?.points[data.points.length - 1]
+  const day = (month: string) => {
+    const [y, m] = month.split('-').map(Number)
+    return new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10)
+  }
+  const sign = (v: number) => `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v).toFixed(2)}`
+  return (
+    <Card
+      title={last?.correlation != null
+        ? `Stocks and long-term Treasuries: ${sign(last.correlation)} over the 3 years to ${monthYear(day(last.month))}`
+        : 'Stocks and long-term Treasuries'}
+      sub="The correlation of SPY's and TLT's monthly total returns over each 36 months. Below 0, Treasuries tended to rise when stocks fell; above 0, the two tended to fall together."
+      foot="Source: market data (Webull's adjusted closes; Yahoo's before them), total returns. Describes the past.">
+      {q.isLoading ? <Skeleton className="h-[220px] w-full" />
+        : q.isError || !data ? <ErrorState message="This chart could not be loaded." onRetry={() => q.refetch()} />
+        : (
+          <>
+            <TimeLine points={data.points.map((p) => ({ day: day(p.month), value: p.correlation }))} domain={[-1, 1]}
+              format={sign} lines={[{ at: 0, label: 'unrelated' }]}
+              label="Rolling 36-month correlation of US stocks and long-term Treasuries, month by month" />
+            <Figures points={data.points.map((p) => ({ day: day(p.month), value: p.correlation }))} format={sign} />
+          </>
+        )}
+    </Card>
+  )
+}
+
 /** The four area scores at each of the last twelve month ends: the trail's figures, and policy's
  *  and conditions' beside them. */
 function ScoresByMonth({ history }: { history: RsEconomy['history'] }) {
@@ -369,6 +401,7 @@ function Published({ data }: { data: RsEconomy }) {
           <ScoresByMonth history={data.history} />
         </div>
       </Card>
+      <StocksAndTreasuries />
       {AREA_ORDER.map((name) => {
         const area = data.areas.find((a) => a.area === name)
         return area ? <AreaSection key={name} area={area} data={data} /> : null

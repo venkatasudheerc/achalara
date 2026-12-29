@@ -1,5 +1,5 @@
 import type { Route } from '@playwright/test'
-import type { MeResponse, RsEconomy } from '../src/api/types'
+import type { MeResponse, RsAssetClasses, RsEconomy, RsStocksTreasuries } from '../src/api/types'
 import type { Page } from '@playwright/test'
 import { test, expect, signedIn, ME, type Api } from './api'
 
@@ -59,10 +59,20 @@ const PUBLISHED: RsEconomy = {
   notes: ['The portfolio engine works these scores out; this page only shows them.'],
 }
 
+const STOCKS_BONDS: RsStocksTreasuries = {
+  stocks: 'SPY', treasuries: 'TLT', window_months: 36, basis: 'total',
+  points: [
+    { month: '2026-09', correlation: -0.2 },
+    { month: '2026-10', correlation: 0.1 },
+    { month: '2026-11', correlation: 0.3 },
+  ],
+  notes: ['Invented note.'],
+}
+
 test('Macro view opens from the Research menu, the summary first and every figure behind it', async ({ page, api }) => {
   signedIn(api)
   marketsUnavailable(api)
-  api.on('GET /api/v1/research/economy', PUBLISHED)
+  api.on('GET /api/v1/research/economy', PUBLISHED).on('GET /api/v1/research/stocks-and-treasuries', STOCKS_BONDS)
   await page.goto('/home/research')
   // Market patterns no longer carries the economy.
   await expect(page.getByRole('tab', { name: 'Economy' })).toHaveCount(0)
@@ -88,10 +98,11 @@ test('Macro view opens from the Research menu, the summary first and every figur
   await chart.locator('..').locator('..').getByText('Show the figures').click()
   await expect(page.getByRole('cell', { name: '3.40%' }).first()).toBeVisible()
   await expect(page.getByRole('img', { name: /Growth score against inflation score/ })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Stocks and long-term Treasuries: +0.30 over the 3 years to Nov 2026' })).toBeVisible()
 })
 
 test('staff open Macro view from its own menu item', async ({ page, api }) => {
-  api.on('GET /api/v1/auth/me', ADMIN).on('GET /api/v1/clients/', []).on('GET /api/v1/research/economy', PUBLISHED)
+  api.on('GET /api/v1/auth/me', ADMIN).on('GET /api/v1/clients/', []).on('GET /api/v1/research/economy', PUBLISHED).on('GET /api/v1/research/stocks-and-treasuries', STOCKS_BONDS)
   await page.goto('/app/macro')
   await expect(page.getByRole('heading', { name: 'Macro view', level: 1 })).toBeVisible()
 })
@@ -106,11 +117,36 @@ test('with nothing published Macro view says so', async ({ page, api }) => {
 test('a staff preview stays a preview when moving between the two Research pages', async ({ page, api }) => {
   signedIn(api)
   marketsUnavailable(api)
-  api.on('GET /api/v1/auth/me', ADMIN).on('GET /api/v1/research/economy', PUBLISHED)
+  api.on('GET /api/v1/auth/me', ADMIN).on('GET /api/v1/research/economy', PUBLISHED).on('GET /api/v1/research/stocks-and-treasuries', STOCKS_BONDS)
   await page.goto('/home/research?as=client-1')
   await openResearch(page, 'Macro view')
   await expect(page).toHaveURL(/\/home\/research\/macro\?as=client-1$/)
   await expect(page.getByRole('heading', { name: 'Macro view', level: 1 })).toBeVisible()
   await openResearch(page, 'Markets')
   await expect(page).toHaveURL(/\/home\/research\?as=client-1$/)
+})
+
+const ASSETS: RsAssetClasses = {
+  period: 'all', first_month: '2010-07', last_month: '2026-11', months: 197, basis: 'total',
+  families: [{ family: 'stocks', label: 'Stocks' }, { family: 'bonds', label: 'Bonds' }],
+  classes: [
+    { symbol: 'SPY', label: 'US large cap', family: 'stocks', annual_return: 0.1, volatility: 0.15, first_month: '1993-02' },
+    { symbol: 'EFA', label: 'International developed', family: 'stocks', annual_return: 0.05, volatility: 0.16, first_month: '2001-09' },
+    { symbol: 'TLT', label: 'Long-term Treasuries', family: 'bonds', annual_return: 0.03, volatility: 0.14, first_month: '2002-08' },
+  ],
+  matrix: [[1, 0.8, -0.1], [0.8, 1, 0], [-0.1, 0, 1]],
+  between: [{ a: 'stocks', b: 'stocks', average: 0.8 }, { a: 'stocks', b: 'bonds', average: -0.05 }],
+  notes: ['Invented note.'],
+}
+
+test('Markets shows how the asset classes moved together, the answer first', async ({ page, api }) => {
+  signedIn(api)
+  marketsUnavailable(api)
+  api.on('GET /api/v1/research/asset-classes', ASSETS)
+  await page.goto('/home/research')
+  await page.getByRole('tab', { name: 'Asset classes' }).click()
+  await expect(page.getByRole('heading', { name: 'Stocks moved closely together (0.80 on average)' })).toBeVisible()
+  await expect(page.getByText(/^With US large cap: long-term Treasuries −0\.10\./)).toBeVisible()
+  await expect(page.getByLabel('International developed and US large cap: 0.80')).toBeVisible()
+  await expect(page.getByRole('cell', { name: 'Long-term Treasuries', exact: true })).toBeVisible()
 })
