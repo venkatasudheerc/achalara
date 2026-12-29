@@ -1,5 +1,5 @@
 """Research (market insights) response schemas."""
-from datetime import date
+from datetime import date, datetime
 from typing import Any, Dict, List, Optional, Union
 
 from pydantic import BaseModel
@@ -343,3 +343,50 @@ class RsTool(BaseModel):
     name: str
     description: str
     parameters: Dict[str, Any]
+
+
+class RsEconomyPoint(BaseModel):
+    day: date
+    value: Optional[float] = None
+    signal: Optional[int] = None
+
+
+class RsEconomyIndicator(BaseModel):
+    indicator: str
+    describes: str
+    value: Optional[float] = None
+    unit: str
+    observed: Optional[date] = None
+    how: Optional[str] = None
+    signal: Optional[int] = None  # +1, 0, -1; empty when there was no figure
+    rule: str
+    history: List[RsEconomyPoint]
+
+
+class RsEconomyArea(BaseModel):
+    area: str  # growth | inflation | policy | conditions
+    score: Optional[float] = None
+    word: Optional[str] = None
+    indicators: List[RsEconomyIndicator]
+
+
+class RsEconomyDay(BaseModel):
+    day: date
+    growth: Optional[float] = None
+    inflation: Optional[float] = None
+    policy: Optional[float] = None
+    conditions: Optional[float] = None
+
+
+class RsEconomyResponse(BaseModel):
+    """The engine's macro scores as it published them; Achalara only displays them."""
+
+    published: bool
+    day: Optional[date] = None
+    published_at: Optional[datetime] = None
+    known_by: Optional[date] = None
+    areas: List[RsEconomyArea]
+    recession_month: Optional[date] = None
+    in_recession: Optional[bool] = None
+    history: List[RsEconomyDay]
+    notes: List[str]

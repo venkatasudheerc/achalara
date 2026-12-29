@@ -18,6 +18,7 @@ from app.api.schemas.market_data import (
 from app.api.schemas.research import (
     RsCalendarResponse,
     RsContributorsResponse,
+    RsEconomyResponse,
     RsIndicesResponse,
     RsMonthGridResponse,
     RsMonthResponse,
@@ -30,6 +31,7 @@ from app.api.schemas.research import (
     RsWeekResponse,
 )
 from app.md import read as md_read
+from app.services import engine_macro
 
 router = APIRouter()
 
@@ -50,6 +52,26 @@ def _answer(call, *args, **kwargs):
 def research_this_week():
     """The latest week that has ended: indices, funds, sectors, best and worst."""
     return _answer(md_read.research, "this_week")
+
+
+ECONOMY_NOTES = [
+    "The portfolio engine works these scores out from public macro data with its own rules, each weekday "
+    "evening; this page only shows them.",
+    "Each indicator gives +1, 0 or -1 by its rule. Growth +1 is strong and -1 weak; inflation +1 hot and "
+    "-1 cool; policy +1 tight and -1 easy; conditions +1 stressed and -1 loose. An area's score is the "
+    "average of its indicators.",
+    "Only figures published by the day shown are used, and each figure says the period it describes.",
+    "It describes where the economy stands. It is not a forecast and not advice.",
+]
+
+
+@router.get("/economy", response_model=RsEconomyResponse)
+def research_economy():
+    """The engine's macro scores: growth, inflation, policy and financial conditions (not published: empty)."""
+    found = engine_macro.published()
+    if found is None:
+        return {"published": False, "areas": [], "history": [], "notes": ECONOMY_NOTES}
+    return {**found, "notes": ECONOMY_NOTES}
 
 
 @router.get("/index-contributors", response_model=RsContributorsResponse)
