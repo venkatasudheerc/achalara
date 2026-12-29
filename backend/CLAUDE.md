@@ -1245,11 +1245,15 @@ must never change anything. Two independent layers hold this; keep both.
   chatbot calls only these, never free SQL, and has no write path. A new insight is a function
   here plus a route, whose answer carries its basis (`total` or `price`), its sample (years or
   days) and `notes` in plain words; no advice wording.
-- **The Economy page shows the engine's macro scores and works none out** (`GET /api/v1/research/economy`,
+- **Macro view shows the engine's macro scores and works none out** (`GET /api/v1/research/economy`,
   `services/engine_macro.py`): the portfolio engine scores the macro data with its own rules and publishes
   them to the view `saa.macro_page`; this reads it in a read-only transaction and answers
   `published: false` when the view is missing (the engine not set up), empty or unreadable, so Achalara
-  works without the engine. Never copy the engine's rules into the backend. Tests never reach the view:
+  works without the engine. Never copy the engine's rules into the backend. For the table it reads back
+  through what was published, never rescoring: each indicator's figure a month (28 days) and a year
+  before the latest day, its percentile among the last ten years' published figures (from 24 of them),
+  and since when its signal and each area's score have been unchanged, with each area's count of
+  indicators at +1, 0 and −1. Tests never reach the view:
   the autouse `no_engine_page` fixture replaces `engine_macro._rows`. It is not in `insights.TOOLS` (the
   owner put the chatbot off).
 - **Access:** research is shared reference data (`_SHARED_READ_PREFIXES` in `deps.py`): any

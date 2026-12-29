@@ -363,6 +363,11 @@ class RsEconomyIndicator(BaseModel):
     plus_at: Optional[float] = None  # the rule's +1 threshold (empty: never +1)
     minus_at: Optional[float] = None  # its -1 threshold (empty: never -1)
     up: bool = True  # +1 on the high side
+    # Display figures from the engine's published days (Achalara works out no score).
+    month_ago: Optional[float] = None
+    year_ago: Optional[float] = None
+    percentile: Optional[int] = None  # where the latest figure sits in its last 10 years, 0-100
+    signal_since: Optional[date] = None  # the first published day of the current signal
     history: List[RsEconomyPoint]
 
 
@@ -370,6 +375,10 @@ class RsEconomyArea(BaseModel):
     area: str  # growth | inflation | policy | conditions
     score: Optional[float] = None
     word: Optional[str] = None
+    score_since: Optional[date] = None  # the first published day of the current score
+    plus: int = 0  # indicators at +1
+    zero: int = 0
+    minus: int = 0
     indicators: List[RsEconomyIndicator]
 
 

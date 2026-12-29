@@ -9,7 +9,7 @@ the policy checker (`check.py`), the ensembles (`ensemble.py`) and one command f
 Phase 2 so far: the Claude client (`claude.py`), prompts and calls (`prompts.py`, `saa.prompt`,
 `saa.agent_call`), the macro scores (`macro_scores.py`, rules approved by the owner on 2026-12-28)
 and the macro agent (`macro_agent.py`, built but not used: the owner put the AI agent and the
-chatbot off, 2026-12-28). The engine publishes its macro scores for Achalara's Research page
+chatbot off, 2026-12-28). The engine publishes its macro scores for Achalara's Macro view page
 (`publish.py`).
 
 ## Boundaries

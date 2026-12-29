@@ -9,7 +9,6 @@ import { CalendarHeatmap } from './CalendarHeatmap'
 import { GlanceCards, OverviewTab } from './Overview'
 import { MonthsTab } from './MonthsTab'
 import { LookupTab } from './LookupTab'
-import { EconomyTab } from './EconomyTab'
 import { YearSpanControl, useYearSpan } from './YearSpan'
 import { DEFAULT_SERIES, SymbolPicker, type Choice } from './SymbolPicker'
 import {
@@ -17,10 +16,9 @@ import {
   capitalise, displayName, notFound, pct1, share, td, tdNum, th, thNum, unavailable, useIndexInfo,
 } from './ui'
 
-type Tab = 'overview' | 'economy' | 'months' | 'calendar' | 'top' | 'sectors' | 'lookup'
+type Tab = 'overview' | 'months' | 'calendar' | 'top' | 'sectors' | 'lookup'
 const TABS: { value: Tab; label: string }[] = [
   { value: 'overview', label: 'Overview' },
-  { value: 'economy', label: 'Economy' },
   { value: 'months', label: 'Months by year' },
   { value: 'calendar', label: 'Calendar days' },
   { value: 'top', label: 'Top performers' },
@@ -288,7 +286,6 @@ export function ResearchPage({ forAdvisor = false }: { forAdvisor?: boolean }) {
       <div className="flex flex-col gap-[24px]">
         <Tabs tabs={TABS} value={tab} onChange={setTab} />
         {tab === 'overview' && <OverviewTab forAdvisor={forAdvisor} onLookup={openLookup} onLookupIndex={openChoice} />}
-        {tab === 'economy' && <EconomyTab />}
         {tab === 'months' && <MonthsTab choice={series} onChoice={setSeries} />}
         {tab === 'calendar' && <CalendarTab choice={series} onChoice={setSeries} />}
         {tab === 'top' && <TopTab forAdvisor={forAdvisor} onLookup={openLookup} />}

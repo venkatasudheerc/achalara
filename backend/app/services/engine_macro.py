@@ -8,6 +8,7 @@ or cannot be read, this answers "not published" and nothing else changes.
 """
 import json
 import logging
+from datetime import timedelta
 from typing import Any, Dict, List, Optional
 
 from sqlalchemy import create_engine, text
@@ -35,6 +36,46 @@ def _rows() -> List[Any]:
         return conn.execute(text("select day, scores, published_at from saa.macro_page order by day")).all()
 
 
+def _since(points: List[Any]) -> Optional[Any]:
+    """The first day of the latest run of the same value (a signal or a score)."""
+    if not points:
+        return None
+    last = points[-1][1]
+    start = points[-1][0]
+    for day, value in reversed(points):
+        if value != last:
+            break
+        start = day
+    return start
+
+
+def _at_or_before(history: List[Dict[str, Any]], day) -> Optional[Dict[str, Any]]:
+    found = [p for p in history if p["day"] <= day]
+    return found[-1] if found else None
+
+
+def _compare(history: List[Dict[str, Any]], latest_day) -> Dict[str, Any]:
+    """Display figures from the days the engine published: no score is worked out here."""
+    out: Dict[str, Any] = {"history": history, "month_ago": None, "year_ago": None, "percentile": None, "signal_since": None}
+    if not history:
+        return out
+    month = _at_or_before(history, latest_day - timedelta(days=28))
+    year = _at_or_before(history, latest_day - timedelta(days=365))
+    out["month_ago"] = month["value"] if month else None
+    out["year_ago"] = year["value"] if year else None
+    latest = history[-1]["value"]
+    window = [p["value"] for p in history if p["value"] is not None and p["day"] >= latest_day - timedelta(days=3653)]
+    if latest is not None and len(window) >= 24:
+        out["percentile"] = round(100 * sum(1 for v in window if v <= latest) / len(window))
+    out["signal_since"] = _since([(p["day"], p["signal"]) for p in history if p["signal"] is not None])
+    return out
+
+
+def _counts(indicators: List[Dict[str, Any]]) -> Dict[str, int]:
+    signals = [i["signal"] for i in indicators]
+    return {"plus": signals.count(1), "zero": signals.count(0), "minus": signals.count(-1)}
+
+
 def published() -> Optional[Dict[str, Any]]:
     """The latest published scores and the history of every day published, or None."""
     try:
@@ -56,6 +97,7 @@ def published() -> Optional[Dict[str, Any]]:
                     {"day": each_day, "value": indicator["value"], "signal": indicator["signal"]}
                 )
     recession = latest.get("facts", {}).get("nber_recession_latest_month") or {}
+    area_since = {a: _since([(d["day"], d[a]) for d in history]) for a in AREAS}
     return {
         "published": True,
         "day": day,
@@ -66,8 +108,10 @@ def published() -> Optional[Dict[str, Any]]:
                 "area": area,
                 "score": latest["areas"][area]["score"],
                 "word": latest["areas"][area].get("word"),
+                "score_since": area_since[area],
+                **_counts(latest["areas"][area]["indicators"]),
                 "indicators": [
-                    {**indicator, "history": indicator_history.get(indicator["indicator"], [])}
+                    {**indicator, **_compare(indicator_history.get(indicator["indicator"], []), day)}
                     for indicator in latest["areas"][area]["indicators"]
                 ],
             }

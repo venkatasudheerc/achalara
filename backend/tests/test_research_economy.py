@@ -1,6 +1,6 @@
 """Research's Economy page: the engine's published macro scores, shown as published."""
 import json
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from types import SimpleNamespace
 
 from app.services import engine_macro
@@ -44,3 +44,38 @@ def test_an_unreadable_view_is_not_published(client, monkeypatch):
 
     monkeypatch.setattr(engine_macro, "_rows", broken)
     assert client.get("/api/v1/research/economy").json()["published"] is False
+
+
+def _scores_at(value, signal):
+    indicator = {
+        "indicator": "payrolls", "describes": "invented", "value": value, "unit": "k", "observed": "2026-11-01",
+        "how": "invented", "signal": signal, "rule": "invented", "plus_at": 150.0, "minus_at": 50.0, "up": True,
+    }
+    areas = {a: {"score": None, "word": None, "indicators": []} for a in engine_macro.AREAS}
+    areas["growth"] = {"score": float(signal), "word": "mixed", "indicators": [indicator]}
+    return json.dumps({"known_by": "2026-12-28", "areas": areas, "facts": {}})
+
+
+def test_the_table_compares_with_a_month_and_a_year_ago_from_what_was_published(client, monkeypatch):
+    # 36 month ends: values 1..36, the signal 0 until the last 3, which are +1.
+    rows = []
+    for n in range(36):
+        year, month = 2024 + n // 12, 1 + n % 12
+        day = date(year + (month == 12), month % 12 + 1, 1) - timedelta(days=1)
+        rows.append(SimpleNamespace(day=day, scores=_scores_at(float(n + 1), 1 if n >= 33 else 0), published_at=None))
+    monkeypatch.setattr(engine_macro, "_rows", lambda: rows)
+    growth = next(a for a in client.get("/api/v1/research/economy").json()["areas"] if a["area"] == "growth")
+    payrolls = growth["indicators"][0]
+    assert payrolls["month_ago"] == 35.0 and payrolls["year_ago"] == 24.0
+    assert payrolls["percentile"] == 100  # the highest of the 36 on file
+    assert payrolls["signal_since"] == rows[33].day.isoformat()
+    assert growth["score_since"] == rows[33].day.isoformat()
+    assert (growth["plus"], growth["zero"], growth["minus"]) == (1, 0, 0)
+
+
+def test_too_short_a_history_gives_no_percentile(client, monkeypatch):
+    rows = [SimpleNamespace(day=date(2026, 12, 28), scores=_scores_at(47.0, -1), published_at=None)]
+    monkeypatch.setattr(engine_macro, "_rows", lambda: rows)
+    payrolls = client.get("/api/v1/research/economy").json()["areas"][0]["indicators"][0]
+    assert payrolls["percentile"] is None and payrolls["month_ago"] is None and payrolls["year_ago"] is None
+    assert payrolls["signal_since"] == "2026-12-28"

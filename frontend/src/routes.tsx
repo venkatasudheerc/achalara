@@ -1,5 +1,5 @@
 import { Suspense, lazy, type ComponentType } from 'react'
-import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
+import { NavLink, Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { AppShell } from '@/components/AppShell'
 import { PageBoundary } from '@/components/PageBoundary'
 import { SkeletonCard } from '@/components/Skeleton'
@@ -39,6 +39,7 @@ const SettingsPage = page(() => import('@/features/SettingsPage').then((m) => m.
 const StatusPage = page(() => import('@/features/status/StatusPage').then((m) => m.StatusPage))
 const MarketDataPage = page(() => import('@/features/marketdata/MarketDataPage').then((m) => m.MarketDataPage))
 const ResearchPage = page(() => import('@/features/research/ResearchPage').then((m) => m.ResearchPage))
+const MacroViewPage = page(() => import('@/features/macro/MacroViewPage').then((m) => m.MacroViewPage))
 const RequestsPage = page(() => import('@/features/invitations/RequestsPage').then((m) => m.RequestsPage))
 const HomePage = page(() => import('@/features/HomePage').then((m) => m.HomePage))
 const RequestInvitationPage = page(() => import('@/features/invitations/RequestInvitationPage').then((m) => m.RequestInvitationPage))
@@ -64,11 +65,25 @@ function OldPortalRedirect() {
   return <Navigate to={as ? `${to}${to.includes('?') ? '&' : '?'}as=${as}` : to} replace />
 }
 
-/** Research (Market patterns, as built) inside the new app's frame. */
-function HomeResearch() {
+/** Research in the new app's frame: Markets (stocks and indices) and Macro view (the economy),
+ *  two pages a switch apart. */
+function ResearchSwitch() {
+  const link = ({ isActive }: { isActive: boolean }) =>
+    `h-[36px] px-[16px] inline-flex items-center rounded-[7px] text-[14px] font-medium transition-colors ${
+      isActive ? 'bg-pine text-on-dark' : 'text-stone hover:text-summit-ink'}`
   return (
-    <main className="w-full px-[20px] md:px-[40px] pt-[32px] pb-[64px]">
-      <ResearchPage />
+    <nav aria-label="Research" className="inline-flex self-start gap-[2px] p-[3px] rounded-[10px] border border-stone/40 bg-paper mb-[24px]">
+      <NavLink to="/home/research" end className={link}>Markets</NavLink>
+      <NavLink to="/home/research/macro" className={link}>Macro view</NavLink>
+    </nav>
+  )
+}
+
+function HomeResearch({ macro = false }: { macro?: boolean }) {
+  return (
+    <main className="w-full px-[20px] md:px-[40px] pt-[32px] pb-[64px] flex flex-col">
+      <ResearchSwitch />
+      {macro ? <MacroViewPage /> : <ResearchPage />}
     </main>
   )
 }
@@ -97,6 +112,7 @@ export function AppRoutes() {
           <Route path="clients/:clientId/accounts/:accountId/sleeves/:sleeveId" element={<SleeveDetailPage />} />
           <Route path="strategies" element={<StrategiesPage />} />
           <Route path="markets" element={<ResearchPage forAdvisor />} />
+          <Route path="macro" element={<MacroViewPage />} />
           <Route path="research" element={<Navigate to="/app/markets" replace />} />
           {/* The Imports page is retired: files go through each account's "Update from a file". */}
           <Route path="imports" element={<Navigate to="/app" replace />} />
@@ -119,6 +135,7 @@ export function AppRoutes() {
           <Route path="plan" element={<PlanPage />} />
           <Route path="tax" element={<TaxPage />} />
           <Route path="research" element={<HomeResearch />} />
+          <Route path="research/macro" element={<HomeResearch macro />} />
           <Route path="access" element={<AccessPage />} />
           <Route path="people" element={<Navigate to="/home/access" replace />} />
           <Route path="family" element={<Navigate to="/home/access" replace />} />

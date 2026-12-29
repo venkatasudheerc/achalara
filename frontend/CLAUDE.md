@@ -79,7 +79,7 @@ answers their `/auth/users` with those logins only). Staff land in `/app/clients
 
 **The staff frame (`AppShell`).** On screen the staff site says **People** and **person** where the
 code and the API say client (`/app/clients`, `clientId`, `ClientResponse` stay as they are); no
-"firm" wording. The menu: People, Requests (admin), Market patterns, Performance, Strategies, then
+"firm" wording. The menu: People, Requests (admin), Market patterns, Macro view, Performance, Strategies, then
 a **Platform** group for the admin (Imports, System status, Market data, Settings), and at the
 foot the person (name · role), the light/dark switch and Sign out. On a phone the sidebar gives way
 to a bottom bar of People, Markets, Performance and **More**, a sheet with every other page, the
@@ -163,7 +163,7 @@ phone a bottom bar (Home, Plan, Tax, Research, More). `LandingPage` is an **acco
   Holdings, Transactions, Performance and Cost basis are the portal's own pages, rendered inside
   `HomeSelection` (`portal/ui.tsx`), which narrows their account filter to the selection and
   hides their page titles. Views that cannot apply (Holdings for a cash account) are hidden.
-- Plan is a "coming soon" page; Research is `ResearchPage` as built. **Tax** (`home/TaxPage.tsx`)
+- Plan is a "coming soon" page; Research is `ResearchPage` as built, with Macro view a switch away (`/home/research/macro`). **Tax** (`home/TaxPage.tsx`)
   chooses a year at the top (this year or last, `Segmented`) for both its sections, which sit side by side from 1280 px wide (the page is as wide as Research, 1280 px) and one above the other below that. **<year> so
   far** (`useTaxSoFar`, `/portal/tax/so-far`) opens with one sentence of what is on record (how
   many sales, the short- and long-term result, what came in as dividends and interest), then each
@@ -340,13 +340,24 @@ Each feature directory contains its page component(s). Implemented:
 - `invitations/RequestInvitationPage` (`/request-invitation`, in `AuthFrame` beside sign-in) holding `invitations/RequestInvitationForm` ( name, email, phone and a note of at least 50 characters, all required, plus a hidden field for scripts; says "Check your email" when the server's `confirm_by_email` is true), `invitations/ConfirmInvitationPage` (`/request-invitation/confirm/:token`, public, in `AuthFrame`; confirms on a button press) and `invitations/RequestsPage` (`/app/requests`: only the requests still waiting, with "Create client", "Mark contacted" and "Dismiss"; handled ones stay on file but off the page); hooks in `useInvitations.ts`
 - `status/StatusPage` (`/app/status`) — system status for the admin: what needs a look, ticker changes to confirm (`useTickerChanges`; "Read OLD as NEW" records it and rebuilds), external connections (each login with its institution, its source such as Plaid, and its state), daily jobs (each with when it runs and its latest run, kept across restarts), connected accounts (each says whose login brought it in, and an entry not added yet says why: a duplicate of an account another login already updates, or new and waiting for its login's owner), data freshness, backup, recent warnings; from `useSystemStatus`, refreshed every 30 seconds
 - `marketdata/MarketDataPage` (`/app/market-data`) — the `md` schema's state for the advisor: what needs a look, jobs with their requests and notes, index members against their expected range, coverage, tables and what is not built; from `useMarketDataStatus`, refreshed every minute. Shares its tiles and tables with the status page (`status/parts.tsx`)
-- `research/EconomyTab` — the **Economy** tab of Market patterns (`useEconomy`, `/research/economy`):
-  the portfolio engine's macro scores as it publishes them each weekday; the page works none out.
-  A summary first (one sentence, then four area cards: word, score and a meter between the area's
-  two poles on a neutral track, since a score is not a gain or a loss); a card opens its area (its
-  score over time, then its indicators as a list, a block each on a phone); an indicator opens its
-  history with its two thresholds and "Show the figures". Says "Not published yet" until the engine
-  has published. Charts are drawn at the width they have (`ResizeObserver`), at a fixed height.
+- `macro/MacroViewPage` — **Macro view**, its own page apart from Market patterns (stocks there,
+  the economy here): `/app/macro` (staff menu, after Market patterns; under More on a phone) and
+  `/home/research/macro`, where the new app's Research opens with a **Markets | Macro view** switch
+  (`ResearchSwitch` in `routes.tsx`). It reads `useEconomy` (`/research/economy`): the portfolio
+  engine's macro scores as it publishes them each weekday; the page works none out. In the manner of
+  a bank's macro chart pack: four area tiles (score, how many indicators sit at +1, 0 and −1, since
+  when unchanged; no gauge, no adjective beyond the engine's word); one dense table (latest, a month
+  and a year ago, 10-year percentile, thresholds, a 10-year trend line, signal and since when; a block
+  each on a phone); the signals at each month end for two years (a heatmap whose two poles are blue
+  and plum, never gain or loss, each cell carrying +, · or −; `useSignalColours`, checked with the
+  dataviz validator on the new look's surfaces); growth's score against inflation's over two years
+  beside the area scores by month; then each area's score and each indicator as a chart whose title
+  says where it stands (`takeaway`), with dashed thresholds, the latest figure at the line's end, a
+  crosshair and "Show the figures". A chart's scale comes from where its figure usually sits (5th to
+  95th percentile, its thresholds, its latest; `scaleFor`); what falls outside is drawn at the edge and
+  named under the chart with its date. Every card ends with the source line (`SOURCE`). Charts are drawn
+  at the width they have (`ResizeObserver`), time to scale. Says "Not published yet" until the engine
+  has published.
 - `research/ResearchPage` — **Market patterns**, the market-data page for every login: one
   component at `/app/markets` (advisor menu) and `/home/research` (the new app's Research); the
   old `/research` and `/portal/markets` addresses redirect there. Every size is an explicit pixel value. Four cards sit above

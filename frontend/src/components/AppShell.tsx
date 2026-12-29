@@ -22,6 +22,7 @@ const workItems: (NavItem & { admin?: boolean })[] = [
   { to: '/app/clients', label: 'People', phone: true },
   { to: '/app/requests', label: 'Requests', admin: true },
   { to: '/app/markets', label: 'Market patterns', short: 'Markets', phone: true },
+  { to: '/app/macro', label: 'Macro view' },
   { to: '/app/performance', label: 'Performance', phone: true },
   { to: '/app/strategies', label: 'Strategies' },
 ]

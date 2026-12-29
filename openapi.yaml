@@ -10324,6 +10324,23 @@ components:
           type: string
           title: Word
           nullable: true
+        score_since:
+          type: string
+          format: date
+          title: Score Since
+          nullable: true
+        plus:
+          type: integer
+          title: Plus
+          default: 0
+        zero:
+          type: integer
+          title: Zero
+          default: 0
+        minus:
+          type: integer
+          title: Minus
+          default: 0
         indicators:
           items:
             $ref: '#/components/schemas/RsEconomyIndicator'
@@ -10335,6 +10352,10 @@ components:
       - score
       - word
       - indicators
+      - score_since
+      - plus
+      - zero
+      - minus
       title: RsEconomyArea
     RsEconomyDay:
       properties:
@@ -10409,6 +10430,23 @@ components:
           type: boolean
           title: Up
           default: true
+        month_ago:
+          type: number
+          title: Month Ago
+          nullable: true
+        year_ago:
+          type: number
+          title: Year Ago
+          nullable: true
+        percentile:
+          type: integer
+          title: Percentile
+          nullable: true
+        signal_since:
+          type: string
+          format: date
+          title: Signal Since
+          nullable: true
         history:
           items:
             $ref: '#/components/schemas/RsEconomyPoint'
@@ -10428,6 +10466,10 @@ components:
       - minus_at
       - up
       - history
+      - month_ago
+      - year_ago
+      - percentile
+      - signal_since
       title: RsEconomyIndicator
     RsEconomyPoint:
       properties:
