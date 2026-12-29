@@ -8,8 +8,9 @@ Decided by: the project owner, 2026-12-28
 The macro rules belong to the portfolio engine: they are how it decides strategy, so they are
 neither moved into market data nor copied into the backend. The engine scores the macro data with
 them and publishes the result each weekday evening, after market data loads the macro series, in a
-short run of a few seconds; Achalara's Research tab shows it (an Economy view: a summary first,
-the details a click away) and works no score out. Every signed-in user sees it, family logins
+short run of a few seconds; Achalara shows it on a page of its own, Macro view, apart from the
+stock-based Market patterns (a summary first, the details a scroll or a click away), and works no
+score out. Every signed-in user sees it, family logins
 included.
 
 The AI macro agent and the research chatbot are put off: the agent's code is built and tested but
