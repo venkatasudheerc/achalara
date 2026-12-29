@@ -143,7 +143,7 @@ function PersonMenu({ name, subtitle, onSignOut }: { name: string; subtitle: str
 
 /**
  * The new app's frame: a menu bar (the wordmark is home; Plan, Tax, and Research, which opens a
- * menu of its two pages: Market patterns and Macro view),
+ * menu of its two pages: Markets and Macro view),
  * the person menu with Appearance, and on a phone a bar of five at the foot.
  */
 export function HomeShell() {

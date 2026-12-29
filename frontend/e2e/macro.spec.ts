@@ -70,9 +70,10 @@ test('Macro view opens from the Research menu, the summary first and every figur
   await expect(page).toHaveURL(/\/home\/research\/macro$/)
 
   await expect(page.getByRole('heading', { name: 'Macro view', level: 1 })).toBeVisible()
-  await expect(page.getByText(/No official \(NBER\) recession is on record/)).toBeVisible()
-  const inflation = page.getByRole('link', { name: /^Inflation \+1\.00 hot/ })
-  await expect(inflation).toContainText('Unchanged since Nov 2026')
+  await expect(page.getByRole('heading', { name: 'Macro scorecard' })).toBeVisible()
+  await expect(page.getByText('NBER: no recession on record as of Nov 2026.')).toBeVisible()
+  const inflation = page.getByRole('link', { name: 'Inflation: +1.00, Hot' })
+  await expect(inflation).toContainText('Since Nov 2026')
 
   // The table: latest, a month and a year ago, the percentile and the signal.
   const table = page.getByRole('heading', { name: 'The indicators behind the scores' }).locator('..').locator('..')

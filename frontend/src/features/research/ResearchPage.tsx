@@ -277,7 +277,7 @@ export function ResearchPage({ forAdvisor = false }: { forAdvisor?: boolean }) {
   return (
     <div className="max-w-[1280px] w-full mx-auto flex flex-col gap-[32px]">
       <div className="flex flex-col gap-[8px]">
-        <h1 className="font-display font-medium text-[32px] md:text-[40px] leading-tight">Market patterns</h1>
+        <h1 className="font-display font-medium text-[32px] md:text-[40px] leading-tight">Markets</h1>
         <p className="text-[17px] text-stone max-w-[820px]">
           How markets have behaved in the past: months, days, sectors and single stocks. A record of history, not advice.
         </p>

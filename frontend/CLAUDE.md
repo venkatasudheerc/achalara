@@ -79,7 +79,7 @@ answers their `/auth/users` with those logins only). Staff land in `/app/clients
 
 **The staff frame (`AppShell`).** On screen the staff site says **People** and **person** where the
 code and the API say client (`/app/clients`, `clientId`, `ClientResponse` stay as they are); no
-"firm" wording. The menu: People, Requests (admin), Market patterns, Macro view, Performance, Strategies, then
+"firm" wording. The menu: People, Requests (admin), Markets, Macro view, Performance, Strategies, then
 a **Platform** group for the admin (Imports, System status, Market data, Settings), and at the
 foot the person (name · role), the light/dark switch and Sign out. On a phone the sidebar gives way
 to a bottom bar of People, Markets, Performance and **More**, a sheet with every other page, the
@@ -340,13 +340,14 @@ Each feature directory contains its page component(s). Implemented:
 - `invitations/RequestInvitationPage` (`/request-invitation`, in `AuthFrame` beside sign-in) holding `invitations/RequestInvitationForm` ( name, email, phone and a note of at least 50 characters, all required, plus a hidden field for scripts; says "Check your email" when the server's `confirm_by_email` is true), `invitations/ConfirmInvitationPage` (`/request-invitation/confirm/:token`, public, in `AuthFrame`; confirms on a button press) and `invitations/RequestsPage` (`/app/requests`: only the requests still waiting, with "Create client", "Mark contacted" and "Dismiss"; handled ones stay on file but off the page); hooks in `useInvitations.ts`
 - `status/StatusPage` (`/app/status`) — system status for the admin: what needs a look, ticker changes to confirm (`useTickerChanges`; "Read OLD as NEW" records it and rebuilds), external connections (each login with its institution, its source such as Plaid, and its state), daily jobs (each with when it runs and its latest run, kept across restarts), connected accounts (each says whose login brought it in, and an entry not added yet says why: a duplicate of an account another login already updates, or new and waiting for its login's owner), data freshness, backup, recent warnings; from `useSystemStatus`, refreshed every 30 seconds
 - `marketdata/MarketDataPage` (`/app/market-data`) — the `md` schema's state for the advisor: what needs a look, jobs with their requests and notes, index members against their expected range, coverage, tables and what is not built; from `useMarketDataStatus`, refreshed every minute. Shares its tiles and tables with the status page (`status/parts.tsx`)
-- `macro/MacroViewPage` — **Macro view**, its own page apart from Market patterns (stocks there,
-  the economy here): `/app/macro` (staff menu, after Market patterns; under More on a phone) and
+- `macro/MacroViewPage` — **Macro view**, its own page apart from Markets (stocks there,
+  the economy here): `/app/macro` (staff menu, after Markets; under More on a phone) and
   `/home/research/macro`: in the new app, Research in the menu bar (and in the phone's bottom bar) opens
-  a menu of its two pages, Markets (Market patterns) and Macro view (`RESEARCH` in `HomeShell`). It reads `useEconomy` (`/research/economy`): the portfolio
+  a menu of its two pages, Markets and Macro view (`RESEARCH` in `HomeShell`). It reads `useEconomy` (`/research/economy`): the portfolio
   engine's macro scores as it publishes them each weekday; the page works none out. In the manner of
-  a bank's macro chart pack: four area tiles (score, how many indicators sit at +1, 0 and −1, since
-  when unchanged; no gauge, no adjective beyond the engine's word); one dense table (latest, a month
+  a bank's macro chart pack: one **Macro scorecard** card, a row per area (score, the engine's own
+  word, a track on one −1 to +1 axis shared by all four rows so their positions compare, its pole
+  words, since when unchanged; a neutral dot, never gain or loss), the NBER line at its foot; one dense table (latest, a month
   and a year ago, 10-year percentile, thresholds, a 10-year trend line, signal and since when; a block
   each on a phone); the signals at each month end for two years (a heatmap whose two poles are blue
   and plum, never gain or loss, each cell carrying +, · or −; `useSignalColours`, checked with the
@@ -358,7 +359,7 @@ Each feature directory contains its page component(s). Implemented:
   named under the chart with its date. Every card ends with the source line (`SOURCE`). Charts are drawn
   at the width they have (`ResizeObserver`), time to scale. Says "Not published yet" until the engine
   has published.
-- `research/ResearchPage` — **Market patterns**, the market-data page for every login: one
+- `research/ResearchPage` — **Markets** (titled Market patterns until 2026-12), the market-data page for every login: one
   component at `/app/markets` (advisor menu) and `/home/research` (the new app's Research); the
   old `/research` and `/portal/markets` addresses redirect there. Every size is an explicit pixel value. Four cards sit above
   the tabs (`research/Overview.tsx`, `GlanceCards`); the tabs are Overview (this week, so far while it runs and in full once it has ended, this month

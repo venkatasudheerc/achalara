@@ -45,26 +45,72 @@ function SignalTag({ area, signal, since }: { area: AreaName; signal: number | n
   )
 }
 
-function AreaTile({ area }: { area: RsEconomyArea }) {
-  const name = area.area as AreaName
-  const total = area.plus + area.zero + area.minus
+/** Where a score sits on the shared −1 to +1 axis: a neutral dot, since a score is not a gain or a loss. */
+function Track({ value }: { value: number | null | undefined }) {
+  const at = value == null ? null : ((Math.max(-1, Math.min(1, value)) + 1) / 2) * 100
   return (
-    <a href={`#${anchor(name)}`}
-      className="rounded-[12px] border border-stone/25 bg-surface p-[18px] flex flex-col gap-[10px] hover:border-stone/50 transition-colors">
-      <span className="text-[13px] font-semibold uppercase tracking-[0.04em] text-stone">{AREA[name].title}</span>
-      <span className="flex items-baseline gap-[10px]">
-        <span className="font-mono text-[32px] leading-none text-summit-ink">{score(area.score)}</span>
-        {area.word && <span className="text-[15px] text-summit-ink">{area.word}</span>}
-      </span>
-      <span className="text-[13px] text-stone">
-        Of {total} indicators: <span className="font-mono text-summit-ink">{area.plus}</span> at +1 {AREA[name].plus},{' '}
-        <span className="font-mono text-summit-ink">{area.zero}</span> at 0,{' '}
-        <span className="font-mono text-summit-ink">{area.minus}</span> at −1 {AREA[name].minus}
-      </span>
-      <span className="text-[12px] text-stone">
-        {area.score_since ? `Unchanged since ${monthYear(area.score_since)}` : 'No score on record'} · scale −1 {AREA[name].minus} to +1 {AREA[name].plus}
-      </span>
-    </a>
+    <div className="relative h-[24px]" aria-hidden>
+      <div className="absolute inset-x-0 top-1/2 h-[4px] -translate-y-1/2 rounded-full bg-stone/15" />
+      {[25, 75].map((x) => <div key={x} className="absolute top-1/2 h-[8px] w-px -translate-y-1/2 bg-stone/30" style={{ left: `${x}%` }} />)}
+      <div className="absolute left-1/2 top-1/2 h-[14px] w-[2px] -translate-x-1/2 -translate-y-1/2 bg-stone/50" />
+      {at != null && (
+        <div className="absolute top-1/2 h-[16px] w-[16px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-pine ring-[3px] ring-surface"
+          style={{ left: `${at}%` }} />
+      )}
+    </div>
+  )
+}
+
+const capital = (w: string | null | undefined) => (w ? w.charAt(0).toUpperCase() + w.slice(1) : 'Not scored')
+
+/** The four areas in one card, every track on the same −1 to +1 axis so their positions compare. */
+function Scorecard({ data }: { data: RsEconomy }) {
+  const recession = data.in_recession == null ? null
+    : `NBER: ${data.in_recession ? 'a recession is' : 'no recession'} on record as of ${monthYear(data.recession_month)}.`
+  const grid = 'md:grid md:grid-cols-[190px_72px_104px_minmax(0,1fr)_132px] md:items-center md:gap-x-[16px]'
+  const track = 'grid grid-cols-[64px_minmax(0,1fr)_64px] items-center gap-x-[10px]'
+  return (
+    <Card title="Macro scorecard" sub="Scores from −1 to +1 under the engine's rules." foot={recession}>
+      <ul className="flex flex-col">
+        {AREA_ORDER.map((name) => {
+          const area = data.areas.find((a) => a.area === name)
+          if (!area) return null
+          return (
+            <li key={name} className="border-t border-stone/15 first:border-t-0">
+              <a href={`#${anchor(name)}`} aria-label={`${AREA[name].title}: ${score(area.score)}, ${capital(area.word)}`}
+                className={`${grid} flex flex-col gap-[8px] py-[14px] px-[4px] -mx-[4px] rounded-[8px] no-underline hover:bg-mist/40`}>
+                <span className="flex items-baseline gap-[12px] md:contents">
+                  <span className="text-[15px] font-semibold text-summit-ink">{AREA[name].title}</span>
+                  <span className="font-mono text-[20px] text-summit-ink md:text-right">{score(area.score)}</span>
+                  <span className="text-[15px] text-summit-ink">{capital(area.word)}</span>
+                </span>
+                <span className={track}>
+                  <span className="text-[12px] text-stone text-right">{AREA[name].minus}</span>
+                  <Track value={area.score} />
+                  <span className="text-[12px] text-stone">{AREA[name].plus}</span>
+                </span>
+                <span className="text-[12px] text-stone md:text-right">
+                  {area.score_since ? `Since ${monthYear(area.score_since)}` : ''}
+                </span>
+              </a>
+            </li>
+          )
+        })}
+        <li aria-hidden className={`${grid} hidden md:grid pt-[2px]`}>
+          <span /><span /><span />
+          <span className={track}>
+            <span />
+            <span className="relative h-[14px] text-[11px] font-mono text-stone">
+              <span className="absolute left-0">−1</span>
+              <span className="absolute left-1/2 -translate-x-1/2">0</span>
+              <span className="absolute right-0">+1</span>
+            </span>
+            <span />
+          </span>
+          <span />
+        </li>
+      </ul>
+    </Card>
   )
 }
 
@@ -308,17 +354,9 @@ export function MacroViewPage({ header }: { header?: ReactNode }) {
 function Published({ data }: { data: RsEconomy }) {
   const rows = AREA_ORDER.flatMap((name) =>
     (data.areas.find((a) => a.area === name)?.indicators ?? []).map((indicator) => ({ area: name, indicator })))
-  const recession = data.in_recession == null ? null
-    : `${data.in_recession ? 'An official (NBER) recession is on record' : 'No official (NBER) recession is on record'} as of ${monthYear(data.recession_month)}.`
   return (
     <>
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-[16px]">
-        {AREA_ORDER.map((name) => {
-          const area = data.areas.find((a) => a.area === name)
-          return area ? <AreaTile key={name} area={area} /> : null
-        })}
-      </div>
-      {recession && <p className="text-[14px] text-stone -mt-[8px]">{recession}</p>}
+      <Scorecard data={data} />
       <IndicatorTable data={data} />
       <Card title="Signals at each month end, the last two years"
         sub="Each row is an indicator, each column a month end, as the engine scored it with what was known then.">
