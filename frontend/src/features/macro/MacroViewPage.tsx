@@ -392,7 +392,8 @@ export function MacroViewPage({ header }: { header?: ReactNode }) {
         {known && (
           <p className="text-[13px] text-stone md:text-right">
             Data as of <span className="font-mono text-summit-ink">{formatDate(known)}</span>
-            {data?.published_at && <><br />Published {formatDate(data.published_at.slice(0, 10))}</>}
+            {/* The published time is an instant: shown as the viewer's own day, never its UTC date. */}
+            {data?.published_at && <><br />Published {formatDate(data.published_at)}</>}
           </p>
         )}
       </header>
