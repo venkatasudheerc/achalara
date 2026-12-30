@@ -33,7 +33,7 @@ VIEWS = {
                first_observed, last_observed
           from md.macro_series
         """,
-        "the macro series it may use: area is growth, inflation, policy or conditions; "
+        "the macro series it may use: area is growth, inflation, policy, conditions, valuation or survey; "
         "frequency and units as the source gives them.",
     ),
     "macro_value": (
@@ -57,7 +57,7 @@ def _engine() -> str:
 def upgrade() -> None:
     op.create_table(
         "macro_series",
-        sa.Column("code", sa.String(30), primary_key=True),
+        sa.Column("code", sa.String(60), primary_key=True),
         sa.Column("source", sa.String(20), nullable=False),
         sa.Column("area", sa.String(20), nullable=False),
         sa.Column("name", sa.String(255), nullable=False),
@@ -74,7 +74,7 @@ def upgrade() -> None:
     )
     op.create_table(
         "macro_value_hist",
-        sa.Column("code", sa.String(30), sa.ForeignKey("md.macro_series.code"), primary_key=True),
+        sa.Column("code", sa.String(60), sa.ForeignKey("md.macro_series.code"), primary_key=True),
         sa.Column("observed", sa.Date, primary_key=True),
         sa.Column("known_from", sa.Date, primary_key=True),
         sa.Column("known_to", sa.Date),

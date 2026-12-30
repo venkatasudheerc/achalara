@@ -81,6 +81,11 @@ def _macro_trigger() -> CronTrigger:
     return CronTrigger(day_of_week="mon-fri", hour=19, minute=0, timezone=TIMEZONE)
 
 
+def _shiller_trigger() -> CronTrigger:
+    # Shiller's file is updated about monthly; one page and one file, early in the month.
+    return CronTrigger(day=6, hour=19, minute=15, timezone=TIMEZONE)
+
+
 def in_quiet_hours(now: datetime) -> bool:
     """8:30 AM to 6:00 PM Eastern on weekdays: no md job that uses Webull then, since the
     client screens' live prices share the Webull key. Jobs on other sources may run."""
@@ -112,6 +117,7 @@ MD_JOBS: List[MdJob] = [
     MdJob("md_prune_prices", "Market data: history limit", _prune_trigger),
     MdJob("md_refresh_returns", "Market data: return tables", _refresh_returns_trigger),
     MdJob("md_macro_series", "Market data: macro series", _macro_trigger),
+    MdJob("md_shiller", "Market data: Shiller's S&P data", _shiller_trigger),
     MdJob(
         "md_classification",
         "Market data: sectors and industries",

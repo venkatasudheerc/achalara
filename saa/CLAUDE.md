@@ -1,8 +1,11 @@
 # CLAUDE.md: the portfolio engine
 
 Guidance for `saa/` (strategic asset allocation). Why it is separate:
-`../smriti/decisions/2026-12-26-saa-is-its-own-project.md`. **Built so far: the skeleton** (its
-schema, login, migrations, container and CI); no tables or calculations yet.
+`../smriti/decisions/2026-12-26-saa-is-its-own-project.md`. **Built so far: Phase 0** (its schema,
+login, migrations, container and CI; the policy; freezing a run's inputs) and Phase 1's risk
+figures (`frame.py`, `risk.py`), return methods (`returns.py`), the 19 optimisers (`optimise.py`) and
+the policy checker (`check.py`), the ensembles (`ensemble.py`) and one command for a whole run
+(`pipeline.py`, `python -m saa report`), with the 2008 stress test (`stress.py`). **Phase 1 is done.**
 
 ## Decisions
 
@@ -42,7 +45,15 @@ first; a change of any of them is a new decision, never an edit of an accepted o
   `md.index_close`; `md.macro_series_list` and `md.macro_value`, each value with the days it was
   known, so a run reads only what was published by its date), never `md`'s tables. `status` fails if the login can read
   anything else in `md`.
-- **Everything is keyed by a policy and its version,** never by a person.
+- **Everything is keyed by a policy and its version,** never by a person. A stored version is
+  never changed or removed, and a run's frozen inputs are never changed (a run may be removed
+  whole). The engine's login owns the schema, so a grant cannot hold this: the trigger
+  `saa.refuse_change` does. A change of rules is a new version, added only by
+  `python -m saa policy`, with the name of the person who approved it. Version 1 of `paper` is the
+  paper's policy (`policy.PAPER_*`): a starting point, not the household's own rules.
+- **A run computes only from what it froze** (`inputs.freeze`): every fund's daily total return and
+  the macro values as known on its day, read from `md`'s views. It is refused, with every reason,
+  when a fund has no prices or stopped updating (`STALE_DAYS`), or no macro value was known.
 - **Achalara must work without the engine.** Nothing in `backend/` or `frontend/` may fail because
   the engine is stopped, missing or wrong. The backend never runs the engine's migrations.
 
@@ -52,6 +63,36 @@ first; a change of any of them is a new decision, never an edit of an accepted o
   its answer is checked against the figures it was given.
 - **The output is a proposal** for a person to approve. Nothing here places a trade.
 - **Tests use invented data and never call a paid or outside service.**
+- **Figures follow one set of conventions** (`risk.py`): total returns; estimates from monthly
+  returns over the months every fund has (from July 2010 with the paper's policy, PICB's first full
+  month); a year is 12 months; portfolios rebalanced monthly; cash is the cash class's fund. Every
+  report carries its definitions. A calculation reads only a run's frozen rows (`frame.load`).
+- **A run knows what was published by its `known_by` day** (today when frozen, unless a run for
+  an earlier day names that day) and uses prices to its `as_of` day, the last close every fund has.
+- **Expected returns: a class gets only the methods that have inputs** (`returns.py`): historical
+  premium (all), bond yield (Treasuries, cash and investment-grade corporates from FRED), building
+  block and CAPE (US large cap, from Shiller), equilibrium (from the policy's benchmark, risk
+  aversion 2.5), survey (BlackRock's capital market assumptions, through `returns.SURVEY`, which says
+  where a class is only a near match). The yield method prefers a fund's own yield to maturity
+  (`FUND_YTM_<fund>`). Nothing is made up to fill a gap; the blend is the plain average of those
+  that ran. Before a run, fetch the fund figures by hand (`python -m app.cli md-fund-figures`), then
+  freeze. Every choice a method makes is stated in `METHODS`.
+- **Optimisers give long-only, fully invested weights and apply no limit themselves** (`optimise.py`):
+  the checker does (`check.py`). A candidate that breaks a hard limit is kept on record, refused; a
+  soft miss is flagged, with its side (above, below). Every limit in a policy needs a check in
+  `check.CHECKS`, or checking fails. A method that cannot run (no data, no solver answer: Clarabel,
+  then SCS, or any other failure, recorded by its type) says why and the others still run. Settings (target volatility, resamples and their
+  seed) are stated in `optimise.METHODS`.
+- **A run's results are stored once and never changed** (`pipeline.store`, `saa.run_estimate`,
+  `run_portfolio`, `run_weight`, under the same trigger as its inputs). Ensembles combine only the
+  candidates within every hard limit; choosing among them is judgment, not built. Regime-conditional
+  and composite-score weighting say they are not available (the macro reading; scoring rules not
+  designed).
+- **The 2008 stress test spreads, never invents** (`stress.py`, the owner's choice of 2026-12-28): from
+  October 2007 to March 2009, a fund with no price in a month (PICB before June 2010; BWX and EMB in
+  late 2007) has its weight spread across the others in proportion that month, and the result says
+  which and for how long. The drawdown limit reads the deeper of that fall and the fall over the
+  months on file.
 - **Nothing runs all the time.** The container starts for a run and exits
   (`docker compose run --rm saa <command>`); it gets only its own login, never `deploy/.env`.
 
@@ -59,7 +100,7 @@ first; a change of any of them is a new decision, never an edit of an accepted o
 
 | Path | What |
 |---|---|
-| `saa/` (the package) | `config.py` (its own settings, from `saa/.env` or the environment), `db.py`, `base.py` (`SaaModel`, schema `saa`), `models.py`, `status.py`, `__main__.py` |
+| `saa/` (the package) | `config.py` (its own settings, from `saa/.env` or the environment), `db.py`, `base.py` (`SaaModel`, schema `saa`), `models.py` (policy and runs), `policy.py` (versions, the paper's), `inputs.py` (freezing and verifying a run), `frame.py` (a run's inputs as tables: daily, monthly, the months every fund has), `risk.py` (risk figures, each with its definition in `DEFINITIONS`), `returns.py` (expected returns by method, each described in `METHODS`), `optimise.py` (the 19 ways of building a portfolio, in `METHODS` with their groups and settings), `check.py` (a candidate against its policy's limits), `ensemble.py` (the seven ways of combining the candidates within every hard limit), `pipeline.py` (a whole run, and storing its results once), `stress.py` (the fall from October 2007 to March 2009), `status.py`, `__main__.py` |
 | `migrations/` | Its own Alembic history; version table `saa.alembic_version` |
 | `sql/create_login.sql` | The login and the `saa` schema it owns; safe to run again (it also gives tables back after a restore) |
 | `tests/` | `test_offline.py` needs nothing; `test_login_rights.py` needs Postgres (marked `postgres`) |
@@ -80,6 +121,14 @@ docker exec -i pms-db psql -q -U postgres -d saa_test \
 export SAA_DATABASE_URL=postgresql://saa_engine:<password>@localhost:5432/saa_test
 .venv/bin/python -m saa migrate        # or: .venv/bin/alembic upgrade head
 .venv/bin/python -m saa status         # what the login can reach; fails if it can read client data
+.venv/bin/python -m saa policy add-paper --approved-by "<name>"   # the paper's policy as a new version
+.venv/bin/python -m saa policy [--policy paper] [--version N]      # a version in plain lines
+.venv/bin/python -m saa freeze [--as-of 2026-12-24] [--note TEXT]  # freeze a run's inputs
+.venv/bin/python -m saa runs                                      # the runs frozen so far
+.venv/bin/python -m saa verify <run id>   # whether today's data still gives the run's inputs
+.venv/bin/python -m saa risk <run id>     # risk figures of the benchmark and of equal weights
+.venv/bin/python -m saa returns <run id>  # each class's expected return by every method
+.venv/bin/python -m saa report <run id> [--store]  # the whole run: estimates, 19 candidates, ensembles, checked
 
 # Tests: the Postgres ones also need the owner's address, on a database made for tests
 SAA_TEST_ADMIN_URL=postgresql://postgres:<password>@localhost:5432/saa_test .venv/bin/pytest

@@ -705,6 +705,12 @@ login may read; each comment starts "For the portfolio engine":
   `known_to` (empty while it is the latest). A revision starts a new row the day it was published
   and ends the one before. The first run reads FRED's whole history of revisions; each later run
   reads them again from a week before the last, so repeating it changes nothing.
+- Shiller's S&P data (`md/shiller.py`) is kept in the same two tables, `source` `shiller` and `area`
+  `valuation`, each value known from the day it was fetched.
+- So are the figures `md-fund-figures` fetches by hand: bond funds' yields (`FUND_YTM_<fund>`, area
+  `valuation`, observed on the day the fund's figures describe) and BlackRock's expected returns
+  (`SURVEY_BLK_<asset>`, area `survey`, observed on the day its data is as of). Codes hold up to 60
+  characters.
 - Views for the engine: `md.macro_series_list` and `md.macro_value` (`code`, `observed`, `value`,
   `known_from`, `known_to`).
 
@@ -780,9 +786,25 @@ placeholders that are not tickers skipped).
 ## The `saa` schema — the portfolio engine
 
 The engine in `saa/` (strategic asset allocation) keeps its own records here: the policy and its
-versions, each run's frozen returns, runs, prompts, outputs and proposals. No tables yet; each
-arrives with the step that needs it (the policy and frozen inputs first). Market facts are not
-kept here but once, in `md`, which the engine reads through views.
+versions, each run's frozen inputs, and later its prompts, outputs and proposals. Market facts are
+not kept here but once, in `md`, which the engine reads through views.
+
+- `saa.policy` (`id`, a short name such as `paper`; `name`) and `saa.policy_version` (`policy_id`,
+  `version`, `approved_by`, `approved_at`, `note`), with the version's `saa.policy_asset` (asset
+  class `code`, `name`, `group`, its fund's `symbol`), `saa.policy_benchmark` (`symbol`, `weight`:
+  60/40 is SPY and AGG) and `saa.policy_limit` (`code`, `hard`, `low`, `high`, `description`). A
+  stored version is never changed or removed (trigger `saa.refuse_change`).
+- `saa.run` (`id`, the policy version, `as_of`, `frozen_at`, `digest` of every frozen row, `note`),
+  with `saa.run_return` (`symbol`, `day`, `ret`, a day's total return, `source`) and
+  `saa.run_macro` (`code`, `observed`, `value`, `known_from`: as known on `as_of`). Frozen rows are
+  never changed; a run may be removed whole, its rows with it. About 115,000 returns and 135,000
+  macro values per run of the paper's policy.
+- A run's results, stored once by `python -m saa report --store` and never changed:
+  `saa.run_estimate` (`symbol`, `method`, `value`, `why`: each class's expected return by each method
+  and the blend), `saa.run_portfolio` (`name`, `kind` candidate or ensemble, `group`, `does`,
+  `why_not`, expected return and volatility, tracking error, deepest fall, `stress_fall` and
+  `stress_note` from the 2008 test, `refused`, `verdict`) and
+  `saa.run_weight` (`name`, `symbol`, `weight`).
 
 - Owned by the engine's own login (`saa/sql/create_login.sql`), which has no rights in `public` or
   `perf` and in `md` only on the views granted to it. It cannot create schemas or roles.
