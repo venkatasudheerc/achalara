@@ -394,10 +394,14 @@ cd /srv/achalara/deploy && ./restore.sh /srv/achalara-backups/achalara-<date>.du
 ```
 
 This replaces the whole database and asks you to confirm first. The backend and the market-data
-worker are stopped meanwhile and started again however it ends. If `pg_restore` reports errors,
-they are listed at the end: on a new server the usual one is a grant to a login it does not have
-yet (`role "md_reader" does not exist`). The data has restored; create the logins
-(`create-md-reader.sh`, `create-saa-login.sh`) and run the restore again to bring the grants back.
+worker are stopped meanwhile and started again however it ends, even if it is interrupted (the
+connection drops, Ctrl-C). If `pg_restore` reports errors, the script says which of two cases it is:
+
+- **Only grants to a login this server does not have yet** (`role "md_reader" does not exist`, the
+  usual one on a new server): it says the data has restored. Create the logins
+  (`create-md-reader.sh`, `create-saa-login.sh`) and run the restore again to bring the grants back.
+- **Any other error** (a dump cut off part way, a table that would not load): it says the restore
+  failed and lists what `pg_restore` said. The database may be incomplete: restore another backup.
 
 ## If something is wrong
 
