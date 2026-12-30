@@ -15,6 +15,7 @@ import uuid
 from sqlalchemy import (
     Index,
     BigInteger,
+    Boolean,
     Numeric,
     Column,
     Date,
@@ -446,3 +447,110 @@ class IndexLevelHist(MdModel):
     close = Column(Numeric(18, 4), nullable=False)
     source = Column(String(20), nullable=False)  # yahoo
     fetched_at = Column(DateTime(timezone=True), nullable=False)
+
+
+class PriceAdjBackfill(MdModel):
+    """A fund's adjusted close for a day before Webull's history begins, from
+    another source (Yahoo), loaded once by hand (``md-backfill``).
+
+    Kept apart from ``price_adj_daily`` so Webull's series, and what Research
+    shows from it, never mixes sources. Every answer is kept in ``source_file``.
+    The two meet only in the view ``md.security_close``, and only for a fund
+    whose checks passed (``price_adj_backfill_check``): it scales these closes,
+    on each read, to Webull's on the first day both have.
+    """
+
+    __tablename__ = "price_adj_backfill"
+    __table_args__ = {"schema": SCHEMA}
+
+    security_id = Column(
+        String(36),
+        ForeignKey(f"{SCHEMA}.security.id", ondelete="CASCADE"),
+        primary_key=True,
+    )
+    source = Column(String(20), primary_key=True)  # yahoo
+    price_date = Column(Date, primary_key=True)
+    adj_close = Column(Numeric(18, 6), nullable=False)
+    source_file_id = Column(String(36), ForeignKey(f"{SCHEMA}.source_file.id"))
+    fetched_at = Column(DateTime(timezone=True), nullable=False)
+
+
+class PriceAdjBackfillCheck(MdModel):
+    """Whether a fund's older closes from a source agree with Webull's well
+    enough to be joined to them, and why (``md.backfill.check``).
+
+    Worked out again from the stored closes by every load and by
+    ``md-backfill --check-only``, so it always says what the rows say now.
+    """
+
+    __tablename__ = "price_adj_backfill_check"
+    __table_args__ = {"schema": SCHEMA}
+
+    security_id = Column(
+        String(36),
+        ForeignKey(f"{SCHEMA}.security.id", ondelete="CASCADE"),
+        primary_key=True,
+    )
+    source = Column(String(20), primary_key=True)
+    checked_at = Column(DateTime(timezone=True), nullable=False)
+    joined = Column(Boolean, nullable=False)
+    first_day = Column(Date)  # the source's first close
+    webull_from = Column(Date)  # Webull's first close: older days come from the source
+    overlap_days = Column(Integer, nullable=False)
+    # Share of overlapping days whose returns differ by more than DAY_GAP.
+    days_apart_share = Column(Numeric(8, 6))
+    worst_day_gap = Column(Numeric(10, 6))  # in return, 0.001 = 0.1 percentage point
+    year_gap = Column(Numeric(10, 6))  # annual return over the overlap, the same unit
+    impossible_days = Column(Integer, nullable=False)  # before Webull: moves past MOVE_LIMIT
+    longest_gap = Column(Integer)  # weekdays with no close, before Webull
+    issuer = Column(String(20), nullable=False)  # agrees | differs | not_available | not_run
+    issuer_years = Column(Integer)  # ended years compared with the fund company's
+    issuer_gap = Column(Numeric(10, 6))  # the source less the company, a year
+    issuer_drift = Column(Numeric(10, 6))  # the most they stood apart at a year end
+    # Webull's years, and days, the company shows it missed (a dividend not adjusted).
+    webull_off_years = Column(String(60))
+    webull_misses = Column(Text)
+    note = Column(String(500))
+
+
+class MacroSeries(MdModel):
+    """One macro series market data follows (``md/macro.py`` lists them): what it is
+    and how far its values, and their revisions, have been read."""
+
+    __tablename__ = "macro_series"
+    __table_args__ = {"schema": SCHEMA}
+
+    code = Column(String(30), primary_key=True)  # the source's own id, e.g. CPIAUCSL
+    source = Column(String(20), nullable=False)  # fred
+    area = Column(String(20), nullable=False)  # growth | inflation | policy | conditions
+    name = Column(String(255), nullable=False)
+    units = Column(String(200))
+    frequency = Column(String(10))  # D, W, M, Q as the source gives it
+    seasonal = Column(String(10))  # SA, NSA, …
+    first_observed = Column(Date)
+    last_observed = Column(Date)
+    # The day up to which every revision has been read: the next run reads from a week before.
+    revisions_through = Column(Date)
+    fetched_at = Column(DateTime(timezone=True))
+
+
+class MacroValueHist(MdModel):
+    """A macro series' value for one period, as it was known between two days.
+
+    A revised figure is a new row from the day it was published; the one before
+    ends the day before. So a question about a past day reads only what was
+    published by then (``known_from`` on or before it, ``known_to`` empty or not
+    before it), and every first reading is kept.
+    """
+
+    __tablename__ = "macro_value_hist"
+    __table_args__ = (
+        Index("ix_md_macro_value_hist_code_known_to", "code", "known_to"),
+        {"schema": SCHEMA},
+    )
+
+    code = Column(String(30), ForeignKey(f"{SCHEMA}.macro_series.code"), primary_key=True)
+    observed = Column(Date, primary_key=True)  # the period: a day, or a week's, month's or quarter's start
+    known_from = Column(Date, primary_key=True)
+    known_to = Column(Date)  # empty while it is the latest
+    value = Column(Numeric(20, 6), nullable=False)

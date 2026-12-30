@@ -682,6 +682,53 @@ history of their own (`migrations_md/`, `alembic -n md upgrade head`), with the 
 
 Built so far: index membership, identifiers, sector and industry; prices and fundamentals follow.
 
+**Views for the portfolio engine** (migration `d4a7c2e9f1b3`), the only part of `md` the engine's
+login may read; each comment starts "For the portfolio engine":
+
+- `md.security_list`: `symbol`, `name`, `kind`, `currency`, `status`, `in_index` (a member of
+  an index today), `tracked` (a tracked fund now). Every security ever in an index market data
+  follows (`index_member_hist`), and every tracked fund: never a security added only because a
+  client holds it.
+- `md.security_close`: `symbol`, `price_date`, `adj_close` (splits and dividends, a total
+  return), `currency`, `source`, for the securities in `security_list`. `source` is `webull`, or,
+  for a fund whose older closes passed their checks, `yahoo` for the days before Webull's first,
+  scaled on each read so the two meet on that day.
+- `md.index_close`: `symbol` (without `^`), `price_date`, `close` (a price return), `source`.
+
+**Macro series** (migration `f2c8a6e4d1b9`, `app/md/macro.py`, job `md_macro_series`):
+
+- `md.macro_series`: one row per series in `macro.SERIES` (`code`, FRED's id; `source`; `area`:
+  growth, inflation, policy or conditions; `name`, `units`, `frequency`, `seasonal` as FRED gives
+  them; `first_observed`, `last_observed`; `revisions_through`, the day every revision has been
+  read to).
+- `md.macro_value_hist`: a value for one period (`observed`) as it was known from `known_from` to
+  `known_to` (empty while it is the latest). A revision starts a new row the day it was published
+  and ends the one before. The first run reads FRED's whole history of revisions; each later run
+  reads them again from a week before the last, so repeating it changes nothing.
+- Views for the engine: `md.macro_series_list` and `md.macro_value` (`code`, `observed`, `value`,
+  `known_from`, `known_to`).
+
+**Older fund closes** (migration `e7b3d1f5a9c2`, `app/md/backfill.py`, loaded by hand with
+`md-backfill`):
+
+- `md.price_adj_backfill`: a fund's adjusted close (`security_id`, `source`, `price_date`,
+  `adj_close`, `source_file_id`) from a source other than Webull (Yahoo), for the years before
+  Webull's. Kept apart from `price_adj_daily`, so Webull's series, and Research, never mix sources.
+  Each load replaces the fund's rows from that source; every answer is kept in `md.source_file`.
+- `md.price_adj_backfill_check`: per fund and source, whether its older closes may be joined
+  (`joined`) and why (`note`): the overlap with Webull (`overlap_days`, `days_apart_share`,
+  `worst_day_gap`, `year_gap`), before Webull's first day (`impossible_days`, `longest_gap`),
+  and the fund company's yearly NAV returns (`issuer`: `agrees`, `differs`, `not_available`,
+  `not_run`; `issuer_years`, `issuer_gap`, `issuer_drift`). Where the company sides with the older
+  source and Webull's own years are off (`webull_off_years`, the days in `webull_misses`), the
+  fund joins and the Market data page lists Webull's misses. Worked out again by every load and by
+  `md-backfill --check-only`, from the rows and the kept files.
+
+They are the engine's contract: Postgres refuses to drop or retype a column a view uses, so a change
+that would break the engine fails in `md`'s migration. The migration grants them to
+`SAA_ENGINE_USER` when that login exists, and `saa/sql/create_login.sql` grants every view so
+marked, so either may come first.
+
 | Table | Kind | One row per | Notes |
 |---|---|---|---|
 | `md.market` | current | market where a ticker means one thing | `code` (`US` for all American exchanges; a MIC abroad), `name`, `country`, `currency`, `timezone`, `mic`. Only `US` is on file; every feed is American |
@@ -729,6 +776,19 @@ is not older than what is on file, so a bad download can never empty or roll bac
 Street's SPY file is read as an independent check of the S&P 500; differences are reported, not
 applied. Every security clients hold is added to `md.security` too (options excluded; brokerage
 placeholders that are not tickers skipped).
+
+## The `saa` schema — the portfolio engine
+
+The engine in `saa/` (strategic asset allocation) keeps its own records here: the policy and its
+versions, each run's frozen returns, runs, prompts, outputs and proposals. No tables yet; each
+arrives with the step that needs it (the policy and frozen inputs first). Market facts are not
+kept here but once, in `md`, which the engine reads through views.
+
+- Owned by the engine's own login (`saa/sql/create_login.sql`), which has no rights in `public` or
+  `perf` and in `md` only on the views granted to it. It cannot create schemas or roles.
+- Its own migrations (`saa/migrations/`, version table `saa.alembic_version`), run by the engine
+  (`python -m saa migrate`), never by the backend.
+- Nothing in `public`, `perf` or `md` refers to it, and the app never reads it today.
 
 ## Sign-in and access
 

@@ -93,6 +93,9 @@ python -m app.cli plaid-raw [--login "Vanguard" --client "Pat Example" --product
 # Read only: do a new Plaid login's trades match what another login's feed of the same account stored?
 python -m app.cli compare-feeds --client "Pat Example" [--days 90]
 
+# Funds' older adjusted closes from Yahoo, checked against Webull's and the fund company's (by hand, once; --check-only fetches nothing)
+python -m app.cli md-backfill [--symbol SPY] [--check-only]
+
 # Market indices' daily bars, for research: load a downloaded file, then top up
 python -m app.cli load-index-file --symbol SPX --file SP500_daily.csv --source some-name --replace
 python -m app.cli load-index-history
@@ -1068,6 +1071,14 @@ separate from client data in `public` and `perf`. Plan, design, operation and li
 - **Nothing in `perf` reads `md`, now or later**; returns and valuations are untouched by market
   data. The app keeps its own prices in `perf.daily_price` and `md` will hold its own. Neither
   reads the other, and the two are never mixed in one calculation.
+- **The portfolio engine reads `md` only through views made for it** (`md.security_list`,
+  `md.security_close`, `md.index_close`; `DATA_MODEL.md` § "The `md` schema"), as its own login,
+  never `md_reader`, which can read `md.security` and so the symbols clients hold. Those views offer
+  every security ever in an index and every tracked fund, and never one added only because a client
+  holds it. Such a view's comment starts
+  "For the portfolio engine", which is how its login script grants it; changing one of its
+  columns changes the engine's contract. A view over all securities (such as `day_return`)
+  is never marked.
 - **Keep `md` able to run on another machine.** No foreign keys or SQL joins between `md` and
   `public` or `perf`. Outside the package, import only `app.md.read` and `app.md.schedule` (the CLI
   is the exception); inside it, only `app.md` and `app.utils`. `worker.py` alone also opens the app's database, to hand
@@ -1099,6 +1110,36 @@ separate from client data in `public` and `perf`. Plan, design, operation and li
   daily bars, adjusted for splits and dividends (a total return), about five years deep. When the
   source rewrites a series, the window is fetched again and older days on file are rescaled by the
   same factor; never mix these with prices as traded (`price_daily_hist`).
+- **Macro series (`md/macro.py`, `md.macro_series`, `md.macro_value_hist`) come from FRED with every
+  revision**, each value kept with the days it was known (`known_from`, `known_to`), so a question about
+  a past day reads only what was published by then and a first reading is never lost. One list:
+  `macro.SERIES` (code and area: growth, inflation, policy, conditions); names and units are FRED's. The
+  job `md_macro_series` (7:00 PM Eastern on weekdays; FRED, not Webull, so the quiet hours do not apply)
+  reads revisions from a week before its last run; a first run reads the whole history. `FRED_API_KEY`
+  is sent in each request's address, so **never log a request's address or an HTTP error's text**:
+  log the error's type and status code only. Without a key the job is skipped. Every answer is kept in
+  `md.source_file`, named by series and the day its read starts (`GDPC1 from 1776-07-04`), so a later
+  read never replaces a whole history. **FRED's limits shape the reads:** at most 2,000 vintage dates in
+  one request's real-time period, counting the one in force on its first day, so a series is read in
+  windows of `VINTAGES` (1,900) vintages, each ending the day before the next begins so a value carried
+  across joins up into one row (a daily series has a vintage nearly every day); and its vintage list is
+  always fetched whole, since FRED answers a server error to a window with none. The weekly stress
+  indexes (NFCI, STLFSI4) are re-estimated across their whole history every week, so they hold most of
+  the rows (about 1.3 million of 1.5 million at the first load, 166 MB with the index).
+- **Funds' older closes (`md/backfill.py`, `md.price_adj_backfill`) are loaded by hand, never on a
+  schedule** (`python -m app.cli md-backfill [--symbol X] [--check-only]`): Yahoo's adjusted closes
+  for the years before Webull's, kept apart from `price_adj_daily` and joined to it only in the view
+  `md.security_close`, for a fund whose checks pass (`price_adj_backfill_check`). The checks: the
+  returns where both sources have closes (the newest `SETTLE_DAYS` left out, while a fresh dividend
+  reaches both), no impossible move or long gap before Webull, and the fund company's yearly NAV
+  returns over the whole span, annualised (`md/issuer.py`: iShares' fund download, State Street's
+  NAV history and distributions; a year alone can differ by ten points in a crisis, when a fund
+  trades at a discount to NAV, so the span decides). The companies' files are fetched only by this
+  command, kept in `md.source_file`, and for personal use only (their terms allow personal,
+  non-commercial use). Invesco's (PICB, DBC) refuse scripts and Vanguard's are not read: those funds
+  join on the price checks alone. **Webull's adjusted series misses some dividends** (monthly payers in
+  2023-25): where the company sides with Yahoo, the fund joins and the Market data page names it.
+  Webull's rows are never rewritten here.
 - **Index levels in `md` (`md/levels.py`, `md.index_level_hist`)** come from the Yahoo feed the app
   uses (`utils/yahoo_chart.py`, shared); a level is a price return, and every result says its basis.
   **One list of indices: `levels.INDEX_LEVELS_INFO`** (code, Yahoo symbol, name, country,
@@ -1151,7 +1192,7 @@ separate from client data in `public` and `perf`. Plan, design, operation and li
   industry's sector > SEC code; for industry: manual > Webull > SEC. A Webull industry's sector is
   worked out from its index members (`ishares_majority`), not written by hand.
 - By hand: `python -m app.cli md-index-membership`, `md-identifiers [--names-only]`, `md-classification
-  [--refresh]`, `md-daily-closes`, `md-adjusted-history`, `md-index-levels`, `md-refresh-returns`,
+  [--refresh]`, `md-daily-closes`, `md-adjusted-history`, `md-backfill [--symbol XYZ] [--check-only]`, `md-macro-series`, `md-index-levels`, `md-refresh-returns`,
   `md-track-fund [--symbol XYZ --group gold] [--remove]`, `md-track-fund --file app/md/tracked_funds.txt [--apply]` (the list of tracked funds; each ticker is checked with Webull first, so a typo never becomes a security, and nothing changes without `--apply`), and `md-set-sector --symbol XYZ --sector IT --industry "…"` (never overwritten).
 - **The Market data page (`/app/market-data`)** reads `GET /api/v1/admin/market-data/status`
   (`app/md/status_report.py`, through `read.market_data_status`): jobs, indices, coverage, tables and

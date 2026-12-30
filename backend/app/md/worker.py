@@ -13,6 +13,7 @@ from app.md.config import settings
 from app.db.database import SessionLocal
 from app.md.adjusted import prune_prices, run_adjusted_history
 from app.md.levels import run_index_levels
+from app.md.macro import run_macro_series
 from app.md.views import refresh_return_views
 from app.md.classification import run_classification
 from app.md.config import settings as md_settings
@@ -125,6 +126,18 @@ def _index_levels(market: str = "US") -> None:
         db.close()
 
 
+def _macro_series() -> None:
+    db = MdSession()
+    try:
+        logger.info("Macro series: %s", run_macro_series(db))
+    except JobAlreadyRunning:
+        logger.info("Macro series are already being fetched")
+    except Exception:  # noqa: BLE001
+        logger.exception("Macro series failed")
+    finally:
+        db.close()
+
+
 def _refresh_returns() -> None:
     db = MdSession()
     try:
@@ -163,6 +176,7 @@ JOBS = {
     "md_index_levels_in": lambda: _index_levels("IN"),
     "md_prune_prices": _prune,
     "md_refresh_returns": _refresh_returns,
+    "md_macro_series": _macro_series,
 }
 
 

@@ -52,8 +52,11 @@ Achalara/
 ├── frontend/
 │   ├── CLAUDE.md          # frontend-specific guidance (read before touching frontend code)
 │   └── ...                # React + TypeScript app (Phase 5)
-└── saa/                   # the portfolio engine, a separate project (not built yet)
-    └── CLAUDE.md          # its boundaries (read before touching saa code)
+└── saa/                   # the portfolio engine, a separate project: its own schema, login and container
+    ├── CLAUDE.md          # its boundaries and commands (read before touching saa code)
+    ├── saa/               # the package (`python -m saa status | migrate`)
+    ├── migrations/        # its own Alembic history, in the saa schema
+    └── sql/               # create_login.sql: its database login and schema
 ```
 
 **`openapi.yaml` at the root is the contract between frontend and backend.** The backend exposes it at `/docs`; the frontend generates a typed API client from it. Never duplicate endpoint definitions — update `openapi.yaml` when the backend API changes.

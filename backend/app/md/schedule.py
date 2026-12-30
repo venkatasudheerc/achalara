@@ -75,6 +75,12 @@ def _refresh_returns_trigger() -> OrTrigger:
     )
 
 
+def _macro_trigger() -> CronTrigger:
+    # FRED, not Webull, so the quiet hours do not apply. Weekday evenings: the day's
+    # releases (8:30 AM) and the day before's rates (posted in the afternoon) are in.
+    return CronTrigger(day_of_week="mon-fri", hour=19, minute=0, timezone=TIMEZONE)
+
+
 def in_quiet_hours(now: datetime) -> bool:
     """8:30 AM to 6:00 PM Eastern on weekdays: no md job that uses Webull then, since the
     client screens' live prices share the Webull key. Jobs on other sources may run."""
@@ -105,6 +111,7 @@ MD_JOBS: List[MdJob] = [
     ),
     MdJob("md_prune_prices", "Market data: history limit", _prune_trigger),
     MdJob("md_refresh_returns", "Market data: return tables", _refresh_returns_trigger),
+    MdJob("md_macro_series", "Market data: macro series", _macro_trigger),
     MdJob(
         "md_classification",
         "Market data: sectors and industries",

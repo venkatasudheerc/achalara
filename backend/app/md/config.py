@@ -27,6 +27,9 @@ class MdSettings(BaseSettings):
     # The read-only login's name, for the grants migration (create-md-reader.sh
     # and docker-compose.yml read the same setting).
     md_reader_user: str = "md_reader"
+    # The portfolio engine's login, for the grants on the views it reads
+    # (saa/sql/create_login.sql and docker-compose.yml read the same setting).
+    saa_engine_user: str = "saa_engine"
     database_url: str = ""
     log_level: str = "INFO"
     webull_app_key: str = ""
@@ -36,6 +39,8 @@ class MdSettings(BaseSettings):
     sec_contact_email: str = ""
     # OpenFIGI works without a key, at a lower rate; a key raises it.
     openfigi_api_key: str = ""
+    # FRED (the St. Louis Fed) for the macro series. Empty: the macro job is skipped.
+    fred_api_key: str = ""
     # Years of stock and fund prices to keep; 0 keeps everything. Only ever set
     # where another copy keeps the full history (the laptop), as prices as traded
     # cannot be fetched again.

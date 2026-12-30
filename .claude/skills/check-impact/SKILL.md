@@ -107,6 +107,8 @@ Then prove it:
 - A test for the new behaviour and one for the case that must not change, each failing without
   the change (check that once).
 - `backend/venv/bin/python -m flake8 --select=F <changed files>`.
+- For anything under `saa/`: `cd saa && .venv/bin/pytest` with a test database (see
+  `saa/CLAUDE.md`), and `python -m saa status` there, which fails if its login can read client data.
 - Where a change moves figures, run it on the local data and compare before and after.
 
 ## 3. Frontend: carry every backend change through

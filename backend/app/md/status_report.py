@@ -18,6 +18,7 @@ from app.md.models import (
     Security,
     SecurityClassification,
     SecuritySymbol,
+    PriceAdjBackfillCheck,
     PriceDailyHist,
     SourceFile,
 )
@@ -284,12 +285,37 @@ def _coverage(db: Session) -> Dict:
     }
 
 
+def _backfill(db: Session, attention: List[str]) -> None:
+    """Funds whose older closes were loaded (md-backfill): which are not joined, and
+    where the fund company shows Webull's own adjusted closes missed something."""
+    rows = (
+        db.query(SecuritySymbol.symbol, PriceAdjBackfillCheck)
+        .join(PriceAdjBackfillCheck, PriceAdjBackfillCheck.security_id == SecuritySymbol.security_id)
+        .order_by(SecuritySymbol.symbol)
+        .all()
+    )
+    missed = [symbol for symbol, check in rows if check.webull_off_years]
+    if missed:
+        attention.append(
+            f"Webull's adjusted closes miss what the fund company reports for {len(missed)} "
+            f"fund(s): {', '.join(missed)}. Their returns from Webull run low; "
+            "md.price_adj_backfill_check lists the days."
+        )
+    waiting = [symbol for symbol, check in rows if not check.joined]
+    if waiting:
+        attention.append(
+            f"{len(waiting)} fund(s) have older closes not joined to Webull's: "
+            f"{', '.join(waiting)} (python -m app.cli md-backfill --check-only says why)."
+        )
+
+
 def build_status(db: Session, own_database: bool, now: Optional[datetime] = None):
     """Everything the page shows."""
     now = now or datetime.now(timezone.utc)
     attention: List[str] = []
     jobs = _jobs(db, now, attention)
     indices = _indices(db, now.date(), attention)
+    _backfill(db, attention)
     return {
         "generated_at": now,
         "available": True,

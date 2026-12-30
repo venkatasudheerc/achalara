@@ -1,13 +1,14 @@
 """Yahoo's chart feed: an index's daily bars, as the app and market data both read it.
 
-Free and unofficial. Used for index levels only (Webull serves no indices).
+Free and unofficial. Used for index levels (Webull serves no indices) and, once,
+for funds' adjusted closes before Webull's history begins (``parse_adjusted``).
 """
 import json
 import urllib.parse
 import urllib.request
 from datetime import date, datetime, time, timedelta, timezone
 from decimal import Decimal
-from typing import Dict, List, Optional
+from typing import Dict, List, Optional, Tuple
 
 _HOST = "https://query1.finance.yahoo.com/v8/finance/chart/"
 _PLACES = Decimal("0.0001")
@@ -84,3 +85,23 @@ def parse_bars(payload: dict) -> List[Dict]:
         if row is not None:
             bars.append(row)
     return bars
+
+
+def parse_adjusted(payload: dict) -> List[Tuple[date, Decimal]]:
+    """The days' adjusted closes in one answer (splits and dividends, a total
+    return), oldest first. A day with no adjusted close is left out."""
+    results = (payload.get("chart") or {}).get("result") or []
+    if not results:
+        return []
+    stamps = results[0].get("timestamp") or []
+    series = (((results[0].get("indicators") or {}).get("adjclose") or [{}])[0]).get(
+        "adjclose"
+    ) or []
+    closes = []
+    for i, stamp in enumerate(stamps):
+        value = series[i] if i < len(series) else None
+        if value is None or value <= 0:
+            continue
+        day = (datetime(1970, 1, 1, tzinfo=timezone.utc) + timedelta(seconds=stamp)).date()
+        closes.append((day, Decimal(str(value)).quantize(Decimal("0.000001"))))
+    return closes
