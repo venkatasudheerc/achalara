@@ -64,6 +64,65 @@ def test_each_area_score_has_its_word():
     assert macro_scores.word("conditions", -0.5) == "loose" and macro_scores.word("conditions", None) is None
 
 
+def _weekly(weeks, value_at, last=date(2026, 12, 25)):
+    """``weeks`` weekly readings ending on ``last``, the k-th (oldest first) given by ``value_at(k)``."""
+    days = pd.date_range(end=pd.Timestamp(last), periods=weeks, freq="7D")
+    return {d.date(): value_at(k) for k, d in enumerate(days)}
+
+
+def _nfci(series):
+    found = {s.rule.code: s for s in macro_scores.score(_inputs({"NFCI": series})).signals}
+    return found["financial_conditions"]
+
+
+# Invented weekly readings: four values in equal shares (quartiles at -0.6 and -0.4, median -0.5),
+# so the spread is 0.2 / 1.349, and the latest reading sets the gap.
+def _quartered(latest):
+    pattern = [-0.7, -0.6, -0.4, -0.3]
+    return _weekly(520, lambda k: latest if k == 519 else pattern[k % 4])
+
+
+def _gap_for(z):
+    """The latest reading whose gap from the median is ``z`` spreads."""
+    return -0.5 + z * (0.2 / 1.349)
+
+
+def test_the_chicago_fed_index_is_read_against_its_ten_year_norm():
+    rule = next(r for r in RULES if r.code == "financial_conditions")
+    assert (rule.plus_at, rule.minus_at, rule.unit, rule.up) == (1.25, -0.5, "spread", True)
+    s = _nfci(_quartered(_gap_for(2.0)))
+    ten = pd.Series(list(_quartered(_gap_for(2.0)).values()))
+    q1, q3 = ten.quantile(0.25), ten.quantile(0.75)
+    assert s.figure.value == pytest.approx((_gap_for(2.0) - ten.median()) / ((q3 - q1) / 1.349))
+    assert s.signal == 1 and "interquartile range / 1.349" in s.figure.said
+
+
+def test_the_cut_offs_are_exact():
+    rule = next(r for r in RULES if r.code == "financial_conditions")
+    assert [rule.signal(v) for v in (1.25, 1.2499, 0.0, -0.4999, -0.5, -2.0)] == [1, 0, 0, 0, -1, -1]
+
+
+def test_no_signal_under_520_weekly_readings():
+    full = _weekly(520, lambda k: (-0.7, -0.6, -0.4, -0.3)[k % 4])
+    assert _nfci(full).signal is not None
+    short = dict(list(full.items())[1:])  # 519 readings
+    found = _nfci(short)
+    assert found.figure is None and found.signal is None
+
+
+def test_a_zero_interquartile_range_gives_no_signal_not_an_error():
+    flat = _weekly(520, lambda k: -0.5 if k < 519 else -0.1)  # every reading alike but the last
+    found = _nfci(flat)
+    assert found.figure is None and found.signal is None
+
+
+def test_the_other_conditions_rules_are_unchanged():
+    rules = {r.code: r for r in RULES}
+    assert (rules["financial_stress"].plus_at, rules["financial_stress"].minus_at) == (1.0, -0.5)
+    assert (rules["credit_spread"].plus_at, rules["credit_spread"].minus_at) == (1.0, -0.3)
+    assert macro_scores.RULES_VERSION == 2 and set(macro_scores.RULES_VERSIONS) == {1, 2}
+
+
 def _steady(start, months, yearly=0.0304):
     """Prices rising steadily at ``yearly`` a year, one reading a month."""
     days = pd.date_range(start, periods=months, freq="MS")

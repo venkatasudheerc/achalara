@@ -4,7 +4,9 @@ Each weekday evening, after market data loads the macro series, a short run scor
 the latest values with the engine's own rules (``macro_scores``), as known that day,
 and keeps the result (``saa.macro_published``, one row a day). Achalara reads it
 through the view ``saa.macro_page`` and only displays it: the rules stay the
-engine's. ``since`` fills in past month ends from what was known at each, so the
+engine's. Rows are kept per version of the rules (``macro_scores.RULES_VERSION``); the
+view shows the latest version, so after a change of rules ``since`` scores the past
+again under it, and the old version's rows stay on file. ``since`` fills in past month ends from what was known at each, so the
 page has history from the start.
 
 Read through market data's views made for the engine (``md.macro_value``), as the
@@ -51,9 +53,12 @@ class Known:
 def publish(db: Session, day: Optional[date] = None) -> MacroPublished:
     """Score the macro data as known on ``day`` (today by default) and keep it."""
     day = day or clock.today()
-    scores = macro_scores.score_series(Known(db, day), day)
-    row = db.get(MacroPublished, day) or MacroPublished(day=day)
-    row.scores = json.dumps(scores.as_dict(), sort_keys=True)
+    scores = macro_scores.score_series(Known(db, day), day).as_dict()
+    version = macro_scores.RULES_VERSION
+    since, change = macro_scores.RULES_VERSIONS[version]
+    scores["rules"] = {"version": version, "since": since, "change": change}
+    row = db.get(MacroPublished, (day, version)) or MacroPublished(day=day, rules_version=version)
+    row.scores = json.dumps(scores, sort_keys=True)
     row.published_at = datetime.now(timezone.utc)
     db.add(row)
     db.flush()

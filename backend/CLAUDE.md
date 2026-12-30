@@ -1182,6 +1182,24 @@ separate from client data in `public` and `perf`. Plan, design, operation and li
   `md_refresh_returns`). `md/performance.py` answers the API (`/api/v1/research/returns`,
   `seasonality`, `consistent-months`, `movers`), reading `md.month_return` on Postgres for questions
   across many stocks. A group's figures use today's members and say so (`survivorship`).
+- **How the asset classes moved together** (`md/asset_classes.py`, `GET /api/v1/research/asset-classes?period=all|3y|6m|3m|1m`
+  and `GET /api/v1/research/stocks-and-treasuries`, both in `insights.TOOLS`): the 18 classes of the paper's
+  policy and the Nasdaq-100 (QQQ), each through one tracked fund (`ASSET_CLASSES`, a display list that stands apart from the engine's
+  own), as the correlations of their monthly total returns over every month all have (from July 2010,
+  PICB's first full month) or the last 36, or of their **daily** total returns over the last 6, 3 or 1
+  months (`SHORT_MONTHS`: monthly ones would be too few), read on the days every fund has a close, with
+  each class's return (yearly for the monthly windows; over the period for the daily ones, never
+  annualised), its volatility as a yearly rate and the average within and across families. Every answer
+  says its `frequency`, `observations` and `chance_band`: how large a correlation two unrelated series
+  reach by chance over that many returns (one time in 20, Fisher's approximation); and SPY against TLT over each rolling 36 months. Prices are
+  Webull's adjusted closes and, for a fund whose backfill check passed, Yahoo's older closes scaled to
+  meet them on Webull's first day: the join `md.security_close` makes for the engine, done the same way
+  in Python so tests run it (the engine's view is not read). The figures match the engine's own run.
+  **A fund whose closes miss dividends is said** (`dividends_missed` per class: the years of the period
+  in which the fund company shows Webull's adjusted closes missed some, from
+  `price_adj_backfill_check.webull_off_years`, as the Market data page names them), with a note, until
+  the closes are corrected; its return there runs low.
+  Describes the past only; fewer than 12 common months (36 for the line), or 15 common days, is a 404.
 - **What moved an index** (`insights.index_contributors`, `GET /api/v1/research/index-contributors`):
   each member's weight at the start of the week times its return, for the indices whose fund's
   weights are stored (`md.index_weight_hist`: SP500, R1000, R2000; others answer 404). A stored day
@@ -1249,7 +1267,9 @@ must never change anything. Two independent layers hold this; keep both.
   `services/engine_macro.py`): the portfolio engine scores the macro data with its own rules and publishes
   them to the view `saa.macro_page`; this reads it in a read-only transaction and answers
   `published: false` when the view is missing (the engine not set up), empty or unreadable, so Achalara
-  works without the engine. Never copy the engine's rules into the backend. For the table it reads back
+  works without the engine. Never copy the engine's rules into the backend. The answer says which version
+  of the engine's rules the scores follow (`rules_version`, `rules_since`, `rules_change`, from the
+  latest day's `rules`; a day published before versions were kept is version 1), and the page says it. For the table it reads back
   through what was published, never rescoring: each indicator's figure a month (28 days) and a year
   before the latest day, its percentile among the last ten years' published figures, one a month (the last on file in each, so
   the evening run's daily rows never outweigh the monthly years before them; from 24 of them),

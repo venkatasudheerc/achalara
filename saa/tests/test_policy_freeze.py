@@ -224,15 +224,21 @@ def test_a_macro_reading_is_kept_whether_accepted_or_not(market, session):
 def test_publishing_keeps_one_row_a_day_and_the_view_reads_it(market, session):
     import json
 
-    from saa import publish
+    from saa import macro_scores, publish
 
+    # A row an older version of the rules published: kept on file, not shown once a newer one exists.
+    session.execute(text("insert into saa.macro_published (day, rules_version, scores, published_at) "
+                         "values (:d, 1, '{}', now())"), {"d": LAST})
     publish.publish(session, LAST)
     row = publish.publish(session, LAST)  # again the same day: replaced, not added
     session.commit()
-    rows = session.execute(text("select day, scores from saa.macro_page")).all()
-    assert [r.day for r in rows] == [LAST]
+    rows = session.execute(text("select day, scores, rules_version from saa.macro_page")).all()
+    assert [(r.day, r.rules_version) for r in rows] == [(LAST, macro_scores.RULES_VERSION)]
     scores = json.loads(rows[0].scores)
     assert scores["known_by"] == LAST.isoformat() and set(scores["areas"]) == {"growth", "inflation", "policy", "conditions"}
+    assert scores["rules"]["version"] == macro_scores.RULES_VERSION and scores["rules"]["since"] == "2026-12-30"
+    kept = session.execute(text("select rules_version from saa.macro_published order by rules_version")).scalars().all()
+    assert kept == [1, macro_scores.RULES_VERSION]
     assert row.day == LAST
     session.execute(text("delete from saa.macro_published"))
     session.commit()

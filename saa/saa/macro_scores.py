@@ -18,11 +18,20 @@ from dataclasses import dataclass, field
 from datetime import date
 from typing import Callable, Dict, List, Optional, Tuple
 
+import numpy as np
 import pandas as pd
 
 from saa.frame import Inputs
 
 AREAS = ("growth", "inflation", "policy", "conditions")
+
+# The version of the rules below. A change of any rule is a new version, decided by the owner and
+# recorded in smriti/decisions; past days are scored again under it and kept beside the old version's.
+RULES_VERSION = 2
+RULES_VERSIONS: Dict[int, Tuple[str, str]] = {
+    1: ("2026-12-28", "the rules as first approved"),
+    2: ("2026-12-30", "the Chicago Fed index read against its own 10-year norm"),
+}
 
 
 @dataclass
@@ -216,6 +225,28 @@ def _spread(series: Series, code: str, name: str) -> Optional[Figure]:
     return None if found is None else Figure(found[1], found[0], f"{name}, points ({code})")
 
 
+# Version 2 (2026-12-30): the Chicago Fed index against its 10-year median, in a spread one crisis
+# does not dominate (the interquartile range / 1.349), with ten years of weekly readings needed.
+NFCI_WEEKS = 520
+IQR_TO_SIGMA = 1.349
+
+
+def _nfci_against_norm(series: Series) -> Optional[Figure]:
+    s = series["NFCI"]
+    if not len(s):
+        return None
+    ten = s[s.index > s.index[-1] - pd.Timedelta(days=3652)]
+    if len(ten) < NFCI_WEEKS:
+        return None
+    q1, q3 = np.percentile(ten.values, [25, 75])
+    spread = (q3 - q1) / IQR_TO_SIGMA
+    if spread <= 0:  # every reading alike: no scale to read the gap in, so no signal
+        return None
+    gap = float(s.iloc[-1] - ten.median())
+    return Figure(gap / spread, s.index[-1].date(),
+                  "Chicago Fed NFCI against its 10-year median, in its 10-year interquartile range / 1.349 (NFCI)")
+
+
 def _funds_change(series: Series) -> Optional[Figure]:
     now, before = series.latest("DFF"), series.ago("DFF", 182)
     if now is None or before is None:
@@ -247,7 +278,7 @@ RULES: List[Rule] = [
     Rule("funds_change", "policy", "fed funds change over 6 months", _funds_change, 0.5, -0.5, "pp"),
     Rule("curve_10y_3m", "policy", "10-year less 3-month yield (inverted reads as tight)", lambda s: _spread(s, "T10Y3M", "10-year less 3-month"), 0.0, None, "pp", up=False),
     # financial conditions: +1 stressed, -1 loose
-    Rule("financial_conditions", "conditions", "Chicago Fed financial conditions (above 0 is tighter than average)", _level("NFCI", "NFCI"), 0.0, -0.4, "index"),
+    Rule("financial_conditions", "conditions", "Chicago Fed financial conditions against its 10-year norm", _nfci_against_norm, 1.25, -0.5, "spread"),
     Rule("financial_stress", "conditions", "St. Louis Fed financial stress (above 0 is above average)", _level("STLFSI4", "STLFSI4"), 1.0, -0.5, "index"),
     Rule("credit_spread", "conditions", "Baa credit spread against its 10-year median", _credit_spread, 1.0, -0.3, "pp"),
 ]

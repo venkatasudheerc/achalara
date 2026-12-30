@@ -20,7 +20,7 @@ from typing import Callable, Dict, List, Optional, Sequence, Tuple
 from sqlalchemy import func, or_
 from sqlalchemy.orm import Session
 
-from app.md import levels
+from app.md import asset_classes, levels
 from app.md import performance as perf
 from app.md.models import (
     US_MARKET,
@@ -1232,6 +1232,23 @@ TOOLS: Tuple[Tool, ...] = (
             }
         ),
         perf.movers,
+    ),
+    Tool(
+        "asset_class_correlations",
+        "How 19 asset classes (US and international stocks, Treasuries, corporate and emerging-market "
+        "bonds, real estate, gold, commodities, cash), each through one fund, have moved together: "
+        "the correlations of their monthly total returns, with each class's yearly return and "
+        "volatility, over every month all have, the last three years, or (from daily returns) the "
+        "last 6, 3 or 1 months.",
+        _schema({"period": {"type": "string", "enum": list(asset_classes.PERIODS)}}),
+        asset_classes.correlations,
+    ),
+    Tool(
+        "stocks_and_treasuries",
+        "US stocks (SPY) against long-term Treasuries (TLT): the correlation of their monthly total "
+        "returns over each rolling 36 months, month by month.",
+        _schema({}),
+        asset_classes.stocks_and_treasuries,
     ),
 )
 TOOLS_BY_NAME = {tool.name: tool for tool in TOOLS}

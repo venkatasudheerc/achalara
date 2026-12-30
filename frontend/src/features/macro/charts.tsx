@@ -6,11 +6,20 @@ import { AREA, monthEnds, monthYear, score, shortName, signalText, type AreaName
 
 /** The two poles of a signal: neither gain nor loss, since +1 is "hot" as often as "strong".
  *  Validated against the new look's surfaces (white, #1A1925), light and dark. */
+/** A signal's look, in neutral tones: +1 strong, hot, tight and stressed are not alike, so no hue
+ *  stands for a direction. +1 is a filled square, −1 an outlined one, 0 a faint one; each carries its glyph. */
 export function useSignalColours() {
   const dark = useTheme().theme === 'dark'
   return dark
-    ? { plus: '#6B93E8', minus: '#D063A6', zero: '#3A3850', ink: '#F1F0F7', on: '#14131C' }
-    : { plus: '#2F5FC4', minus: '#A8327E', zero: '#E4E2EC', ink: '#1B1A26', on: '#FFFFFF' }
+    ? { mark: '#B9B7C8', zero: '#3A3850', ink: '#F1F0F7', on: '#14131C' }
+    : { mark: '#5B5970', zero: '#E4E2EC', ink: '#1B1A26', on: '#FFFFFF' }
+}
+
+export function signalLook(c: ReturnType<typeof useSignalColours>, s: number | null | undefined) {
+  if (s == null) return { background: 'transparent', color: c.ink, border: `1px dashed ${c.zero}` }
+  if (s > 0) return { background: c.mark, color: c.on, border: `1.5px solid ${c.mark}` }
+  if (s < 0) return { background: 'transparent', color: c.ink, border: `1.5px solid ${c.mark}` }
+  return { background: c.zero, color: c.ink, border: `1.5px solid ${c.zero}` }
 }
 
 /** The width a chart has, so it is drawn at its own size and its text never scales. */
@@ -45,11 +54,14 @@ function scaleFor(pts: Point[], lines: number[]) {
   const core = [quantile(sorted, 0.05), quantile(sorted, 0.95), ...lines, latest]
   let lo = Math.min(...core), hi = Math.max(...core)
   const room = (hi - lo || 1) * 0.35
-  lo = Math.max(sorted[0], lo - room)
-  hi = Math.min(sorted[sorted.length - 1], hi + room)
+  // The room past the usual range stops at the figure's own extremes, but never cuts a threshold off.
+  lo = Math.min(Math.max(sorted[0], lo - room), ...lines)
+  hi = Math.max(Math.min(sorted[sorted.length - 1], hi + room), ...lines)
+  // The drawn axis has a little padding; only a figure beyond it is off the scale.
+  const pad = (hi - lo || 1) * 0.08
   const min = pts.reduce((a, b) => (b.value < a.value ? b : a))
   const max = pts.reduce((a, b) => (b.value > a.value ? b : a))
-  return { lo, hi, low: min.value < lo ? min : null, high: max.value > hi ? max : null }
+  return { lo, hi, pad, low: min.value < lo - pad ? min : null, high: max.value > hi + pad ? max : null }
 }
 
 function shown(points: { day: string; value?: number | null }[]): Point[] {
@@ -98,8 +110,9 @@ export function TimeLine({ points, lines, label, format, domain, height = 220 }:
   const pts = shown(points)
   const H = height, L = 48, R = 64, T = 14, B = 26
   if (pts.length < 2) return <div ref={box} className="text-[14px] text-stone">Not enough published days to draw a line yet.</div>
-  const { lo, hi, low, high } = domain ? { lo: domain[0], hi: domain[1], low: null, high: null } : scaleFor(pts, lines.map((l) => l.at))
-  const pad = domain ? 0 : (hi - lo || 1) * 0.08
+  const { lo, hi, pad, low, high } = domain
+    ? { lo: domain[0], hi: domain[1], pad: 0, low: null, high: null }
+    : scaleFor(pts, lines.map((l) => l.at))
   const y0 = lo - pad, y1 = hi + pad
   const t0 = ms(pts[0].day), t1 = ms(pts[pts.length - 1].day)
   const x = (d: string) => L + ((ms(d) - t0) / (t1 - t0 || 1)) * (W - L - R)
@@ -183,7 +196,6 @@ export function SignalHeatmap({ rows, months = 24 }: {
     const byMonth = new Map(monthEnds(i.history).map((p) => [p.day.slice(0, 7), p]))
     return columns.map((m) => byMonth.get(m))
   }
-  const fill = (s: number | null | undefined) => (s == null ? 'transparent' : s > 0 ? c.plus : s < 0 ? c.minus : c.zero)
   let lastArea: AreaName | null = null
   return (
     <div className="flex flex-col gap-[12px]">
@@ -226,7 +238,7 @@ export function SignalHeatmap({ rows, months = 24 }: {
                         <div tabIndex={0} aria-label={words} onMouseEnter={() => setHover(words)} onFocus={() => setHover(words)}
                           onMouseLeave={() => setHover(null)} onBlur={() => setHover(null)}
                           className="h-[24px] w-[26px] rounded-[4px] flex items-center justify-center text-[12px] font-semibold leading-none outline-offset-1"
-                          style={{ background: fill(s), color: s == null ? c.ink : s === 0 ? c.ink : c.on, border: s == null ? `1px dashed ${c.zero}` : undefined }}>
+                          style={signalLook(c, p ? s : null)}>
                           {s == null ? '' : s > 0 ? '+' : s < 0 ? '−' : '·'}
                         </div>
                       </td>
@@ -246,7 +258,7 @@ export function SignalHeatmap({ rows, months = 24 }: {
         ].map((k) => (
           <span key={k.s} className="inline-flex items-center gap-[6px]">
             <span className="h-[14px] w-[14px] rounded-[3px] inline-flex items-center justify-center text-[10px] font-semibold"
-              style={{ background: fill(k.s), color: k.s === 0 ? c.ink : c.on }}>{k.s > 0 ? '+' : k.s < 0 ? '−' : '·'}</span>
+              style={signalLook(c, k.s)}>{k.s > 0 ? '+' : k.s < 0 ? '−' : '·'}</span>
             {k.words}
           </span>
         ))}

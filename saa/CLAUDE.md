@@ -32,6 +32,7 @@ first; a change of any of them is a new decision, never an edit of an accepted o
 | `2026-12-27-engine-reads-only-its-views.md` | Reads `md` only through the views made for it | Accepted, to be revisited |
 | `2026-12-28-black-litterman-from-the-policy-benchmark.md` | Equilibrium returns start from the policy's benchmark, on purpose | Accepted |
 | `2026-12-30-a-fix-never-in-production-is-a-correction.md` | When a fix to a rule needs no new version | Accepted |
+| `2026-12-30-financial-conditions-against-its-norm.md` | Macro rules version 2: the Chicago Fed index against its 10-year norm | Accepted |
 | `2026-12-27-saa-proposals-are-seen-by-the-admin.md` | Proposals seen by the admin only | Proposed: nothing builds on it |
 
 ## Boundaries
@@ -109,11 +110,16 @@ first; a change of any of them is a new decision, never an edit of an accepted o
   `python -m saa prompt add NAME --file PATH --approved-by NAME`, a new version each time; keep the
   file under the local `docs/`, never in a committed path.
 - **The macro scores are rules in code** (`macro_scores.RULES`): each indicator's figure, its two
-  thresholds and which side is +1 (`up`). An agent reads them and computes nothing. **A figure reads its
-  series by date, never by row** (`Series.calendar`, `Series.change`): a year's change is the latest
-  period against the same period a year before, and an average needs each of its calendar months or
-  weeks. Where one was never published (the CPI and unemployment have no October 2025), there is no
-  figure and no signal; nothing is estimated.
+  thresholds and which side is +1 (`up`). An agent reads them and computes nothing. **The rules have a
+  version** (`RULES_VERSION`, each described in `RULES_VERSIONS`): a change of any rule is a new version,
+  decided by the owner in `smriti/decisions/`. Version 2 (2026-12-30) reads the Chicago Fed index against
+  its 10-year median in its interquartile range / 1.349 (+1 at or above +1.25, −1 at or below −0.50, no
+  signal under 520 weekly readings or with no spread;
+  `smriti/decisions/2026-12-30-financial-conditions-against-its-norm.md`).
+  **A figure reads its series by date, never by row** (`Series.calendar`, `Series.change`): a year's change
+  is the latest period against the same period a year before, and an average needs each of its calendar
+  months or weeks. Where one was never published (the CPI and unemployment have no October 2025), there
+  is no figure and no signal; nothing is estimated.
 - **The macro agent judges and explains; code checks it** (`macro_agent.check`): its answer has a
   fixed shape (`SCHEMA`: regime, confidence, runner-up, each area's score and reading, the figures it
   relies on, a narrative). It is accepted only if each area's score is code's, each quoted figure is
@@ -121,10 +127,13 @@ first; a change of any of them is a new decision, never an edit of an accepted o
   years and quarter labels aside). A refused answer is kept, with why. Nothing uses the regime yet.
 - **The macro page is the engine's; Achalara only displays it** (`publish.py`, the owner's choice of
   2026-12-28): `python -m saa publish-macro` scores market data's macro values as known that day with
-  the engine's own rules, and keeps one row a day in `saa.macro_published` (the same day again
-  replaces it). Achalara reads the view `saa.macro_page`, read-only; that view's columns are the
+  the engine's own rules, and keeps one row a day for each version of the rules in
+  `saa.macro_published` (the same day again under the same version replaces it; an older version's
+  rows are kept as published), each row's JSON saying its version (`rules`). Achalara reads the view
+  `saa.macro_page`, which shows only the latest version, read-only; that view's columns are the
   contract. A short run each weekday evening (a cron line, `deploy/DEPLOY.md`); `--since` fills in
-  past month ends from what was known at each. The rules are never copied into the backend.
+  past month ends from what was known at each, and after a change of rules scores them again under
+  the new version. The rules are never copied into the backend.
 - **Nothing runs all the time.** The container starts for a run and exits
   (`docker compose run --rm saa <command>`); it gets only its own login, never `deploy/.env`.
 

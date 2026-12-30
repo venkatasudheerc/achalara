@@ -345,15 +345,21 @@ Each feature directory contains its page component(s). Implemented:
   `/home/research/macro`: in the new app, Research in the menu bar (and in the phone's bottom bar) opens
   a menu of its two pages, Markets and Macro view (`RESEARCH` in `HomeShell`). It reads `useEconomy` (`/research/economy`): the portfolio
   engine's macro scores as it publishes them each weekday; the page works none out. In the manner of
-  a bank's macro chart pack: one **Macro scorecard** card, a row per area (score, the engine's own
+  a bank's macro chart pack: one sentence first, from the engine's words, the areas furthest from 0
+  first (`openingSentence`); one **Macro scorecard** card, which says the version of the engine's rules
+  in use and what it changed (`rulesInUse`), a row per area (score, the engine's own
   word, a track on one −1 to +1 axis shared by all four rows so their positions compare, its pole
-  words, since when unchanged; a neutral dot, never gain or loss), the NBER line at its foot; one dense table (latest, a month
-  and a year ago, 10-year percentile, thresholds, a 10-year trend line, signal and since when; a block
-  each on a phone); the signals at each month end for two years (a heatmap whose two poles are blue
-  and plum, never gain or loss, each cell carrying +, · or −; `useSignalColours`, checked with the
-  dataviz validator on the new look's surfaces); growth's score against inflation's over two years
-  beside the area scores by month; then each area's score and each indicator as a chart whose title
-  says where it stands (`takeaway`), with dashed thresholds, the latest figure at the line's end, a
+  words, and "Unchanged since <month>" or, when it moved on the latest day, "Down from +0.40 in
+  <month>", `scoreChange`; a neutral dot, never gain or loss), the NBER line at its foot; one dense table (latest, a month
+  and a year ago, 10-year percentile (with its years where the published history is shorter), thresholds,
+  a 10-year trend line, signal and since when, with "Near the line" when the figure is within a tenth of
+  the distance between its two thresholds (0.10 points for a rule with one line) and "Just crossed" when
+  its signal also changed on the latest day, `nearLine`; a block each on a phone); the signals at each month end for two years (a heatmap in neutral tones, since +1
+  is strong growth but also hot inflation and stress: +1 filled, −1 outlined, 0 faint, each cell carrying
+  +, · or −; `useSignalColours`, `signalLook`); growth's score against inflation's over two years
+  beside the area scores by month; then stocks against long-term Treasuries (`useStocksAndTreasuries`: the rolling 36-month correlation of SPY and TLT, from market data, not the engine; its own error state, so the engine's page never waits on it), then each area's score and, closed until asked for ("Show the N indicator charts";
+  the table's links open their area first), each indicator as a chart whose title
+  says where it stands (`takeaway`), with dashed thresholds always inside the scale, the latest figure at the line's end, a
   crosshair and "Show the figures". A chart's scale comes from where its figure usually sits (5th to
   95th percentile, its thresholds, its latest; `scaleFor`); what falls outside is drawn at the edge and
   named under the chart with its date. Every card ends with the source line (`SOURCE`). Charts are drawn
@@ -364,7 +370,20 @@ Each feature directory contains its page component(s). Implemented:
   old `/research` and `/portal/markets` addresses redirect there. Every size is an explicit pixel value. Four cards sit above
   the tabs (`research/Overview.tsx`, `GlanceCards`); the tabs are Overview (this week, so far while it runs and in full once it has ended, this month
   against a typical one, next month's record), Months by year (`MonthsTab`, a 12-month bar chart over
-  the year × month grid `MonthGrid`), Calendar days (`CalendarHeatmap`), Top performers, Sectors
+  the year × month grid `MonthGrid`), Calendar days (`CalendarHeatmap`), Top performers, Sectors,
+  Asset classes (`AssetClassesTab`, `useAssetClasses`: one line first, the stocks' average correlation,
+  with US large cap's against long-term Treasuries and gold beneath; a grid of the 19 classes' correlations (the paper's 18 and the Nasdaq-100),
+  each pair once below the diagonal, grouped by family, in six steps that follow the headline's words
+  (0.8 and up, 0.5, 0.2, largely independent from −0.2, somewhat opposite, below −0.5): blue for moved
+  together and pink for opposite, never gain or loss (`STEP_COLOURS`, a legend entry per step); tickers only as row names on a
+  phone; Since 2010, 3 years (monthly returns), 6 months, 3 months or 1 month (daily returns); the line under the headline
+  says only which returns and dates. In the daily windows a square inside `chance_band` (a figure two
+  unrelated funds can show by chance) is faded, the legend says "Faded: too weak to tell from chance
+  over this period"; the monthly windows fade nothing. "How to read this" is one plain sentence
+  (`READING`), not the answer's notes; then each
+  class's yearly return, or its return over a short window, and volatility; a return known to be low
+  carries a `*`, and a note under the table names the funds whose closing prices miss dividends in
+  years of the period, `dividends_missed`)
   and Stock/ETF look-up (`LookupTab`: matches drop down as you type, a ticker column and a name
   column, stocks and funds grouped, typed letters highlighted; typing changes only the list; the page changes on a decision: Enter, a click, or a name chosen
   elsewhere on the page, and the choice is kept across tabs; the last 12 months, the stock beside its

@@ -400,5 +400,64 @@ class RsEconomyResponse(BaseModel):
     areas: List[RsEconomyArea]
     recession_month: Optional[date] = None
     in_recession: Optional[bool] = None
+    rules_version: Optional[int] = None
+    rules_since: Optional[date] = None
+    rules_change: Optional[str] = None
     history: List[RsEconomyDay]
+    notes: List[str]
+
+
+class RsAssetClass(BaseModel):
+    symbol: str
+    label: str
+    family: str
+    period_return: float
+    annual_return: Optional[float] = None
+    volatility: float
+    first_month: str
+    # Years in the period whose closing prices miss some of the fund's dividends, so its
+    # return runs low; empty when none is known.
+    dividends_missed: List[int]
+
+
+class RsAssetFamily(BaseModel):
+    family: str
+    label: str
+
+
+class RsFamilyPair(BaseModel):
+    a: str
+    b: str
+    average: float
+
+
+class RsAssetClassesResponse(BaseModel):
+    period: str
+    frequency: str
+    observations: int
+    start: str
+    end: str
+    chance_band: float
+    first_month: str
+    last_month: str
+    months: int
+    basis: str
+    families: List[RsAssetFamily]
+    classes: List[RsAssetClass]
+    matrix: List[List[Optional[float]]]
+    between: List[RsFamilyPair]
+    notes: List[str]
+
+
+class RsRollingPoint(BaseModel):
+    month: str
+    correlation: Optional[float] = None
+
+
+class RsStocksTreasuriesResponse(BaseModel):
+    stocks: str
+    treasuries: str
+    window_months: int
+    basis: str
+    points: List[RsRollingPoint]
     notes: List[str]
