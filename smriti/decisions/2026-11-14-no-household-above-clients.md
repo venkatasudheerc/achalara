@@ -7,8 +7,9 @@ Decided by: the project owner, 2026-11-14 (correcting a plan of 2026-11-08)
 
 A household is not a record above its members. Each person is a client, and a household is simply
 one of the clients in the family, beside each member's own. Family members see one another's
-accounts only through sharing (`account_access`, set by each account's owner) and the account
-groups a client makes for themselves (My groups). Nothing is combined because people live together.
+accounts only through sharing, except the tax figures of a confirmed joint return. Sharing is
+`account_access`, set by each account's owner; a client may also group the accounts they see (My
+groups). Nothing is combined because people live together.
 
 ## Why
 

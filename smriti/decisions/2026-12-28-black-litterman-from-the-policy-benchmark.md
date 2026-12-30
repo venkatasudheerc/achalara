@@ -7,9 +7,8 @@ Decided by: the project owner, 2026-12-28 (a Phase 1 choice)
 
 The equilibrium return method, and the Black-Litterman portfolio built on it, start from the
 policy's own benchmark (its 60/40 portfolio), with risk aversion 2.5, as `saa/CLAUDE.md` states.
-This was chosen deliberately, so a review that suggests another starting point (for example,
-leaving the equilibrium out of the views because the blend already contains it) is a change of
-method for the owner to decide, not a fix.
+The policy benchmark is the starting point, chosen deliberately: a review that suggests another is
+a change of method for the owner to decide, not a fix.
 
 ## Why
 
