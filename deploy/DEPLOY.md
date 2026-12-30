@@ -393,7 +393,11 @@ restores: copy a dump to another machine and load it into a scratch database.
 cd /srv/achalara/deploy && ./restore.sh /srv/achalara-backups/achalara-<date>.dump
 ```
 
-This replaces the whole database and asks you to confirm first.
+This replaces the whole database and asks you to confirm first. The backend and the market-data
+worker are stopped meanwhile and started again however it ends. If `pg_restore` reports errors,
+they are listed at the end: on a new server the usual one is a grant to a login it does not have
+yet (`role "md_reader" does not exist`). The data has restored; create the logins
+(`create-md-reader.sh`, `create-saa-login.sh`) and run the restore again to bring the grants back.
 
 ## If something is wrong
 

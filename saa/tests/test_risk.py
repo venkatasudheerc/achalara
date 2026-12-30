@@ -27,6 +27,16 @@ def test_monthly_returns_chain_days_and_skip_a_part_month():
     assert monthly(daily, date(2026, 3, 30)).index[-1] == pd.Timestamp("2026-02-28")
 
 
+
+def test_a_finished_month_counts_when_as_of_falls_on_a_weekend():
+    # Friday 30 October 2026 is October's last weekday; as of the Saturday or Sunday after it,
+    # October is finished and counts, as it does as of the Friday.
+    days = pd.bdate_range("2026-09-01", "2026-10-30")
+    daily = pd.DataFrame({"ZZA": 0.01}, index=days)
+    for as_of in (date(2026, 10, 30), date(2026, 10, 31), date(2026, 11, 1)):
+        assert monthly(daily, as_of).index[-1] == pd.Timestamp("2026-10-31"), as_of
+    assert monthly(daily, date(2026, 10, 29)).index[-1] == pd.Timestamp("2026-09-30")  # not finished
+
 def test_a_portfolio_against_itself_has_no_tracking_error():
     months = _months(["ZZA", "ZZB", "ZZC"])
     weights = pd.Series({"ZZA": 0.5, "ZZB": 0.5})

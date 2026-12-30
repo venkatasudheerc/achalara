@@ -346,6 +346,9 @@ def run_all(ctx: Context) -> List[Candidate]:
             out.append(Candidate(method, None, str(reason)))
         except ConvexOptimizationError:
             out.append(Candidate(method, None, "skfolio's solver found no answer"))
+        except Exception as error:  # noqa: BLE001  (any other failure is this method's alone)
+            # A singular matrix (LinAlgError) or any library error stops only this method.
+            out.append(Candidate(method, None, f"failed: {type(error).__name__}"))
     return out
 
 
