@@ -345,15 +345,20 @@ Each feature directory contains its page component(s). Implemented:
   `/home/research/macro`: in the new app, Research in the menu bar (and in the phone's bottom bar) opens
   a menu of its two pages, Markets and Macro view (`RESEARCH` in `HomeShell`). It reads `useEconomy` (`/research/economy`): the portfolio
   engine's macro scores as it publishes them each weekday; the page works none out. In the manner of
-  a bank's macro chart pack: one **Macro scorecard** card, a row per area (score, the engine's own
+  a bank's macro chart pack: one sentence first, from the engine's words, the areas furthest from 0
+  first (`openingSentence`); one **Macro scorecard** card, a row per area (score, the engine's own
   word, a track on one −1 to +1 axis shared by all four rows so their positions compare, its pole
-  words, since when unchanged; a neutral dot, never gain or loss), the NBER line at its foot; one dense table (latest, a month
-  and a year ago, 10-year percentile, thresholds, a 10-year trend line, signal and since when; a block
-  each on a phone); the signals at each month end for two years (a heatmap whose two poles are blue
-  and plum, never gain or loss, each cell carrying +, · or −; `useSignalColours`, checked with the
-  dataviz validator on the new look's surfaces); growth's score against inflation's over two years
-  beside the area scores by month; then stocks against long-term Treasuries (`useStocksAndTreasuries`: the rolling 36-month correlation of SPY and TLT, from market data, not the engine; its own error state, so the engine's page never waits on it), then each area's score and each indicator as a chart whose title
-  says where it stands (`takeaway`), with dashed thresholds, the latest figure at the line's end, a
+  words, and "Unchanged since <month>" or, when it moved on the latest day, "Down from +0.40 in
+  <month>", `scoreChange`; a neutral dot, never gain or loss), the NBER line at its foot; one dense table (latest, a month
+  and a year ago, 10-year percentile (with its years where the published history is shorter), thresholds,
+  a 10-year trend line, signal and since when, with "Near the line" when the figure is within a tenth of
+  the distance between its two thresholds (0.10 points for a rule with one line) and "Just crossed" when
+  its signal also changed on the latest day, `nearLine`; a block each on a phone); the signals at each month end for two years (a heatmap in neutral tones, since +1
+  is strong growth but also hot inflation and stress: +1 filled, −1 outlined, 0 faint, each cell carrying
+  +, · or −; `useSignalColours`, `signalLook`); growth's score against inflation's over two years
+  beside the area scores by month; then stocks against long-term Treasuries (`useStocksAndTreasuries`: the rolling 36-month correlation of SPY and TLT, from market data, not the engine; its own error state, so the engine's page never waits on it), then each area's score and, closed until asked for ("Show the N indicator charts";
+  the table's links open their area first), each indicator as a chart whose title
+  says where it stands (`takeaway`), with dashed thresholds always inside the scale, the latest figure at the line's end, a
   crosshair and "Show the figures". A chart's scale comes from where its figure usually sits (5th to
   95th percentile, its thresholds, its latest; `scaleFor`); what falls outside is drawn at the edge and
   named under the chart with its date. Every card ends with the source line (`SOURCE`). Charts are drawn

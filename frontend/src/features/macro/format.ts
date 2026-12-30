@@ -109,3 +109,50 @@ export function monthEnds<T extends { day: string }>(points: T[]): T[] {
 
 export const SOURCE =
   'Source: BEA, BLS, Federal Reserve, Chicago Fed and St. Louis Fed via FRED; Moody’s. Scores: the portfolio engine’s rules.'
+
+/** The page's opening sentence, from the engine's own words: the areas furthest from 0 first. */
+export function openingSentence(areas: { area: string; score?: number | null; word?: string | null }[]): string | null {
+  const named = AREA_ORDER
+    .map((name, k) => ({ name, k, area: areas.find((a) => a.area === name) }))
+    .filter((a) => a.area?.word && a.area.score != null)
+    .sort((a, b) => Math.abs(b.area!.score!) - Math.abs(a.area!.score!) || a.k - b.k)
+  if (!named.length) return null
+  const parts = named.map(({ name, area }) => {
+    return `${AREA[name].title.toLowerCase()} ${name === 'conditions' ? 'are' : 'is'} ${area!.word}`
+  })
+  const text = parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}` : parts[0]
+  return `${text.charAt(0).toUpperCase()}${text.slice(1)}.`
+}
+
+/** How an area's score stands: "Down from +0.40 in Nov 2026" when it moved on the latest day,
+ *  else "Unchanged since Jul 2026". */
+export function scoreChange(name: AreaName, since: string | null | undefined, history: { day: string; [k: string]: unknown }[]): string | null {
+  if (!since || !history.length) return null
+  const latest = history[history.length - 1]
+  if (since !== latest.day || history.length < 2) return `Unchanged since ${monthYear(since)}`
+  const before = history[history.length - 2]
+  const was = before[name] as number | null | undefined, now = latest[name] as number | null | undefined
+  if (was == null || now == null) return null
+  return `${now < was ? 'Down' : 'Up'} from ${score(was)} in ${monthYear(before.day)}`
+}
+
+/** Whether the latest figure sits close to a threshold: within a tenth of the distance between the two
+ *  lines, or 0.10 points where there is one. "Just crossed" when its signal changed on the latest day. */
+export function nearLine(i: RsEconomyIndicator): { words: string; line: number } | null {
+  const lines = [i.plus_at, i.minus_at].filter((v): v is number => v != null)
+  if (i.value == null || !lines.length) return null
+  const reach = lines.length === 2 ? Math.abs(lines[0] - lines[1]) * 0.1 : 0.1
+  const line = lines.reduce((a, b) => (Math.abs(i.value! - b) < Math.abs(i.value! - a) ? b : a))
+  if (Math.abs(i.value - line) > reach) return null
+  const history = i.history.filter((p) => p.signal != null)
+  const before = history.length >= 2 ? history[history.length - 2].signal : null
+  return { words: before != null && before !== i.signal ? 'Just crossed' : 'Near the line', line }
+}
+
+/** The years a percentile is read over: ten, or fewer where the published history is shorter. */
+export function percentileYears(i: RsEconomyIndicator, latestDay: string): number {
+  const first = i.history.find((p) => p.value != null)?.day
+  if (!first) return 10
+  const years = (Date.parse(`${latestDay}T00:00:00Z`) - Date.parse(`${first}T00:00:00Z`)) / (365.25 * 864e5)
+  return Math.min(10, Math.max(1, Math.round(years)))
+}

@@ -1,14 +1,15 @@
-import { type ReactNode } from 'react'
+import { useState, type MouseEvent, type ReactNode } from 'react'
+import { flushSync } from 'react-dom'
 import { useEconomy, useStocksAndTreasuries } from '@/hooks/useResearch'
 import type { RsEconomy, RsEconomyArea, RsEconomyIndicator } from '@/api/types'
 import { formatDate } from '@/lib/formatters'
 import { ErrorState } from '@/components/ErrorState'
 import { Skeleton } from '@/components/Skeleton'
 import { HowToRead } from '@/features/research/ui'
-import { GrowthInflationTrail, SignalHeatmap, Sparkline, TimeLine, useSignalColours } from './charts'
+import { GrowthInflationTrail, SignalHeatmap, Sparkline, TimeLine, signalLook, useSignalColours } from './charts'
 import {
-  AREA, AREA_ORDER, SOURCE, UNIT_WORDS, figure, monthEnds, monthYear, ordinal, period, score, sentence,
-  signalText, takeaway, thresholds, type AreaName,
+  AREA, AREA_ORDER, SOURCE, UNIT_WORDS, figure, monthEnds, monthYear, nearLine, openingSentence, ordinal,
+  percentileYears, period, score, scoreChange, sentence, signalText, takeaway, thresholds, type AreaName,
 } from './format'
 
 /** Macro view: the portfolio engine's macro scores, as it publishes them each weekday.
@@ -31,16 +32,22 @@ function Card({ title, sub, children, foot = SOURCE, id }: {
   )
 }
 
-function SignalTag({ area, signal, since }: { area: AreaName; signal: number | null | undefined; since?: string | null }) {
+function SignalTag({ area, i }: { area: AreaName; i: RsEconomyIndicator }) {
   const c = useSignalColours()
-  const colour = signal == null ? 'transparent' : signal > 0 ? c.plus : signal < 0 ? c.minus : c.zero
+  const near = nearLine(i)
+  const crossed = near?.words === 'Just crossed'
   return (
     <span className="inline-flex flex-col">
       <span className="inline-flex items-center gap-[6px] whitespace-nowrap text-[14px] text-summit-ink">
-        <span aria-hidden className="h-[10px] w-[10px] rounded-[2px]" style={{ background: colour }} />
-        {signalText(area, signal)}
+        <span aria-hidden className="h-[10px] w-[10px] rounded-[2px]" style={signalLook(c, i.signal)} />
+        {signalText(area, i.signal)}
       </span>
-      {since && <span className="text-[12px] text-stone pl-[16px] whitespace-nowrap">since {monthYear(since)}</span>}
+      {i.signal_since && !crossed && <span className="text-[12px] text-stone pl-[16px] whitespace-nowrap">since {monthYear(i.signal_since)}</span>}
+      {near && (
+        <span className="text-[12px] font-medium text-summit-ink pl-[16px] whitespace-nowrap">
+          {near.words} <span className="font-mono font-normal text-stone">({figure(near.line, i.unit)})</span>
+        </span>
+      )}
     </span>
   )
 }
@@ -90,7 +97,7 @@ function Scorecard({ data }: { data: RsEconomy }) {
                   <span className="text-[12px] text-stone">{AREA[name].plus}</span>
                 </span>
                 <span className="text-[12px] text-stone md:text-right">
-                  {area.score_since ? `Since ${monthYear(area.score_since)}` : ''}
+                  {scoreChange(name, area.score_since, data.history) ?? ''}
                 </span>
               </a>
             </li>
@@ -114,6 +121,13 @@ function Scorecard({ data }: { data: RsEconomy }) {
   )
 }
 
+/** A percentile, with its years where the published history is shorter than ten. */
+function pct(i: RsEconomyIndicator, day: string): string {
+  if (i.percentile == null) return '—'
+  const years = percentileYears(i, day)
+  return years < 10 ? `${ordinal(i.percentile)} · ${years} yrs` : ordinal(i.percentile)
+}
+
 const th = 'px-[10px] py-[8px] text-[12px] font-medium text-stone text-left whitespace-nowrap'
 const thNum = `${th} text-right`
 const td = 'px-[10px] py-[10px] text-[14px] align-middle'
@@ -131,11 +145,11 @@ function ThresholdCell({ i, area }: { i: RsEconomyIndicator; area: AreaName }) {
 
 /** The dense table: each indicator's latest figure against a month and a year ago, its place in ten
  *  years, its thresholds, its trend and its signal. On a phone, a block per indicator. */
-function IndicatorTable({ data }: { data: RsEconomy }) {
+function IndicatorTable({ data, reveal }: { data: RsEconomy; reveal: Reveal }) {
   const day = data.day ?? data.known_by ?? ''
   return (
     <Card title="The indicators behind the scores"
-      sub="Each indicator gives +1, 0 or −1 by its two thresholds; an area's score is the average of its signals. Open an indicator's name for its chart.">
+      sub="Each indicator gives +1, 0 or −1 by its two thresholds; an area's score is the average of its signals. Near the line: within a tenth of the distance between the two thresholds. Open an indicator's name for its chart.">
       <div className="hidden lg:block overflow-x-auto">
         <table className="w-full border-collapse min-w-[1040px]">
           <thead>
@@ -159,17 +173,17 @@ function IndicatorTable({ data }: { data: RsEconomy }) {
                 {area.indicators.map((i) => (
                   <tr key={i.indicator} className="border-b border-stone/10">
                     <td className={td}>
-                      <a href={`#${anchor(i.indicator)}`} className="text-summit-ink hover:text-pine">{sentence(i.describes)}</a>
+                      <a href={`#${anchor(i.indicator)}`} onClick={(e) => reveal(e, name, anchor(i.indicator))} className="text-summit-ink hover:text-pine">{sentence(i.describes)}</a>
                       <span className="block text-[12px] text-stone">{UNIT_WORDS[i.unit] ?? i.unit}</span>
                     </td>
                     <td className={`${td} whitespace-nowrap text-stone`}>{period(i.observed, i.indicator)}</td>
                     <td className={`${tdNum} font-semibold`}>{figure(i.value, i.unit)}</td>
                     <td className={`${tdNum} text-stone`}>{figure(i.month_ago, i.unit)}</td>
                     <td className={`${tdNum} text-stone`}>{figure(i.year_ago, i.unit)}</td>
-                    <td className={tdNum}>{ordinal(i.percentile)}</td>
+                    <td className={tdNum}>{pct(i, day)}</td>
                     <td className={td}><ThresholdCell i={i} area={name} /></td>
                     <td className={td}><Sparkline indicator={i} latestDay={day} /></td>
-                    <td className={td}><SignalTag area={name} signal={i.signal} since={i.signal_since} /></td>
+                    <td className={td}><SignalTag area={name} i={i} /></td>
                   </tr>
                 ))}
               </tbody>
@@ -190,11 +204,11 @@ function IndicatorTable({ data }: { data: RsEconomy }) {
                 {area.indicators.map((i) => (
                   <li key={i.indicator} className="border-b border-stone/10 py-[12px] flex flex-col gap-[8px]">
                     <div className="flex items-start justify-between gap-[12px]">
-                      <a href={`#${anchor(i.indicator)}`} className="text-[14px] text-summit-ink">{sentence(i.describes)}</a>
+                      <a href={`#${anchor(i.indicator)}`} onClick={(e) => reveal(e, name, anchor(i.indicator))} className="text-[14px] text-summit-ink">{sentence(i.describes)}</a>
                       <span className="font-mono text-[15px] font-semibold whitespace-nowrap">{figure(i.value, i.unit)}</span>
                     </div>
                     <div className="flex items-center justify-between gap-[12px]">
-                      <SignalTag area={name} signal={i.signal} since={i.signal_since} />
+                      <SignalTag area={name} i={i} />
                       <Sparkline indicator={i} latestDay={day} />
                     </div>
                     <dl className="grid grid-cols-4 gap-[8px] text-[12px]">
@@ -202,7 +216,7 @@ function IndicatorTable({ data }: { data: RsEconomy }) {
                         ['Period', period(i.observed, i.indicator)],
                         ['Month ago', figure(i.month_ago, i.unit)],
                         ['Year ago', figure(i.year_ago, i.unit)],
-                        ['10-yr pct.', ordinal(i.percentile)],
+                        ['10-yr pct.', pct(i, day)],
                       ].map(([k, v]) => (
                         <div key={k} className="flex flex-col"><dt className="text-stone">{k}</dt><dd className="font-mono">{v}</dd></div>
                       ))}
@@ -258,23 +272,33 @@ function IndicatorChart({ i, area }: { i: RsEconomyIndicator; area: AreaName }) 
   )
 }
 
-function AreaSection({ area, data }: { area: RsEconomyArea; data: RsEconomy }) {
+function AreaSection({ area, data, open, onToggle }: { area: RsEconomyArea; data: RsEconomy; open: boolean; onToggle: (open: boolean) => void }) {
   const name = area.area as AreaName
+  const change = scoreChange(name, area.score_since, data.history)
   const points = data.history.map((d) => ({ day: d.day, value: (d[name] as number | null | undefined) ?? null }))
   return (
     <div id={anchor(name)} className="flex flex-col gap-[16px] scroll-mt-[80px]">
       <h2 className="font-display font-semibold text-[22px] text-summit-ink pt-[8px]">
         {AREA[name].title} <span className="font-mono font-normal text-stone">{score(area.score)}</span>
       </h2>
-      <div className="grid grid-cols-1 xl:grid-cols-2 gap-[16px]">
-        <Card title={`${AREA[name].title} score ${score(area.score)}${area.score_since ? `, unchanged since ${monthYear(area.score_since)}` : ''}`}
+      <div className="flex flex-col gap-[16px]">
+        <Card title={`${AREA[name].title} score ${score(area.score)}${change ? `. ${change}` : ''}`}
           sub={`The average of its indicators' signals, −1 ${AREA[name].minus} to +1 ${AREA[name].plus}.`}>
           <TimeLine points={points} domain={[-1, 1]} format={score}
             lines={[{ at: 0, label: 'between' }]}
             label={`${AREA[name].title} score on each day the engine published, from −1 to +1`} />
         </Card>
-        {area.indicators.map((i) => <IndicatorChart key={i.indicator} i={i} area={name} />)}
       </div>
+      <details open={open} onToggle={(e) => onToggle((e.currentTarget as HTMLDetailsElement).open)}>
+        <summary className="cursor-pointer text-[14px] text-pine">
+          {open ? 'Hide' : 'Show'} the {area.indicators.length} indicator charts
+        </summary>
+        {open && (
+          <div className="mt-[16px] grid grid-cols-1 xl:grid-cols-2 gap-[16px]">
+            {area.indicators.map((i) => <IndicatorChart key={i.indicator} i={i} area={name} />)}
+          </div>
+        )}
+      </details>
     </div>
   )
 }
@@ -383,13 +407,26 @@ export function MacroViewPage({ header }: { header?: ReactNode }) {
   )
 }
 
+type Reveal = (e: MouseEvent<HTMLAnchorElement>, area: AreaName, id: string) => void
+
 function Published({ data }: { data: RsEconomy }) {
+  // The indicator charts start closed: the table already gives each figure. A link to one opens its area first.
+  const [open, setOpen] = useState<Set<AreaName>>(new Set())
+  const toggle = (name: AreaName, on: boolean) =>
+    setOpen((now) => (now.has(name) === on ? now : new Set(on ? [...now, name] : [...now].filter((a) => a !== name))))
+  const reveal: Reveal = (e, name, id) => {
+    e.preventDefault()
+    flushSync(() => toggle(name, true))
+    document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }
+  const lead = openingSentence(data.areas)
   const rows = AREA_ORDER.flatMap((name) =>
     (data.areas.find((a) => a.area === name)?.indicators ?? []).map((indicator) => ({ area: name, indicator })))
   return (
     <>
+      {lead && <p className="font-display text-[20px] md:text-[24px] leading-snug text-summit-ink">{lead}</p>}
       <Scorecard data={data} />
-      <IndicatorTable data={data} />
+      <IndicatorTable data={data} reveal={reveal} />
       <Card title="Signals at each month end, the last two years"
         sub="Each row is an indicator, each column a month end, as the engine scored it with what was known then.">
         <SignalHeatmap rows={rows} />
@@ -404,7 +441,7 @@ function Published({ data }: { data: RsEconomy }) {
       <StocksAndTreasuries />
       {AREA_ORDER.map((name) => {
         const area = data.areas.find((a) => a.area === name)
-        return area ? <AreaSection key={name} area={area} data={data} /> : null
+        return area ? <AreaSection key={name} area={area} data={data} open={open.has(name)} onToggle={(on) => toggle(name, on)} /> : null
       })}
       <HowToRead notes={[...data.notes, `The history starts ${formatDate(data.history[0]?.day)}; each point is scored with only what was published by its day.`]} />
     </>

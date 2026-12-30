@@ -44,7 +44,7 @@ const PUBLISHED: RsEconomy = {
   published_at: '2026-12-29T00:45:00Z',
   known_by: '2026-12-28',
   areas: [
-    area('growth', 0, 'mixed', [indicator('real_gdp', 'real GDP growth over a year', 2.3, 0, 2.5, 1.0)], [0, 1, 0]),
+    area('growth', 0, 'mixed', [indicator('real_gdp', 'real GDP growth over a year', 2.4, 0, 2.5, 1.0)], [0, 1, 0]),
     area('inflation', 1, 'hot', [indicator('core_pce', 'core PCE inflation over a year', 3.4, 1, 3.0, 2.0)], [1, 0, 0]),
     area('policy', 0, 'neutral', [], [0, 0, 0]),
     area('conditions', -1, 'loose', [], [0, 0, 0]),
@@ -80,19 +80,25 @@ test('Macro view opens from the Research menu, the summary first and every figur
   await expect(page).toHaveURL(/\/home\/research\/macro$/)
 
   await expect(page.getByRole('heading', { name: 'Macro view', level: 1 })).toBeVisible()
+  // One sentence first, in the engine's words, the areas furthest from 0 first.
+  await expect(page.getByText('Inflation is hot, financial conditions are loose, growth is mixed and monetary policy is neutral.')).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Macro scorecard' })).toBeVisible()
   await expect(page.getByText('NBER: no recession on record as of Nov 2026.')).toBeVisible()
   const inflation = page.getByRole('link', { name: 'Inflation: +1.00, Hot' })
-  await expect(inflation).toContainText('Since Nov 2026')
+  await expect(inflation).toContainText('Unchanged since Nov 2026')
 
   // The table: latest, a month and a year ago, the percentile and the signal.
   const table = page.getByRole('heading', { name: 'The indicators behind the scores' }).locator('..').locator('..')
   await expect(table.getByText('3.40%').locator('visible=true').first()).toBeVisible()
   await expect(table.getByText('2.90%').locator('visible=true').first()).toBeVisible()
   await expect(table.getByText('+1 hot').locator('visible=true').first()).toBeVisible()
+  // Real GDP at 2.40% sits within a tenth of the distance between its lines (2.50 and 1.00).
+  await expect(table.getByText('Near the line').locator('visible=true').first()).toBeVisible()
 
-  // Each indicator has its own chart, with its figures on request.
+  // Each indicator has its own chart, closed until asked for; the table's link opens it.
   const chart = page.getByRole('heading', { name: 'Core PCE at 3.40%, past its +1 line (hot)' })
+  await expect(chart).toHaveCount(0)
+  await table.getByRole('link', { name: 'Core PCE inflation over a year' }).locator('visible=true').click()
   await expect(chart).toBeVisible()
   await expect(page.getByRole('img', { name: /Core PCE inflation over a year on each day/ })).toBeVisible()
   await chart.locator('..').locator('..').getByText('Show the figures').click()
