@@ -3,7 +3,7 @@ import { useAssetClasses } from '@/hooks/useResearch'
 import type { RsAssetClasses } from '@/api/types'
 import type { AssetClassPeriod } from '@/api/endpoints/research'
 import { ErrorState } from '@/components/ErrorState'
-import { useSignalColours } from '@/features/macro/charts'
+import { useTheme } from '@/context/ThemeContext'
 import { Box, HowToRead, Loading, Pct, Section, Segmented, notFound, td, tdNum, th, thNum, unavailable } from './ui'
 
 /** How the 19 asset classes have moved together, from market data. Describes the past:
@@ -74,8 +74,24 @@ function against(data: RsAssetClasses): string {
   return parts.length ? `With US large cap: ${parts.join(', ')}. ` : ''
 }
 
+/** Six steps, one per band of the headline's words: blue for together, pink for opposite, never
+ *  gain or loss. A figure takes the first step whose lower bound it reaches. */
+type Step = { from: number; words: string; fill: string; ink: string }
+const STEP_WORDS = ['Closely together (0.8+)', 'Mostly together', 'Somewhat together', 'Largely independent', 'Somewhat opposite', 'Opposite (below −0.5)']
+const STEP_FROM = [0.8, 0.5, 0.2, -0.2, -0.5, -Infinity]
+const STEP_COLOURS = {
+  dark: [['#6E9BFF', '#0E1020'], ['#3A62C9', '#FFFFFF'], ['#2A437F', '#E6EBFA'], ['#262532', '#B9B7C8'], ['#64305D', '#F6E8F1'], ['#C0559F', '#FFFFFF']],
+  light: [['#2350B8', '#FFFFFF'], ['#5F86DA', '#FFFFFF'], ['#C9D7F5', '#1B1A26'], ['#F1F0F5', '#6E6C7E'], ['#EFCBE2', '#1B1A26'], ['#A8327E', '#FFFFFF']],
+}
+
+function useSteps(): Step[] {
+  const colours = STEP_COLOURS[useTheme().theme === 'dark' ? 'dark' : 'light']
+  return colours.map(([fill, ink], k) => ({ from: STEP_FROM[k], words: STEP_WORDS[k], fill, ink }))
+}
+
 function CorrelationGrid({ data }: { data: RsAssetClasses }) {
-  const c = useSignalColours()
+  const steps = useSteps()
+  const neutral = steps[3]
   const [hover, setHover] = useState<string | null>(null)
   const classes = data.classes
   // In a short window a figure inside the chance band is faded: luck alone could give it.
@@ -83,10 +99,12 @@ function CorrelationGrid({ data }: { data: RsAssetClasses }) {
   const band = data.frequency === 'daily' ? data.chance_band : null
   const byChance = (v: number | null | undefined) =>
     band != null && v != null && Math.round(Math.abs(v) * 100) < Math.round(band * 100)
-  const fill = (v: number | null | undefined) => {
-    if (v == null) return 'transparent'
-    const share = Math.round(Math.min(1, Math.abs(v)) * (byChance(v) ? 25 : 100))
-    return `color-mix(in oklab, ${v >= 0 ? c.plus : c.minus} ${share}%, ${c.zero})`
+  // A faded square keeps a trace of its step's colour and the neutral step's figure colour.
+  const faded = (fill: string) => `color-mix(in oklab, ${fill} 30%, ${neutral.fill})`
+  const look = (v: number | null | undefined) => {
+    if (v == null) return { background: 'transparent' }
+    const step = steps.find((s) => v >= s.from) ?? neutral
+    return byChance(v) ? { background: faded(step.fill), color: neutral.ink } : { background: step.fill, color: step.ink }
   }
   const familyStart = (k: number) => k > 0 && classes[k].family !== classes[k - 1].family
   return (
@@ -125,7 +143,7 @@ function CorrelationGrid({ data }: { data: RsAssetClasses }) {
                         <div tabIndex={0} aria-label={words} onMouseEnter={() => setHover(words)} onFocus={() => setHover(words)}
                           onMouseLeave={() => setHover(null)} onBlur={() => setHover(null)}
                           className="h-[28px] w-[40px] rounded-[4px] flex items-center justify-center font-mono text-[11px] leading-none"
-                          style={{ background: fill(v), color: v != null && Math.abs(v) >= 0.55 && !byChance(v) ? c.on : c.ink }}>
+                          style={look(v)}>
                           {corr(v)}
                         </div>
                       ) : <div className="h-[28px] w-[40px]" />}
@@ -138,13 +156,15 @@ function CorrelationGrid({ data }: { data: RsAssetClasses }) {
         </table>
       </div>
       <div className="flex flex-wrap items-center gap-x-[16px] gap-y-[6px] text-[13px] text-stone">
-        <span className="inline-flex items-center gap-[6px]">
-          <span className="h-[14px] w-[28px] rounded-[3px]" style={{ background: `linear-gradient(90deg, ${c.minus}, ${c.zero}, ${c.plus})` }} />
-          −1 moved opposite · 0 unrelated · +1 moved together
-        </span>
+        {steps.map((s) => (
+          <span key={s.words} className="inline-flex items-center gap-[6px]">
+            <span className="h-[14px] w-[22px] rounded-[3px]" style={{ background: s.fill }} />
+            {s.words}
+          </span>
+        ))}
         {band != null && (
           <span className="inline-flex items-center gap-[6px]">
-            <span className="h-[14px] w-[14px] rounded-[3px]" style={{ background: `color-mix(in oklab, ${c.plus} 10%, ${c.zero})` }} />
+            <span className="h-[14px] w-[22px] rounded-[3px]" style={{ background: faded(steps[1].fill) }} />
             Faded: too weak to tell from chance over this period
           </span>
         )}

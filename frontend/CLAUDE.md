@@ -367,8 +367,9 @@ Each feature directory contains its page component(s). Implemented:
   the year × month grid `MonthGrid`), Calendar days (`CalendarHeatmap`), Top performers, Sectors,
   Asset classes (`AssetClassesTab`, `useAssetClasses`: one line first, the stocks' average correlation,
   with US large cap's against long-term Treasuries and gold beneath; a grid of the 19 classes' correlations (the paper's 18 and the Nasdaq-100),
-  each pair once below the diagonal, grouped by family, blue for moved together and plum for opposite
-  through a neutral middle, never gain or loss (`useSignalColours`); tickers only as row names on a
+  each pair once below the diagonal, grouped by family, in six steps that follow the headline's words
+  (0.8 and up, 0.5, 0.2, largely independent from −0.2, somewhat opposite, below −0.5): blue for moved
+  together and pink for opposite, never gain or loss (`STEP_COLOURS`, a legend entry per step); tickers only as row names on a
   phone; Since 2010, 3 years (monthly returns), 6 months, 3 months or 1 month (daily returns); the line under the headline
   says only which returns and dates. In the daily windows a square inside `chance_band` (a figure two
   unrelated funds can show by chance) is faded, the legend says "Faded: too weak to tell from chance
