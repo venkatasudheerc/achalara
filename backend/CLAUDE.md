@@ -1251,7 +1251,8 @@ must never change anything. Two independent layers hold this; keep both.
   `published: false` when the view is missing (the engine not set up), empty or unreadable, so Achalara
   works without the engine. Never copy the engine's rules into the backend. For the table it reads back
   through what was published, never rescoring: each indicator's figure a month (28 days) and a year
-  before the latest day, its percentile among the last ten years' published figures (from 24 of them),
+  before the latest day, its percentile among the last ten years' published figures, one a month (the last on file in each, so
+  the evening run's daily rows never outweigh the monthly years before them; from 24 of them),
   and since when its signal and each area's score have been unchanged, with each area's count of
   indicators at +1, 0 and −1. Tests never reach the view:
   the autouse `no_engine_page` fixture replaces `engine_macro._rows`. It is not in `insights.TOOLS` (the

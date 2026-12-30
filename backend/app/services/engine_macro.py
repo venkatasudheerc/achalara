@@ -54,6 +54,16 @@ def _at_or_before(history: List[Dict[str, Any]], day) -> Optional[Dict[str, Any]
     return found[-1] if found else None
 
 
+def _month_ends(history: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """One row a month, the last on file in it (the latest day is the last of its own month).
+    Past years were published once a month and the evening run adds one a weekday, so ranking
+    every row would let the recent months outweigh the years before them."""
+    last: Dict[Any, Dict[str, Any]] = {}
+    for p in history:
+        last[(p["day"].year, p["day"].month)] = p
+    return list(last.values())
+
+
 def _compare(history: List[Dict[str, Any]], latest_day) -> Dict[str, Any]:
     """Display figures from the days the engine published: no score is worked out here."""
     out: Dict[str, Any] = {"history": history, "month_ago": None, "year_ago": None, "percentile": None, "signal_since": None}
@@ -64,7 +74,7 @@ def _compare(history: List[Dict[str, Any]], latest_day) -> Dict[str, Any]:
     out["month_ago"] = month["value"] if month else None
     out["year_ago"] = year["value"] if year else None
     latest = history[-1]["value"]
-    window = [p["value"] for p in history if p["value"] is not None and p["day"] >= latest_day - timedelta(days=3653)]
+    window = [p["value"] for p in _month_ends(history) if p["value"] is not None and p["day"] >= latest_day - timedelta(days=3653)]
     if latest is not None and len(window) >= 24:
         out["percentile"] = round(100 * sum(1 for v in window if v <= latest) / len(window))
     out["signal_since"] = _since([(p["day"], p["signal"]) for p in history if p["signal"] is not None])
