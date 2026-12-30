@@ -84,6 +84,14 @@ def stale_index_levels(app_db: Session) -> Optional[str]:
         return describe_stale(stale_levels(db, date.today()))
 
 
+def stale_macro_series(app_db: Session) -> Optional[str]:
+    """A line naming FRED's series not read lately, or None (also when none was ever read)."""
+    from app.md.macro import describe_stale_series, stale_series
+
+    with _session(app_db) as db:
+        return describe_stale_series(stale_series(db))
+
+
 class TickerChange(NamedTuple):
     old: str
     new: str

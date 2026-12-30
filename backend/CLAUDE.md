@@ -1118,7 +1118,13 @@ separate from client data in `public` and `perf`. Plan, design, operation and li
   a past day reads only what was published by then and a first reading is never lost. One list:
   `macro.SERIES` (code and area: growth, inflation, policy, conditions); names and units are FRED's. The
   job `md_macro_series` (7:00 PM Eastern on weekdays; FRED, not Webull, so the quiet hours do not apply)
-  reads revisions from a week before its last run; a first run reads the whole history. `FRED_API_KEY`
+  reads revisions from a week before its last run; a first run reads the whole history.
+  **A series not read lately is a "needs a look" line** (`macro.stale_series`, through
+  `md.read.stale_macro_series`): each series in `SERIES` whose `fetched_at` (set only when it is read
+  in full) is more than four market days old, named with the day it was last read, never a count of
+  days. Never the job's last run, which is recorded even when every series failed (a bad or missing
+  key). Nothing when no series was ever read. It does not notice FRED answering with a series it
+  has stopped updating. `FRED_API_KEY`
   is sent in each request's address, so **never log a request's address or an HTTP error's text**:
   log the error's type and status code only. Without a key the job is skipped. Every answer is kept in
   `md.source_file`, named by series and the day its read starts (`GDPC1 from 1776-07-04`), so a later
@@ -1274,7 +1280,10 @@ must never change anything. Two independent layers hold this; keep both.
   before the latest day, its percentile among the last ten years' published figures, one a month (the last on file in each, so
   the evening run's daily rows never outweigh the monthly years before them; from 24 of them),
   and since when its signal and each area's score have been unchanged, with each area's count of
-  indicators at +1, 0 and −1. Tests never reach the view:
+  indicators at +1, 0 and −1. **A page that stops updating is a "needs a look" line** on System status
+  (`StatusService._engine_macro`, through `engine_macro.latest_day`): the latest published day more than
+  four market days old (`ENGINE_STALE_AFTER_MARKET_DAYS`); nothing when the engine is not set up. The line
+  carries the day and no count of days, so its alert does not change, and resolve, from one day to the next. Tests never reach the view:
   the autouse `no_engine_page` fixture replaces `engine_macro._rows`. It is not in `insights.TOOLS` (the
   owner put the chatbot off).
 - **Access:** research is shared reference data (`_SHARED_READ_PREFIXES` in `deps.py`): any

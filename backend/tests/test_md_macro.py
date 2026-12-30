@@ -193,3 +193,65 @@ def test_a_daily_series_is_read_in_windows_of_vintages_that_join_up(db, monkeypa
         (date(2026, 11, 4), date(2026, 11, 5), None, Decimal("4.300000")),
         (date(2026, 11, 5), date(2026, 11, 6), None, Decimal("4.400000")),
     ]
+
+
+# How old a series' last read is, on System status. FIRST_RUN is Tuesday 1 December (New York).
+FOUR_DAYS_ON = datetime(2026, 12, 7, 23, 0, tzinfo=timezone.utc)  # Monday: 2, 3, 4 and 7 December
+FIVE_DAYS_ON = datetime(2026, 12, 8, 23, 0, tzinfo=timezone.utc)
+
+
+class BadKey:
+    """FRED refusing a key: every request answered 400."""
+
+    def __call__(self, path, params):
+        import urllib.error
+
+        raise urllib.error.HTTPError("https://fred.invalid/", 400, "Bad Request", {}, None)
+
+
+def _first_run(db):
+    _service(db, FakeFred({"ZZGDP": GDP, "ZZRATE": RATE})).run(FIRST_RUN)
+
+
+def test_nothing_is_said_when_no_series_was_ever_read(db):
+    assert macro.stale_series(db, FIVE_DAYS_ON) == []
+    _service(db, BadKey()).run(FIRST_RUN)  # a bad key from the start: still nothing on file
+    assert macro.stale_series(db, FIVE_DAYS_ON) == []
+
+
+def test_a_bad_key_names_every_series_once_four_market_days_pass(db):
+    _first_run(db)
+    _service(db, BadKey()).run(FOUR_DAYS_ON)
+    assert db.query(JobRun).filter_by(job=macro.JOB).order_by(JobRun.id.desc()).first().outcome == "ok"
+    assert macro.stale_series(db, FOUR_DAYS_ON) == []
+    _service(db, BadKey()).run(FIVE_DAYS_ON)
+    stale = macro.stale_series(db, FIVE_DAYS_ON)
+    assert stale == [("ZZGDP", date(2026, 12, 1)), ("ZZRATE", date(2026, 12, 1))]
+    assert macro.describe_stale_series(stale) == (
+        "Macro series from FRED not read for more than 4 market days: ZZGDP (last read 2026-12-01), "
+        "ZZRATE (last read 2026-12-01). Check FRED_API_KEY and the market-data worker's log."
+    )
+
+
+def test_a_missing_key_names_every_series_too(db, monkeypatch):
+    _first_run(db)
+    monkeypatch.setattr(settings, "fred_api_key", "")
+    _service(db, FakeFred({})).run(FIVE_DAYS_ON)  # skipped
+    assert [code for code, _ in macro.stale_series(db, FIVE_DAYS_ON)] == ["ZZGDP", "ZZRATE"]
+
+
+def test_one_failing_series_is_named_alone_and_its_line_does_not_change_by_the_day(db):
+    _first_run(db)
+    for run in (FOUR_DAYS_ON, FIVE_DAYS_ON):
+        _service(db, FakeFred({"ZZGDP": GDP, "ZZRATE": RATE}, fail=("ZZRATE",))).run(run)
+    stale = macro.stale_series(db, FIVE_DAYS_ON)
+    assert stale == [("ZZRATE", date(2026, 12, 1))]
+    a_day_later = macro.stale_series(db, datetime(2026, 12, 9, 23, 0, tzinfo=timezone.utc))
+    assert macro.describe_stale_series(a_day_later) == macro.describe_stale_series(stale)
+
+
+def test_a_holiday_is_not_a_market_day(db):
+    # Read on Friday 20 November (New York); Thanksgiving, the 26th, is not counted.
+    _service(db, FakeFred({"ZZGDP": GDP, "ZZRATE": RATE})).run(datetime(2026, 11, 20, 23, 0, tzinfo=timezone.utc))
+    assert macro.stale_series(db, datetime(2026, 11, 27, 23, 0, tzinfo=timezone.utc)) == []  # 23, 24, 25, 27
+    assert len(macro.stale_series(db, datetime(2026, 11, 30, 23, 0, tzinfo=timezone.utc))) == 2

@@ -22,13 +22,14 @@ from app.models.client import Client
 from app.models.index_bar import IndexBar
 from app.models.perf import DailyHolding, DailyPrice, DailyValuation
 from app.models.trade import Trade
-from app.services import alerts, job_history, run_log, scheduler
+from app.services import alerts, engine_macro, job_history, run_log, scheduler
 from app.services.auth_service import display_name
 from app.services.invitation_service import InvitationService
 from app.md import read as md_read
 from app.md.schedule import MD_JOBS
 from app.services.account_health import account_health
 from app.services.performance_build_service import last_market_day
+from app.utils.market_calendar import is_market_day
 from app.services.vanguard_report import NEEDS_A_LOOK, NEEDS_A_LOOK_ON_FILE
 
 # Each scheduled job: its id, its name, and when it runs in plain words (US
@@ -58,6 +59,9 @@ JOBS = (
 # A backup older than this, or transactions further behind than this, is pointed out.
 BACKUP_MAX_AGE = timedelta(hours=36)
 TRANSACTIONS_MAX_LAG = timedelta(days=5)
+# The engine publishes its macro scores each weekday evening; past this many market days
+# without a new day, the Macro view is showing old figures.
+ENGINE_STALE_AFTER_MARKET_DAYS = 4
 DISK_MIN_FREE_SHARE = 0.15
 
 
@@ -106,6 +110,7 @@ class StatusService:
         backup = self._backup(now, attention)
         disk = self._disk(attention)
         self._held_without_sector(attention)
+        self._engine_macro(now, attention)
         waiting = InvitationService(self.db).waiting()
         if waiting:
             attention.append(
@@ -152,6 +157,24 @@ class StatusService:
             "webhooks": run_log.webhooks(),
             "recent_log": run_log.recent(),
         }
+
+    def _engine_macro(self, now: datetime, attention: List[str]) -> None:
+        """The engine's published macro scores, when it is set up: a line once the latest day is
+        more than ENGINE_STALE_AFTER_MARKET_DAYS market days old. Nothing when it is not set up."""
+        day = engine_macro.latest_day()
+        if day is None:
+            return
+        today = _eastern_date(now)
+        behind = sum(
+            1 for k in range(1, (today - day).days + 1) if is_market_day(day + timedelta(days=k))
+        )
+        if behind > ENGINE_STALE_AFTER_MARKET_DAYS:
+            attention.append(
+                # No day count: the line, and so the alert, stays the same while it lasts.
+                f"The portfolio engine last published its macro scores for {day.isoformat()}, "
+                f"more than {ENGINE_STALE_AFTER_MARKET_DAYS} market days ago: the Macro view is "
+                "showing old figures. See the engine's log, then run publish-macro."
+            )
 
     def _database(self, attention: List[str]) -> Dict:
         reading = {"ok": True, "size_bytes": None, "migration": None}
@@ -233,6 +256,15 @@ class StatusService:
                     stale = None
                 if stale:
                     attention.append(stale)
+            if job.id == "md_macro_series":
+                # Read from each series' own last read, never the run: a run is recorded
+                # even when every series in it failed.
+                try:
+                    old_series = md_read.stale_macro_series(self.db)
+                except md_read.MdUnavailable:
+                    old_series = None
+                if old_series:
+                    attention.append(old_series)
             next_run = job.trigger().get_next_fire_time(None, now)
             rows.append(
                 {

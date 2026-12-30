@@ -31,7 +31,9 @@ from sqlalchemy.orm import Session
 
 from app.md.config import settings
 from app.md.jobs import tracked_run
+from app.md.closes import MARKET_ZONE
 from app.md.models import MacroSeries, MacroValueHist, SourceFile
+from app.utils.market_calendar import is_market_day
 
 logger = logging.getLogger(__name__)
 
@@ -321,6 +323,56 @@ class MacroService:
                 + (f"; not read: {', '.join(failed)}" if failed else "")
             )
             return run.note
+
+
+# Past this many market days with no successful read, a series is named on System status.
+STALE_AFTER_MARKET_DAYS = 4
+
+
+def _new_york_day(moment: datetime) -> date:
+    if moment.tzinfo is None:  # SQLite hands timestamps back without a zone; they are UTC
+        moment = moment.replace(tzinfo=timezone.utc)
+    return moment.astimezone(MARKET_ZONE).date()
+
+
+def _market_days_after(day: date, today: date) -> int:
+    return sum(1 for k in range(1, (today - day).days + 1) if is_market_day(day + timedelta(days=k)))
+
+
+def stale_series(db: Session, now: Optional[datetime] = None) -> List[Tuple[str, Optional[date]]]:
+    """The series in SERIES not read for more than STALE_AFTER_MARKET_DAYS market days, as
+    ``(code, the day last read or None)``. ``fetched_at`` changes only when a series is read in
+    full, so a bad or missing key, or one series failing, shows here even though the job itself
+    is recorded as having run. Nothing when no series has ever been read (not set up)."""
+    now = now or datetime.now(timezone.utc)
+    read = {
+        code: fetched
+        for code, fetched in db.query(MacroSeries.code, MacroSeries.fetched_at).filter(
+            MacroSeries.source == SOURCE, MacroSeries.fetched_at.isnot(None)
+        )
+    }
+    if not read:
+        return []
+    today = _new_york_day(now)
+    out = []
+    for entry in SERIES:
+        fetched = read.get(entry.code)
+        day = _new_york_day(fetched) if fetched else None
+        if day is None or _market_days_after(day, today) > STALE_AFTER_MARKET_DAYS:
+            out.append((entry.code, day))
+    return out
+
+
+def describe_stale_series(stale: List[Tuple[str, Optional[date]]]) -> Optional[str]:
+    """One line for System status and its alert. No day count, so the text stays the same from
+    one day to the next while the problem lasts."""
+    if not stale:
+        return None
+    named = ", ".join(f"{code} (last read {day.isoformat()})" if day else f"{code} (never read)" for code, day in stale)
+    return (
+        f"Macro series from FRED not read for more than {STALE_AFTER_MARKET_DAYS} market days: {named}. "
+        "Check FRED_API_KEY and the market-data worker's log."
+    )
 
 
 def run_macro_series(db: Session, fetch_with: Optional[Fetch] = None) -> str:
