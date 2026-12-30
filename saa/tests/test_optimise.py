@@ -151,3 +151,14 @@ def test_a_limit_with_no_check_is_an_error():
     f = check.figures(optimise.equal_weight(ctx), rules, ctx.mu, ctx.sigma, ctx.months, 0.02)
     with pytest.raises(KeyError, match="no check: leverage"):
         check.check(f, rules)
+
+
+def test_no_breakeven_inflation_refuses_the_real_return_check_with_its_reason():
+    ctx = _context()
+    soft = _rules([_limit("real_return", False, Decimal("0.03"), None)])
+    f = check.figures(optimise.equal_weight(ctx), soft, ctx.mu, ctx.sigma, ctx.months, inflation=None)
+    verdict = check.check(f, soft)
+    assert not verdict.refused and verdict.flags == ["real_return"]
+    assert "no 10-year breakeven inflation was known" in verdict.results[0][3]
+    hard = _rules([_limit("real_return", True, Decimal("0.03"), None)])
+    assert check.check(check.figures(optimise.equal_weight(ctx), hard, ctx.mu, ctx.sigma, ctx.months, None), hard).refused
