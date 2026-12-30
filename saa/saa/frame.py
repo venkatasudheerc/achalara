@@ -68,7 +68,9 @@ def monthly(daily: pd.DataFrame, as_of: date) -> pd.DataFrame:
         if first > month_start:
             months.loc[first + pd.offsets.MonthEnd(0), symbol] = float("nan")
     month_end = pd.Timestamp(as_of) + pd.offsets.MonthEnd(0)
-    last_business_day = pd.offsets.BMonthEnd().rollforward(pd.Timestamp(as_of))
+    # The last weekday of as_of's own month: rolled back from the month's end, so a Saturday or
+    # Sunday as_of never looks ahead to the next month's end and drops a finished month.
+    last_business_day = pd.offsets.BMonthEnd().rollback(month_end)
     if pd.Timestamp(as_of) < last_business_day:
         months = months[months.index < month_end]
     return months

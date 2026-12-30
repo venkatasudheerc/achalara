@@ -68,6 +68,17 @@ def work_out(db: Session, run: Run, rules: Rules) -> Result:
     return result
 
 
+WORDS = 300  # the length of saa.run_portfolio's text columns (why_not, does, stress_note)
+
+
+def fit(text: Optional[str], length: int = WORDS) -> Optional[str]:
+    """Text for a column of ``length`` characters: shortened, ending in an ellipsis, so a long
+    solver message never fails the store on Postgres."""
+    if text is None or len(text) <= length:
+        return text
+    return text[: length - 1] + "…"
+
+
 def store(db: Session, result: Result) -> None:
     """Keep a run's results with it, once."""
     run_id = result.run.id
@@ -91,7 +102,7 @@ def store(db: Session, result: Result) -> None:
                 kind=p.kind,
                 group=p.group,
                 does=p.does[:300],
-                why_not=p.why_not,
+                why_not=fit(p.why_not),
                 expected_return=None if f is None else f.expected_return,
                 expected_volatility=None if f is None else f.expected_volatility,
                 tracking_error=None if f is None else f.tracking_error,
