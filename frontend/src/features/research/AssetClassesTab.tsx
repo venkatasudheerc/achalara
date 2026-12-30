@@ -43,18 +43,15 @@ function dayMonth(day: string, year = false): string {
   return new Date(`${day}T00:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', ...(year ? { year: 'numeric' } : {}) })
 }
 
-/** What the figures are measured over, and for a short window how large a figure luck alone can give. */
-function measuredOver(data: RsAssetClasses): string {
-  const band = data.chance_band.toFixed(2)
-  const chance = (span: string) => `Over ${span}, a figure between −${band} and +${band} could be chance alone; figures beyond it show a clear link.`
-  if (data.frequency !== 'daily') {
-    const over = `Correlations of monthly total returns over ${data.months} months, ${monthYear(data.first_month)} to ${monthYear(data.last_month)}.`
-    // Since 2010 the band is narrow (±0.14) and says little; over 3 years it is wide enough to matter.
-    return data.period === '3y' ? `${over} ${chance(`${data.months} months`)}` : over
-  }
-  return `Correlations of daily total returns over ${data.observations} trading days, ${dayMonth(data.start)} to ${dayMonth(data.end, true)}. `
-    + chance(`${data.observations} trading days`)
+/** What the figures are based on, in a few words: the kind of returns and the dates. */
+function basedOn(data: RsAssetClasses): string {
+  return data.frequency === 'daily'
+    ? `Based on daily returns, ${dayMonth(data.start)} to ${dayMonth(data.end, true)}.`
+    : `Based on monthly returns, ${monthYear(data.first_month)} to ${monthYear(data.last_month)}.`
 }
+
+/** "How to read this" on this tab: one plain sentence. The answer's own notes stay in the API. */
+const READING = ["Correlations change over time, and small differences between figures don't mean much, especially over short periods."]
 
 /** The answer in one line, from the stocks' own average; the cross-class figures go beneath it. */
 function headline(data: RsAssetClasses): string {
@@ -148,7 +145,7 @@ function CorrelationGrid({ data }: { data: RsAssetClasses }) {
         {band != null && (
           <span className="inline-flex items-center gap-[6px]">
             <span className="h-[14px] w-[14px] rounded-[3px]" style={{ background: `color-mix(in oklab, ${c.plus} 10%, ${c.zero})` }} />
-            Faded: between −{band.toFixed(2)} and +{band.toFixed(2)}, could be chance
+            Faded: too weak to tell from chance over this period
           </span>
         )}
       </div>
@@ -170,9 +167,9 @@ export function AssetClassesTab() {
         : (
           <div className={`flex flex-col gap-[24px] ${q.isFetching ? 'opacity-70 transition-opacity' : ''}`}>
             <Section title={headline(data)}
-              sub={`${against(data)}${measuredOver(data)} Each class is held through one fund.`}>
+              sub={`${against(data)}${basedOn(data)}`}>
               <CorrelationGrid data={data} />
-              <HowToRead notes={data.notes} />
+              <HowToRead notes={READING} />
             </Section>
             <Section title="Each class on its own"
               sub={daily

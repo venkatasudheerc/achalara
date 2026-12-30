@@ -140,11 +140,6 @@ const ASSETS: RsAssetClasses = {
   notes: ['Invented note.'],
 }
 
-/** The same classes over the last 36 months: invented figures. */
-const ASSETS_3Y: RsAssetClasses = {
-  ...ASSETS, period: '3y', observations: 36, start: '2023-12-01', chance_band: 0.33, first_month: '2023-12', months: 36,
-}
-
 /** The same classes over one month of daily returns: invented figures. */
 const ASSETS_MONTH: RsAssetClasses = {
   ...ASSETS, period: '1m', frequency: 'daily', observations: 21, start: '2026-11-25', end: '2026-12-24',
@@ -158,21 +153,20 @@ test('Markets shows how the asset classes moved together, the answer first', asy
   signedIn(api)
   marketsUnavailable(api)
   api.on('GET /api/v1/research/asset-classes', (route) =>
-    ({ '1m': ASSETS_MONTH, '3y': ASSETS_3Y } as Record<string, RsAssetClasses>)[new URL(route.request().url()).searchParams.get('period') ?? ''] ?? ASSETS)
+    new URL(route.request().url()).searchParams.get('period') === '1m' ? ASSETS_MONTH : ASSETS)
   await page.goto('/home/research')
   await page.getByRole('tab', { name: 'Asset classes' }).click()
   await expect(page.getByRole('heading', { name: 'Stocks moved closely together (0.80 on average)' })).toBeVisible()
-  await expect(page.getByText(/^With US large cap: long-term Treasuries −0\.10\./)).toBeVisible()
+  await expect(page.getByText('With US large cap: long-term Treasuries −0.10. Based on monthly returns, Jul 2010 to Nov 2026.', { exact: true })).toBeVisible()
   await expect(page.getByLabel('International developed and US large cap: 0.80')).toBeVisible()
   await expect(page.getByRole('cell', { name: 'Long-term Treasuries', exact: true })).toBeVisible()
 
-  // Over 3 years the line says how large a figure chance alone could give.
-  await page.getByRole('button', { name: '3 years' }).click()
-  await expect(page.getByText(/Over 36 months, a figure between −0\.33 and \+0\.33 could be chance alone/)).toBeVisible()
-
   // A short window reads daily returns and says how large a figure chance alone can give.
   await page.getByRole('button', { name: '1 month' }).click()
-  await expect(page.getByText(/With US large cap: long-term Treasuries −0\.60\. Correlations of daily total returns over 21 trading days, 25 Nov to 24 Dec 2026\. Over 21 trading days, a figure between −0\.43 and \+0\.43 could be chance alone; figures beyond it show a clear link\./)).toBeVisible()
+  await expect(page.getByText('With US large cap: long-term Treasuries −0.60. Based on daily returns, 25 Nov to 24 Dec 2026.', { exact: true })).toBeVisible()
+  await expect(page.getByText('Faded: too weak to tell from chance over this period')).toBeVisible()
+  await page.getByText('How to read this').click()
+  await expect(page.getByText("Correlations change over time, and small differences between figures don't mean much, especially over short periods.")).toBeVisible()
   await expect(page.getByLabel('Long-term Treasuries and International developed: −0.40, could be chance')).toBeVisible()
   await expect(page.getByLabel('Long-term Treasuries and US large cap: −0.60', { exact: true })).toBeVisible()
   await expect(page.getByRole('columnheader', { name: 'Return', exact: true })).toBeVisible()
