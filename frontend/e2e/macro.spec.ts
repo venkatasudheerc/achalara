@@ -140,6 +140,11 @@ const ASSETS: RsAssetClasses = {
   notes: ['Invented note.'],
 }
 
+/** The same classes over the last 36 months: invented figures. */
+const ASSETS_3Y: RsAssetClasses = {
+  ...ASSETS, period: '3y', observations: 36, start: '2023-12-01', chance_band: 0.33, first_month: '2023-12', months: 36,
+}
+
 /** The same classes over one month of daily returns: invented figures. */
 const ASSETS_MONTH: RsAssetClasses = {
   ...ASSETS, period: '1m', frequency: 'daily', observations: 21, start: '2026-11-25', end: '2026-12-24',
@@ -153,13 +158,17 @@ test('Markets shows how the asset classes moved together, the answer first', asy
   signedIn(api)
   marketsUnavailable(api)
   api.on('GET /api/v1/research/asset-classes', (route) =>
-    new URL(route.request().url()).searchParams.get('period') === '1m' ? ASSETS_MONTH : ASSETS)
+    ({ '1m': ASSETS_MONTH, '3y': ASSETS_3Y } as Record<string, RsAssetClasses>)[new URL(route.request().url()).searchParams.get('period') ?? ''] ?? ASSETS)
   await page.goto('/home/research')
   await page.getByRole('tab', { name: 'Asset classes' }).click()
   await expect(page.getByRole('heading', { name: 'Stocks moved closely together (0.80 on average)' })).toBeVisible()
   await expect(page.getByText(/^With US large cap: long-term Treasuries −0\.10\./)).toBeVisible()
   await expect(page.getByLabel('International developed and US large cap: 0.80')).toBeVisible()
   await expect(page.getByRole('cell', { name: 'Long-term Treasuries', exact: true })).toBeVisible()
+
+  // Over 3 years the line says how large a figure chance alone could give.
+  await page.getByRole('button', { name: '3 years' }).click()
+  await expect(page.getByText(/Over 36 months, a figure between −0\.33 and \+0\.33 could be chance alone/)).toBeVisible()
 
   // A short window reads daily returns and says how large a figure chance alone can give.
   await page.getByRole('button', { name: '1 month' }).click()

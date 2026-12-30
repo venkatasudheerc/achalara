@@ -369,8 +369,9 @@ Each feature directory contains its page component(s). Implemented:
   with US large cap's against long-term Treasuries and gold beneath; a grid of the 19 classes' correlations (the paper's 18 and the Nasdaq-100),
   each pair once below the diagonal, grouped by family, blue for moved together and plum for opposite
   through a neutral middle, never gain or loss (`useSignalColours`); tickers only as row names on a
-  phone; Since 2010, 3 years (monthly returns), 6 months, 3 months or 1 month (daily returns: the line
-  under the headline then says how large a figure can arise by chance, `chance_band`, and fades the squares inside it); then each
+  phone; Since 2010, 3 years (monthly returns), 6 months, 3 months or 1 month (daily returns). From 3 years down, the line
+  under the headline says how large a figure can arise by chance (`chance_band`); in the daily windows
+  the squares inside it are faded; then each
   class's yearly return, or its return over a short window, and volatility)
   and Stock/ETF look-up (`LookupTab`: matches drop down as you type, a ticker column and a name
   column, stocks and funds grouped, typed letters highlighted; typing changes only the list; the page changes on a decision: Enter, a click, or a name chosen

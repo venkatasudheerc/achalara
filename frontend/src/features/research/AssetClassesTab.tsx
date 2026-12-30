@@ -45,12 +45,15 @@ function dayMonth(day: string, year = false): string {
 
 /** What the figures are measured over, and for a short window how large a figure luck alone can give. */
 function measuredOver(data: RsAssetClasses): string {
-  if (data.frequency !== 'daily') {
-    return `Correlations of monthly total returns over ${data.months} months, ${monthYear(data.first_month)} to ${monthYear(data.last_month)}.`
-  }
   const band = data.chance_band.toFixed(2)
+  const chance = (span: string) => `Over ${span}, a figure between −${band} and +${band} could be chance alone; figures beyond it show a clear link.`
+  if (data.frequency !== 'daily') {
+    const over = `Correlations of monthly total returns over ${data.months} months, ${monthYear(data.first_month)} to ${monthYear(data.last_month)}.`
+    // Since 2010 the band is narrow (±0.14) and says little; over 3 years it is wide enough to matter.
+    return data.period === '3y' ? `${over} ${chance(`${data.months} months`)}` : over
+  }
   return `Correlations of daily total returns over ${data.observations} trading days, ${dayMonth(data.start)} to ${dayMonth(data.end, true)}. `
-    + `Over ${data.observations} trading days, a figure between −${band} and +${band} could be chance alone; figures beyond it show a clear link.`
+    + chance(`${data.observations} trading days`)
 }
 
 /** The answer in one line, from the stocks' own average; the cross-class figures go beneath it. */
