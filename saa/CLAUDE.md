@@ -50,6 +50,8 @@ chatbot off, 2026-12-28). The engine publishes its macro scores for Achalara's M
   returns over the months every fund has (from July 2010 with the paper's policy, PICB's first full
   month); a year is 12 months; portfolios rebalanced monthly; cash is the cash class's fund. Every
   report carries its definitions. A calculation reads only a run's frozen rows (`frame.load`).
+- **The engine's day is New York's** (`clock.today`): its container runs on UTC, so an evening run at
+  00:45 UTC would otherwise be filed under the next day. Every default day comes from there.
 - **A run knows what was published by its `known_by` day** (today when frozen, unless a run for
   an earlier day names that day) and uses prices to its `as_of` day, the last close every fund has.
 - **Expected returns: a class gets only the methods that have inputs** (`returns.py`): historical

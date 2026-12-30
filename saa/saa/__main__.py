@@ -262,11 +262,11 @@ def _macro(args) -> int:
 def _publish_macro(args) -> int:
     import time
 
-    from saa import publish
+    from saa import clock, publish
 
     started = time.monotonic()
-    days = publish.month_ends(args.since, date.today()) if args.since else []
-    days.append(args.day or date.today())
+    days = publish.month_ends(args.since, clock.today()) if args.since else []
+    days.append(args.day or clock.today())
     with db.session() as session:
         for day in days:
             row = publish.publish(session, day)

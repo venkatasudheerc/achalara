@@ -18,7 +18,7 @@ import pandas as pd
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from saa import macro_scores
+from saa import clock, macro_scores
 from saa.models import MacroPublished
 
 # The series the rules read, and how far back they look (the credit spread's 10-year
@@ -50,7 +50,7 @@ class Known:
 
 def publish(db: Session, day: Optional[date] = None) -> MacroPublished:
     """Score the macro data as known on ``day`` (today by default) and keep it."""
-    day = day or date.today()
+    day = day or clock.today()
     scores = macro_scores.score_series(Known(db, day), day)
     row = db.get(MacroPublished, day) or MacroPublished(day=day)
     row.scores = json.dumps(scores.as_dict(), sort_keys=True)
