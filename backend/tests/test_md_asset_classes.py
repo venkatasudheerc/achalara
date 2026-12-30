@@ -137,3 +137,51 @@ def test_the_route_answers_in_the_documented_shape(client, db):
     assert body["period"] == "all" and body["basis"] == "total"
     assert [f["label"] for f in body["families"]] == ["Stocks", "Bonds"]
     assert len(body["matrix"]) == 2 and body["matrix"][0][0] == pytest.approx(1.0)
+
+
+def _weekdays(first, last):
+    days, day = [], first
+    while day <= last:
+        if day.weekday() < 5:
+            days.append(day)
+        day += timedelta(days=1)
+    return days
+
+
+def test_a_short_window_reads_daily_returns_on_the_days_every_fund_has(db):
+    days = _weekdays(date(2026, 6, 1), date(2026, 12, 11))
+    moves = _wave(len(days) - 1, size=0.01)
+    _fund(db, "SPY", _closes(days, moves))
+    _fund(db, "TLT", _closes(days, [-r for r in moves]))
+    # A day one fund lacks is a day no return is read on, for every fund.
+    gld_days = [d for d in days if d != date(2026, 11, 20)]
+    _fund(db, "GLD", [c for c in _closes(days, [r * 2 for r in moves]) if c[0] in gld_days])
+    out = asset_classes.correlations(db, period="3m", today=TODAY)
+    assert out["frequency"] == "daily" and out["months"] == 3
+    assert out["end"] == "2026-12-11" and out["start"] == "2026-09-14"
+    expected = len([d for d in gld_days if date(2026, 9, 11) < d <= date(2026, 12, 11)])
+    assert out["observations"] == expected
+    assert out["chance_band"] == asset_classes.chance_band(expected)
+    index = {c["symbol"]: k for k, c in enumerate(out["classes"])}
+    assert out["matrix"][index["SPY"]][index["TLT"]] == pytest.approx(-1.0, abs=1e-3)
+    spy = out["classes"][index["SPY"]]
+    assert spy["annual_return"] is None and spy["period_return"] != 0
+    assert any("daily total returns" in n for n in out["notes"])
+
+
+def test_a_monthly_window_gives_a_yearly_return_and_its_chance_band(db):
+    days = _month_ends(2023, 1, 47)
+    _fund(db, "SPY", _closes(days, _wave(46)))
+    _fund(db, "TLT", _closes(days, [r / 2 for r in _wave(46)]))
+    out = asset_classes.correlations(db, period="3y", today=TODAY)
+    assert out["frequency"] == "monthly" and out["observations"] == 36
+    assert out["chance_band"] == pytest.approx(0.33, abs=0.01)
+    assert all(c["annual_return"] is not None for c in out["classes"])
+
+
+def test_fewer_than_fifteen_common_days_is_not_answered(db):
+    days = _weekdays(date(2026, 12, 1), date(2026, 12, 11))
+    _fund(db, "SPY", _closes(days, _wave(len(days) - 1, size=0.01)))
+    _fund(db, "TLT", _closes(days, _wave(len(days) - 1, size=0.02)))
+    with pytest.raises(asset_classes.perf.UnknownSubject):
+        asset_classes.correlations(db, period="1m", today=TODAY)

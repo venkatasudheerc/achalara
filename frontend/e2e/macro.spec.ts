@@ -127,26 +127,42 @@ test('a staff preview stays a preview when moving between the two Research pages
 })
 
 const ASSETS: RsAssetClasses = {
-  period: 'all', first_month: '2010-07', last_month: '2026-11', months: 197, basis: 'total',
+  period: 'all', frequency: 'monthly', observations: 197, start: '2010-07-01', end: '2026-11-30', chance_band: 0.14,
+  first_month: '2010-07', last_month: '2026-11', months: 197, basis: 'total',
   families: [{ family: 'stocks', label: 'Stocks' }, { family: 'bonds', label: 'Bonds' }],
   classes: [
-    { symbol: 'SPY', label: 'US large cap', family: 'stocks', annual_return: 0.1, volatility: 0.15, first_month: '1993-02' },
-    { symbol: 'EFA', label: 'International developed', family: 'stocks', annual_return: 0.05, volatility: 0.16, first_month: '2001-09' },
-    { symbol: 'TLT', label: 'Long-term Treasuries', family: 'bonds', annual_return: 0.03, volatility: 0.14, first_month: '2002-08' },
+    { symbol: 'SPY', label: 'US large cap', family: 'stocks', period_return: 1.2, annual_return: 0.1, volatility: 0.15, first_month: '1993-02' },
+    { symbol: 'EFA', label: 'International developed', family: 'stocks', period_return: 0.4, annual_return: 0.05, volatility: 0.16, first_month: '2001-09' },
+    { symbol: 'TLT', label: 'Long-term Treasuries', family: 'bonds', period_return: 0.2, annual_return: 0.03, volatility: 0.14, first_month: '2002-08' },
   ],
   matrix: [[1, 0.8, -0.1], [0.8, 1, 0], [-0.1, 0, 1]],
   between: [{ a: 'stocks', b: 'stocks', average: 0.8 }, { a: 'stocks', b: 'bonds', average: -0.05 }],
   notes: ['Invented note.'],
 }
 
+/** The same classes over one month of daily returns: invented figures. */
+const ASSETS_MONTH: RsAssetClasses = {
+  ...ASSETS, period: '1m', frequency: 'daily', observations: 21, start: '2026-11-25', end: '2026-12-24',
+  chance_band: 0.43, first_month: '2026-11', last_month: '2026-12', months: 1,
+  classes: ASSETS.classes.map((c) => ({ ...c, period_return: 0.02, annual_return: null })),
+  matrix: [[1, 0.9, -0.6], [0.9, 1, -0.4], [-0.6, -0.4, 1]],
+  between: [{ a: 'stocks', b: 'stocks', average: 0.9 }, { a: 'stocks', b: 'bonds', average: -0.5 }],
+}
+
 test('Markets shows how the asset classes moved together, the answer first', async ({ page, api }) => {
   signedIn(api)
   marketsUnavailable(api)
-  api.on('GET /api/v1/research/asset-classes', ASSETS)
+  api.on('GET /api/v1/research/asset-classes', (route) =>
+    new URL(route.request().url()).searchParams.get('period') === '1m' ? ASSETS_MONTH : ASSETS)
   await page.goto('/home/research')
   await page.getByRole('tab', { name: 'Asset classes' }).click()
   await expect(page.getByRole('heading', { name: 'Stocks moved closely together (0.80 on average)' })).toBeVisible()
   await expect(page.getByText(/^With US large cap: long-term Treasuries −0\.10\./)).toBeVisible()
   await expect(page.getByLabel('International developed and US large cap: 0.80')).toBeVisible()
   await expect(page.getByRole('cell', { name: 'Long-term Treasuries', exact: true })).toBeVisible()
+
+  // A short window reads daily returns and says how large a figure chance alone can give.
+  await page.getByRole('button', { name: '1 month' }).click()
+  await expect(page.getByText(/With US large cap: long-term Treasuries −0\.60\. Correlations of daily total returns over 21 trading days, 25 Nov to 24 Dec 2026\. Over 21 trading days, a correlation between −0\.43 and \+0\.43 can arise by chance\./)).toBeVisible()
+  await expect(page.getByRole('columnheader', { name: 'Return', exact: true })).toBeVisible()
 })

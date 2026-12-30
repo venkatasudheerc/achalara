@@ -1238,7 +1238,8 @@ TOOLS: Tuple[Tool, ...] = (
         "How 19 asset classes (US and international stocks, Treasuries, corporate and emerging-market "
         "bonds, real estate, gold, commodities, cash), each through one fund, have moved together: "
         "the correlations of their monthly total returns, with each class's yearly return and "
-        "volatility, over every month all have, or the last three years.",
+        "volatility, over every month all have, the last three years, or (from daily returns) the "
+        "last 6, 3 or 1 months.",
         _schema({"period": {"type": "string", "enum": list(asset_classes.PERIODS)}}),
         asset_classes.correlations,
     ),

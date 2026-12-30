@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useAssetClasses } from '@/hooks/useResearch'
 import type { RsAssetClasses } from '@/api/types'
+import type { AssetClassPeriod } from '@/api/endpoints/research'
 import { ErrorState } from '@/components/ErrorState'
 import { useSignalColours } from '@/features/macro/charts'
 import { Box, HowToRead, Loading, Pct, Section, Segmented, notFound, td, tdNum, th, thNum, unavailable } from './ui'
@@ -8,11 +9,15 @@ import { Box, HowToRead, Loading, Pct, Section, Segmented, notFound, td, tdNum, 
 /** How the 19 asset classes have moved together, from market data. Describes the past:
  *  which classes have moved as one and which apart, never what to hold. */
 
-type Period = 'all' | '3y'
+type Period = AssetClassPeriod
 
+/** The long windows read monthly returns; 6, 3 and 1 months read daily ones (the answer's `frequency`). */
 const PERIODS: { value: Period; label: string }[] = [
   { value: 'all', label: 'Since 2010' },
-  { value: '3y', label: 'Last 3 years' },
+  { value: '3y', label: '3 years' },
+  { value: '6m', label: '6 months' },
+  { value: '3m', label: '3 months' },
+  { value: '1m', label: '1 month' },
 ]
 
 function corr(value: number | null | undefined): string {
@@ -32,6 +37,20 @@ function together(value: number): string {
 
 function monthYear(month: string): string {
   return new Date(`${month}-01T00:00:00`).toLocaleDateString('en-US', { month: 'short', year: 'numeric' })
+}
+
+function dayMonth(day: string, year = false): string {
+  return new Date(`${day}T00:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', ...(year ? { year: 'numeric' } : {}) })
+}
+
+/** What the figures are measured over, and for a short window how large a figure luck alone can give. */
+function measuredOver(data: RsAssetClasses): string {
+  if (data.frequency !== 'daily') {
+    return `Correlations of monthly total returns over ${data.months} months, ${monthYear(data.first_month)} to ${monthYear(data.last_month)}.`
+  }
+  const band = data.chance_band.toFixed(2)
+  return `Correlations of daily total returns over ${data.observations} trading days, ${dayMonth(data.start)} to ${dayMonth(data.end, true)}. `
+    + `Over ${data.observations} trading days, a correlation between −${band} and +${band} can arise by chance.`
 }
 
 /** The answer in one line, from the stocks' own average; the cross-class figures go beneath it. */
@@ -127,25 +146,28 @@ export function AssetClassesTab() {
   const [period, setPeriod] = useState<Period>('all')
   const q = useAssetClasses(period)
   const data = q.data
+  const daily = data?.frequency === 'daily'
   return (
     <div className="flex flex-col gap-[24px]">
-      <Segmented label="Months" value={period} onChange={setPeriod} options={PERIODS} />
+      <Segmented label="Period" value={period} onChange={setPeriod} options={PERIODS} />
       {q.isLoading ? <Section title="Loading…"><Loading rows={10} /></Section>
-        : notFound(q.error) ? <Section title="Not enough history yet" sub="Fewer than 12 months that every class's fund has on file." />
+        : notFound(q.error) ? <Section title="Not enough history yet" sub={period.endsWith('m') ? "Too few days on which every class's fund has a close." : "Fewer than 12 months that every class's fund has on file."} />
         : q.isError || !data ? <ErrorState message={unavailable(q.error)} onRetry={() => q.refetch()} />
         : (
           <div className={`flex flex-col gap-[24px] ${q.isFetching ? 'opacity-70 transition-opacity' : ''}`}>
             <Section title={headline(data)}
-              sub={`${against(data)}Correlations of monthly total returns over ${data.months} months, ${monthYear(data.first_month)} to ${monthYear(data.last_month)}. Each class is held through one fund.`}>
+              sub={`${against(data)}${measuredOver(data)} Each class is held through one fund.`}>
               <CorrelationGrid data={data} />
               <HowToRead notes={data.notes} />
             </Section>
             <Section title="Each class on its own"
-              sub={`Yearly return and volatility over the same ${data.months} months, from monthly total returns.`}>
+              sub={daily
+                ? `Return over the same ${data.observations} trading days, and volatility as a yearly rate, from daily total returns.`
+                : `Yearly return and volatility over the same ${data.months} months, from monthly total returns.`}>
               <Box minWidth={640}>
                 <thead><tr className="border-b border-stone/20">
                   <th className={th}>Class</th><th className={th}>Fund</th>
-                  <th className={thNum}>Yearly return</th><th className={thNum}>Volatility</th><th className={thNum}>History from</th>
+                  <th className={thNum}>{daily ? 'Return' : 'Yearly return'}</th><th className={thNum}>Volatility</th><th className={thNum}>History from</th>
                 </tr></thead>
                 <tbody>
                   {data.families.map((f) => [
@@ -154,7 +176,7 @@ export function AssetClassesTab() {
                       <tr key={c.symbol} className="border-t border-stone/10">
                         <td className={td}>{c.label}</td>
                         <td className={`${td} font-mono text-[14px] text-stone`}>{c.symbol}</td>
-                        <td className={tdNum}><Pct value={c.annual_return} decimals={1} /></td>
+                        <td className={tdNum}><Pct value={daily ? c.period_return : c.annual_return} decimals={1} /></td>
                         <td className={tdNum}>{(c.volatility * 100).toFixed(1)}%</td>
                         <td className={`${tdNum} text-stone`}>{monthYear(c.first_month)}</td>
                       </tr>

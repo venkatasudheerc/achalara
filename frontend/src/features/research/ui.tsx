@@ -195,12 +195,12 @@ export function Segmented<T extends string>({ label, options, value, onChange }:
   return (
     <div className="flex flex-col gap-[6px]">
       <span className="text-[13px] text-stone">{label}</span>
-      <div role="group" aria-label={label} className="inline-flex gap-[2px] p-[3px] rounded-[10px] border border-stone/40 bg-paper">
+      <div role="group" aria-label={label} className="inline-flex max-w-full overflow-x-auto gap-[2px] p-[3px] rounded-[10px] border border-stone/40 bg-paper">
         {options.map((o) => {
           const on = o.value === value
           return (
             <button key={o.value} type="button" aria-pressed={on} onClick={() => onChange(o.value)}
-              className={`h-[38px] px-[14px] rounded-[7px] text-[14px] font-medium transition-colors ${
+              className={`h-[38px] shrink-0 whitespace-nowrap px-[14px] rounded-[7px] text-[14px] font-medium transition-colors ${
                 on ? 'bg-pine text-on-dark' : 'text-stone hover:text-summit-ink'
               }`}>
               {o.label}

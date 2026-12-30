@@ -77,8 +77,9 @@ def research_economy():
 
 
 @router.get("/asset-classes", response_model=RsAssetClassesResponse)
-def research_asset_classes(period: str = Query("all", description="all or 3y")):
-    """How 19 asset classes have moved together: correlations of monthly total returns."""
+def research_asset_classes(period: str = Query("all", description="all, 3y, 6m, 3m or 1m")):
+    """How 19 asset classes have moved together: correlations of monthly total returns, or of
+    daily ones over the last 6, 3 or 1 months."""
     return _answer(md_read.research, "asset_class_correlations", period=period)
 
 

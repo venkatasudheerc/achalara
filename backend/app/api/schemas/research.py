@@ -408,7 +408,8 @@ class RsAssetClass(BaseModel):
     symbol: str
     label: str
     family: str
-    annual_return: float
+    period_return: float
+    annual_return: Optional[float] = None
     volatility: float
     first_month: str
 
@@ -426,6 +427,11 @@ class RsFamilyPair(BaseModel):
 
 class RsAssetClassesResponse(BaseModel):
     period: str
+    frequency: str
+    observations: int
+    start: str
+    end: str
+    chance_band: float
     first_month: str
     last_month: str
     months: int

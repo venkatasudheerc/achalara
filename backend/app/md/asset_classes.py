@@ -17,6 +17,7 @@ from datetime import date
 from typing import Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
+from dateutil.relativedelta import relativedelta
 from sqlalchemy.orm import Session
 
 from app.md.models import PriceAdjBackfill, PriceAdjBackfillCheck, PriceAdjDaily
@@ -57,8 +58,12 @@ ASSET_CLASSES: Tuple[AssetClass, ...] = (
 
 FAMILIES = {"stocks": "Stocks", "bonds": "Bonds", "real_assets": "Real assets", "cash": "Cash"}
 
-PERIODS = ("all", "3y")
+PERIODS = ("all", "3y", "6m", "3m", "1m")
 RECENT_MONTHS = 36
+# A short window reads daily returns: a month gives about 21, where monthly returns would give one.
+SHORT_MONTHS = {"6m": 6, "3m": 3, "1m": 1}
+MIN_DAYS = 15
+TRADING_DAYS = 252
 ROLLING_MONTHS = 36
 STOCKS, TREASURIES = "SPY", "TLT"
 
@@ -66,11 +71,17 @@ NOTES = [
     "Monthly total returns (dividends and interest included), from each class's fund: the fund "
     "stands in for the class.",
     "Correlation runs from -1 (moved opposite) through 0 (unrelated) to +1 (moved together), "
-    "measured over the months shown.",
+    "measured over the period shown.",
     "Before Webull's five years, a fund's older closes come from Yahoo, used only where they agreed "
     "with Webull's and the fund company's figures.",
     "It describes how the classes have moved; correlations change, and it is not a forecast or advice.",
 ]
+
+SHORT_NOTE = (
+    "Over 6, 3 and 1 months the figures come from daily total returns, since monthly ones would be too "
+    "few. A short window shows a change sooner and is noisier: two unrelated funds can show a "
+    "correlation up to the stated size by chance."
+)
 
 
 def _closes(db: Session, security_id: str) -> List[Close]:
@@ -126,23 +137,66 @@ def _corr(a: Sequence[float], b: Sequence[float]) -> Optional[float]:
     return round(float(np.corrcoef(a, b)[0, 1]), 4)
 
 
-def correlations(db: Session, period: str = "all", today: Optional[date] = None) -> Dict:
-    """The classes' correlations over the months every class has (``all``), or the
-    last three years of them (``3y``), with each class's yearly return and volatility."""
-    if period not in PERIODS:
-        raise ValueError(f"period must be one of {', '.join(PERIODS)}")
-    today = today or date.today()
+def chance_band(observations: int) -> float:
+    """The size of correlation two unrelated series reach by chance one time in 20, over
+    this many returns (Fisher's approximation)."""
+    return round(float(np.tanh(1.96 / (observations - 3) ** 0.5)), 2)
+
+
+def _monthly_window(db: Session, period: str, today: date):
+    """Every class's monthly returns over the months all have (the last 36 for ``3y``)."""
     monthly = {c.symbol: _monthly(db, c.symbol, today) for c in ASSET_CLASSES}
     shown = [c for c in ASSET_CLASSES if monthly[c.symbol]]
-    missing = [c.symbol for c in ASSET_CLASSES if not monthly[c.symbol]]
     months = sorted(set.intersection(*(set(monthly[c.symbol]) for c in shown))) if shown else []
     if period == "3y":
         months = months[-RECENT_MONTHS:]
     if len(months) < 12:
         raise perf.UnknownSubject("Fewer than 12 months that every asset class's fund has on file")
+    first = {c.symbol: _month_label(min(monthly[c.symbol])) for c in shown}
     table = np.array([[monthly[c.symbol][m] for m in months] for c in shown])
+    start = date(months[0][0], months[0][1], 1)
+    end = date(months[-1][0], months[-1][1], 1) + relativedelta(months=1, days=-1)
+    return shown, first, table, start, end, len(months)
+
+
+def _daily_window(db: Session, period: str, today: date):
+    """Every class's daily returns over the last 6, 3 or 1 months, read on the days all have a close."""
+    closes = {}
+    for c in ASSET_CLASSES:
+        security_id = perf._security_id(db, c.symbol)
+        rows = [(d, v) for d, v in (_closes(db, security_id) if security_id else []) if d <= today]
+        if rows:
+            closes[c.symbol] = dict(rows)
+    shown = [c for c in ASSET_CLASSES if c.symbol in closes]
+    days = sorted(set.intersection(*(set(closes[c.symbol]) for c in shown))) if shown else []
+    if not days:
+        raise perf.UnknownSubject("No day on which every asset class's fund has a close")
+    end = days[-1]
+    since = end - relativedelta(months=SHORT_MONTHS[period])
+    base = [d for d in days if d <= since][-1:]  # the close the first return is measured from
+    window = base + [d for d in days if d > since]
+    if len(window) - 1 < MIN_DAYS:
+        raise perf.UnknownSubject(f"Fewer than {MIN_DAYS} days on which every asset class's fund has a close")
+    table = np.array(
+        [[closes[c.symbol][b] / closes[c.symbol][a] - 1 for a, b in zip(window, window[1:])] for c in shown]
+    )
+    first = {c.symbol: _month_label((min(closes[c.symbol]).year, min(closes[c.symbol]).month)) for c in shown}
+    return shown, first, table, window[1], end, SHORT_MONTHS[period]
+
+
+def correlations(db: Session, period: str = "all", today: Optional[date] = None) -> Dict:
+    """The classes' correlations over the months every class has (``all``), the last three
+    years of them (``3y``), or the daily returns of the last 6, 3 or 1 months, with each
+    class's return and volatility over the same period."""
+    if period not in PERIODS:
+        raise ValueError(f"period must be one of {', '.join(PERIODS)}")
+    today = today or date.today()
+    daily = period in SHORT_MONTHS
+    shown, first, table, start, end, months = (_daily_window if daily else _monthly_window)(db, period, today)
+    missing = [c.symbol for c in ASSET_CLASSES if c not in shown]
     matrix = np.corrcoef(table)
-    years = len(months) / 12
+    observations = table.shape[1]
+    per_year = TRADING_DAYS if daily else 12
     classes = []
     for c, row in zip(shown, table):
         growth = float(np.prod(1 + row))
@@ -151,9 +205,11 @@ def correlations(db: Session, period: str = "all", today: Optional[date] = None)
                 "symbol": c.symbol,
                 "label": c.label,
                 "family": c.family,
-                "annual_return": round(growth ** (1 / years) - 1, 6),
-                "volatility": round(float(np.std(row, ddof=1)) * 12 ** 0.5, 6),
-                "first_month": _month_label(min(monthly[c.symbol])),
+                "period_return": round(growth - 1, 6),
+                # A yearly rate from a few months says little, so a short window gives none.
+                "annual_return": None if daily else round(growth ** (12 / observations) - 1, 6),
+                "volatility": round(float(np.std(row, ddof=1)) * per_year ** 0.5, 6),
+                "first_month": first[c.symbol],
             }
         )
     index = {c.symbol: k for k, c in enumerate(shown)}
@@ -169,13 +225,20 @@ def correlations(db: Session, period: str = "all", today: Optional[date] = None)
             if values:
                 pairs.append({"a": fa, "b": fb, "average": round(float(np.mean(values)), 4)})
     notes = list(NOTES)
+    if daily:
+        notes.insert(2, SHORT_NOTE)
     if missing:
         notes.append(f"Not on file, so left out: {', '.join(missing)}.")
     return {
         "period": period,
-        "first_month": _month_label(months[0]),
-        "last_month": _month_label(months[-1]),
-        "months": len(months),
+        "frequency": "daily" if daily else "monthly",
+        "observations": observations,
+        "start": start.isoformat(),
+        "end": end.isoformat(),
+        "chance_band": chance_band(observations),
+        "first_month": _month_label((start.year, start.month)),
+        "last_month": _month_label((end.year, end.month)),
+        "months": months,
         "basis": "total",
         "families": [{"family": f, "label": FAMILIES[f]} for f in families],
         "classes": classes,

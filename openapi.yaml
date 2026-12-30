@@ -2038,7 +2038,8 @@ paths:
       tags:
       - research
       summary: Research Asset Classes
-      description: 'How 18 asset classes have moved together: correlations of monthly total returns.'
+      description: 'How 19 asset classes have moved together: correlations of monthly total returns,
+        or of daily ones over the last 6, 3 or 1 months.'
       operationId: research_asset_classes_api_v1_research_asset_classes_get
       parameters:
       - name: period
@@ -2046,10 +2047,10 @@ paths:
         required: false
         schema:
           type: string
-          description: all or 3y
+          description: all, 3y, 6m, 3m or 1m
           default: all
           title: Period
-        description: all or 3y
+        description: all, 3y, 6m, 3m or 1m
       - name: achalara_session
         in: cookie
         required: false
@@ -10576,8 +10577,12 @@ components:
         family:
           type: string
           title: Family
+        period_return:
+          type: number
+          title: Period Return
         annual_return:
           type: number
+          nullable: true
           title: Annual Return
         volatility:
           type: number
@@ -10590,6 +10595,7 @@ components:
       - symbol
       - label
       - family
+      - period_return
       - annual_return
       - volatility
       - first_month
@@ -10629,6 +10635,21 @@ components:
         period:
           type: string
           title: Period
+        frequency:
+          type: string
+          title: Frequency
+        observations:
+          type: integer
+          title: Observations
+        start:
+          type: string
+          title: Start
+        end:
+          type: string
+          title: End
+        chance_band:
+          type: number
+          title: Chance Band
         first_month:
           type: string
           title: First Month
@@ -10672,6 +10693,11 @@ components:
       type: object
       required:
       - period
+      - frequency
+      - observations
+      - start
+      - end
+      - chance_band
       - first_month
       - last_month
       - months
