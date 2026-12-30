@@ -12,6 +12,25 @@ and the macro agent (`macro_agent.py`, built but not used: the owner put the AI 
 chatbot off, 2026-12-28). The engine publishes its macro scores for Achalara's Macro view page
 (`publish.py`).
 
+## Decisions
+
+Why the engine is the way it is, in `../smriti/decisions/`. Read the ones that touch your change
+first; a change of any of them is a new decision, never an edit of an accepted one.
+
+| Decision | What it settles | Status |
+|---|---|---|
+| `2026-12-26-saa-is-its-own-project.md` | Its own project in `saa/`, no code shared with `backend/` | Accepted |
+| `2026-12-27-saa-is-for-the-owners-household-on-paper.md` | The owner's household, on paper money; no advice, no trades | Accepted |
+| `2026-12-27-saa-works-on-policies-not-people.md` | Keyed by a policy and its version, never a person; version 1 is the paper's | Accepted |
+| `2026-12-27-market-facts-in-md-engine-records-in-saa.md` | Market facts once in `md`; only the engine's own records in `saa` | Accepted |
+| `2026-12-27-saa-reads-every-index-member.md` | Reads every index member and tracked fund, never what a client holds | Accepted |
+| `2026-12-27-saa-prices-yahoo-history-webull-nightly.md` | Older fund prices from Yahoo once, Webull nightly, joined in a view | Accepted |
+| `2026-12-27-fund-company-returns-settle-older-closes.md` | The fund company's own returns settle which older closes are joined | Accepted |
+| `2026-12-27-saa-runs-on-demand-in-production.md` | Nothing runs all the time; a container per run | Accepted |
+| `2026-12-27-saa-build-stops-at-the-macro-agent.md` | The build stops at the macro agent; what follows is brainstormed first | Accepted |
+| `2026-12-28-the-macro-page-is-the-engines.md` | The engine scores the macro data; Achalara only displays it | Accepted |
+| `2026-12-27-saa-proposals-are-seen-by-the-admin.md` | Proposals seen by the admin only | Proposed: nothing builds on it |
+
 ## Boundaries
 
 - **No shared code with `backend/`,** in either direction. `../smriti/check.py` fails on an import
