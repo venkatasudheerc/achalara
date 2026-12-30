@@ -39,7 +39,8 @@ What is built, what comes next, and what is deliberately deferred. Detailed rule
 
 ## Next
 
-- **The household.** Households above clients, accounts of every kind (bank, card, loan,
+- **The household.** One client per person, with no record above them
+  (`smriti/decisions/2026-11-14-no-household-above-clients.md`); accounts of every kind (bank, card, loan,
   property) with balances entered by hand, then linked through Plaid; money in and out; more
   rules as each kind arrives (mortgage, car loan, retirement limits), and an AI-written summary of the checked facts (never raw data).
   Plan, shown as "coming soon" in the new app, follows. Tax has who files together and the year

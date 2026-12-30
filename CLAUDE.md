@@ -99,6 +99,26 @@ This hierarchy must be reflected consistently in both the backend API routes and
   login's name in a script, a migration and compose) is one setting with a default, never the same
   literal written in each.
 
+## Working with the owner
+
+How every session works, people and Claude alike:
+
+- **Do the analysis before asking.** Before putting a choice to Sai, test the realistic options
+  where possible (fetch the file, run the query, try the call), then give one table of pros, cons
+  and a recommendation, and only then ask.
+- **State risks plainly, the silent ones first.** Say what breaks, how badly and how quietly; say
+  so when a step is low risk. A rule that quietly drops real rows is worse than a loud crash.
+- **Thin, provisional code until a real payload is seen.** Test the structure first and exact
+  field paths once real data has been read. Pin every new dependency.
+- **Look at every screen before reporting it.** Screenshots at 390 and 1440 wide, light and dark,
+  read as the family member who will use the page would read it.
+- **Check what is staged before every commit** (`git diff --cached --stat`): every file must belong
+  to the branch's one concern.
+- **Finish, rebase, then open the pull request.** Complete the work, bring the branch up to the
+  latest `main`, run the suites on it, then ask before pushing.
+- **A review finding that conflicts with a decision is raised, not applied**
+  (`smriti/decisions/2026-12-30-review-findings-are-checked-against-decisions.md`).
+
 ## Git and pull requests
 
 - **`mine` is the GitHub remote on Sai's computer. In a fresh clone or a cloud session the same
