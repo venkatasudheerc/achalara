@@ -162,3 +162,12 @@ def test_no_breakeven_inflation_refuses_the_real_return_check_with_its_reason():
     assert "no 10-year breakeven inflation was known" in verdict.results[0][3]
     hard = _rules([_limit("real_return", True, Decimal("0.03"), None)])
     assert check.check(check.figures(optimise.equal_weight(ctx), hard, ctx.mu, ctx.sigma, ctx.months, None), hard).refused
+
+
+def test_a_long_reason_is_shortened_to_fit_its_column():
+    from saa import pipeline
+
+    long = "the solver said " + "x" * 400
+    short = pipeline.fit(long)
+    assert len(short) == pipeline.WORDS and short.endswith("…") and short.startswith("the solver said")
+    assert pipeline.fit("no data") == "no data" and pipeline.fit(None) is None
