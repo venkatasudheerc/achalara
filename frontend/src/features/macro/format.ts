@@ -20,7 +20,7 @@ const SHORT: Record<string, string> = {
   jobless_claims: 'Jobless claims', industrial_production: 'Industrial production',
   core_pce: 'Core PCE', cpi: 'CPI', breakeven_10y: '10-yr breakeven',
   real_policy_rate: 'Real policy rate', funds_change: 'Fed funds, 6-mo change', curve_10y_3m: '10-yr less 3-mo',
-  financial_conditions: 'Chicago Fed NFCI', financial_stress: 'St. Louis Fed stress', credit_spread: 'Baa spread vs median',
+  financial_conditions: 'Chicago Fed vs its norm', financial_stress: 'St. Louis Fed stress', credit_spread: 'Baa spread vs median',
 }
 
 export function shortName(i: Pick<RsEconomyIndicator, 'indicator' | 'describes'>): string {
@@ -37,6 +37,7 @@ export const UNIT_WORDS: Record<string, string> = {
   pp: 'Percentage points',
   k: 'Thousands of jobs a month',
   index: 'Index, 0 is the long-run average',
+  spread: 'Spreads from its 10-year median (interquartile range / 1.349)',
 }
 
 export function figure(value: number | null | undefined, unit: string): string {

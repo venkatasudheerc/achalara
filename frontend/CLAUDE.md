@@ -346,7 +346,8 @@ Each feature directory contains its page component(s). Implemented:
   a menu of its two pages, Markets and Macro view (`RESEARCH` in `HomeShell`). It reads `useEconomy` (`/research/economy`): the portfolio
   engine's macro scores as it publishes them each weekday; the page works none out. In the manner of
   a bank's macro chart pack: one sentence first, from the engine's words, the areas furthest from 0
-  first (`openingSentence`); one **Macro scorecard** card, a row per area (score, the engine's own
+  first (`openingSentence`); one **Macro scorecard** card, which says the version of the engine's rules
+  in use and what it changed (`rulesInUse`), a row per area (score, the engine's own
   word, a track on one −1 to +1 axis shared by all four rows so their positions compare, its pole
   words, and "Unchanged since <month>" or, when it moved on the latest day, "Down from +0.40 in
   <month>", `scoreChange`; a neutral dot, never gain or loss), the NBER line at its foot; one dense table (latest, a month

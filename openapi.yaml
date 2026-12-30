@@ -10789,6 +10789,19 @@ components:
           type: boolean
           title: In Recession
           nullable: true
+        rules_version:
+          type: integer
+          title: Rules Version
+          nullable: true
+        rules_since:
+          type: string
+          format: date
+          title: Rules Since
+          nullable: true
+        rules_change:
+          type: string
+          title: Rules Change
+          nullable: true
         history:
           items:
             $ref: '#/components/schemas/RsEconomyDay'
@@ -10808,6 +10821,9 @@ components:
       - areas
       - recession_month
       - in_recession
+      - rules_version
+      - rules_since
+      - rules_change
       - history
       - notes
       title: RsEconomyResponse

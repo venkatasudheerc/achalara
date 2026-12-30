@@ -68,6 +68,14 @@ function Track({ value }: { value: number | null | undefined }) {
   )
 }
 
+/** Which version of the engine's rules the scores follow, and what that version changed. */
+function rulesInUse(data: RsEconomy): string {
+  const version = data.rules_version ?? 1
+  const since = data.rules_since ? `, in use since ${formatDate(data.rules_since)}` : ''
+  const change = data.rules_change && version > 1 ? `: ${data.rules_change}` : ''
+  return `Scores from −1 to +1 under the engine's rules, version ${version}${since}${change}. Every month shown is scored under it.`
+}
+
 const capital = (w: string | null | undefined) => (w ? w.charAt(0).toUpperCase() + w.slice(1) : 'Not scored')
 
 /** The four areas in one card, every track on the same −1 to +1 axis so their positions compare. */
@@ -77,7 +85,7 @@ function Scorecard({ data }: { data: RsEconomy }) {
   const grid = 'md:grid md:grid-cols-[190px_72px_104px_minmax(0,1fr)_132px] md:items-center md:gap-x-[16px]'
   const track = 'grid grid-cols-[64px_minmax(0,1fr)_64px] items-center gap-x-[10px]'
   return (
-    <Card title="Macro scorecard" sub="Scores from −1 to +1 under the engine's rules." foot={recession}>
+    <Card title="Macro scorecard" sub={rulesInUse(data)} foot={recession}>
       <ul className="flex flex-col">
         {AREA_ORDER.map((name) => {
           const area = data.areas.find((a) => a.area === name)

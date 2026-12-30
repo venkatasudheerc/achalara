@@ -291,6 +291,15 @@ sudo docker compose run --rm saa publish-macro --since 2016-01-01
 
 Until the engine has published, the page says so and the rest of Research is unchanged.
 
+**After a new version of the engine's macro rules** (a decision in `smriti/decisions/`), migrate the
+engine and score the past again under it, once; the older version's scores stay on file, and the
+page shows the new version, with its number, from the moment its first day is published:
+
+```sh
+sudo docker compose run --rm saa migrate
+sudo docker compose run --rm saa publish-macro --since 2016-01-01
+```
+
 After a restore, run `create-saa-login.sh` again: `restore.sh` restores without owners, which
 hands the engine's tables to the owner login, and the script gives them back. The backend never
 runs the engine's migrations, and Achalara works whether or not the engine is set up.

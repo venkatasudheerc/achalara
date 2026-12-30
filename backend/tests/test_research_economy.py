@@ -79,3 +79,17 @@ def test_too_short_a_history_gives_no_percentile(client, monkeypatch):
     payrolls = client.get("/api/v1/research/economy").json()["areas"][0]["indicators"][0]
     assert payrolls["percentile"] is None and payrolls["month_ago"] is None and payrolls["year_ago"] is None
     assert payrolls["signal_since"] == "2026-12-28"
+
+
+def test_the_page_says_which_version_of_the_rules_it_shows(client, monkeypatch):
+    v2 = json.loads(_scores(0.2))
+    v2["rules"] = {"version": 2, "since": "2026-12-30", "change": "an invented change of rule"}
+    rows = [SimpleNamespace(day=date(2026, 12, 28), scores=json.dumps(v2), published_at=datetime(2026, 12, 30, tzinfo=timezone.utc))]
+    monkeypatch.setattr(engine_macro, "_rows", lambda: rows)
+    body = client.get("/api/v1/research/economy").json()
+    assert (body["rules_version"], body["rules_since"], body["rules_change"]) == (2, "2026-12-30", "an invented change of rule")
+    # Scores published before versions were kept are version 1.
+    monkeypatch.setattr(engine_macro, "_rows", lambda: [SimpleNamespace(day=date(2026, 12, 28), scores=_scores(0.2),
+                                                                         published_at=datetime(2026, 12, 29, tzinfo=timezone.utc))])
+    body = client.get("/api/v1/research/economy").json()
+    assert body["rules_version"] == 1 and body["rules_since"] is None

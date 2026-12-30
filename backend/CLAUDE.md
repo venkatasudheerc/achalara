@@ -1263,7 +1263,9 @@ must never change anything. Two independent layers hold this; keep both.
   `services/engine_macro.py`): the portfolio engine scores the macro data with its own rules and publishes
   them to the view `saa.macro_page`; this reads it in a read-only transaction and answers
   `published: false` when the view is missing (the engine not set up), empty or unreadable, so Achalara
-  works without the engine. Never copy the engine's rules into the backend. For the table it reads back
+  works without the engine. Never copy the engine's rules into the backend. The answer says which version
+  of the engine's rules the scores follow (`rules_version`, `rules_since`, `rules_change`, from the
+  latest day's `rules`; a day published before versions were kept is version 1), and the page says it. For the table it reads back
   through what was published, never rescoring: each indicator's figure a month (28 days) and a year
   before the latest day, its percentile among the last ten years' published figures (from 24 of them),
   and since when its signal and each area's score have been unchanged, with each area's count of

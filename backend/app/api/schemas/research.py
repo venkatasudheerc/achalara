@@ -400,6 +400,9 @@ class RsEconomyResponse(BaseModel):
     areas: List[RsEconomyArea]
     recession_month: Optional[date] = None
     in_recession: Optional[bool] = None
+    rules_version: Optional[int] = None
+    rules_since: Optional[date] = None
+    rules_change: Optional[str] = None
     history: List[RsEconomyDay]
     notes: List[str]
 

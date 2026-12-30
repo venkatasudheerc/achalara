@@ -119,5 +119,10 @@ def published() -> Optional[Dict[str, Any]]:
         ],
         "recession_month": recession.get("month"),
         "in_recession": recession.get("in_recession"),
+        # The version of the engine's rules these scores follow; rows published before versions
+        # were kept carry none and are version 1.
+        "rules_version": (latest.get("rules") or {}).get("version", 1),
+        "rules_since": (latest.get("rules") or {}).get("since"),
+        "rules_change": (latest.get("rules") or {}).get("change"),
         "history": history,
     }

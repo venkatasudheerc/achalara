@@ -51,6 +51,9 @@ const PUBLISHED: RsEconomy = {
   ],
   recession_month: '2026-11-01',
   in_recession: false,
+  rules_version: 2,
+  rules_since: '2026-12-30',
+  rules_change: 'an invented change of rule',
   history: [
     { day: '2026-10-31', growth: 0.5, inflation: 0, policy: 0, conditions: -0.5 },
     { day: '2026-11-30', growth: 0, inflation: 1, policy: 0, conditions: -1 },
@@ -84,6 +87,7 @@ test('Macro view opens from the Research menu, the summary first and every figur
   await expect(page.getByText('Inflation is hot, financial conditions are loose, growth is mixed and monetary policy is neutral.')).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Macro scorecard' })).toBeVisible()
   await expect(page.getByText('NBER: no recession on record as of Nov 2026.')).toBeVisible()
+  await expect(page.getByText(/under the engine's rules, version 2, in use since .*2026: an invented change of rule\. Every month shown is scored under it\./)).toBeVisible()
   const inflation = page.getByRole('link', { name: 'Inflation: +1.00, Hot' })
   await expect(inflation).toContainText('Unchanged since Nov 2026')
 
@@ -115,7 +119,7 @@ test('staff open Macro view from its own menu item', async ({ page, api }) => {
 
 test('with nothing published Macro view says so', async ({ page, api }) => {
   signedIn(api)
-  api.on('GET /api/v1/research/economy', { published: false, day: null, published_at: null, known_by: null, areas: [], recession_month: null, in_recession: null, history: [], notes: ['Invented note.'] })
+  api.on('GET /api/v1/research/economy', { published: false, day: null, published_at: null, known_by: null, areas: [], recession_month: null, in_recession: null, rules_version: null, rules_since: null, rules_change: null, history: [], notes: ['Invented note.'] })
   await page.goto('/home/research/macro')
   await expect(page.getByRole('heading', { name: 'Not published yet' })).toBeVisible()
 })
