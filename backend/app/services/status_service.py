@@ -170,9 +170,10 @@ class StatusService:
         )
         if behind > ENGINE_STALE_AFTER_MARKET_DAYS:
             attention.append(
+                # No day count: the line, and so the alert, stays the same while it lasts.
                 f"The portfolio engine last published its macro scores for {day.isoformat()}, "
-                f"{behind} market days ago: the Macro view is showing old figures. "
-                "See the engine's log, then run publish-macro."
+                f"more than {ENGINE_STALE_AFTER_MARKET_DAYS} market days ago: the Macro view is "
+                "showing old figures. See the engine's log, then run publish-macro."
             )
 
     def _database(self, attention: List[str]) -> Dict:
@@ -255,6 +256,15 @@ class StatusService:
                     stale = None
                 if stale:
                     attention.append(stale)
+            if job.id == "md_macro_series":
+                # Read from each series' own last read, never the run: a run is recorded
+                # even when every series in it failed.
+                try:
+                    old_series = md_read.stale_macro_series(self.db)
+                except md_read.MdUnavailable:
+                    old_series = None
+                if old_series:
+                    attention.append(old_series)
             next_run = job.trigger().get_next_fire_time(None, now)
             rows.append(
                 {
