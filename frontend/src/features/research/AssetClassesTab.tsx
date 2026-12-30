@@ -5,7 +5,7 @@ import { ErrorState } from '@/components/ErrorState'
 import { useSignalColours } from '@/features/macro/charts'
 import { Box, HowToRead, Loading, Pct, Section, Segmented, notFound, td, tdNum, th, thNum, unavailable } from './ui'
 
-/** How the 18 asset classes have moved together, from market data. Describes the past:
+/** How the 19 asset classes have moved together, from market data. Describes the past:
  *  which classes have moved as one and which apart, never what to hold. */
 
 type Period = 'all' | '3y'

@@ -1235,7 +1235,7 @@ TOOLS: Tuple[Tool, ...] = (
     ),
     Tool(
         "asset_class_correlations",
-        "How 18 asset classes (US and international stocks, Treasuries, corporate and emerging-market "
+        "How 19 asset classes (US and international stocks, Treasuries, corporate and emerging-market "
         "bonds, real estate, gold, commodities, cash), each through one fund, have moved together: "
         "the correlations of their monthly total returns, with each class's yearly return and "
         "volatility, over every month all have, or the last three years.",

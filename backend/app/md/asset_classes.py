@@ -2,8 +2,8 @@
 total returns, their correlations, and stocks against Treasuries over time.
 
 Research reads this, so it describes the past and works no portfolio out. The
-classes are the 18 of the paper's policy (Ang, Azimbayev and Kim, 2026), each
-held through one tracked fund; the list here is for display and stands apart
+classes are the 18 of the paper's policy (Ang, Azimbayev and Kim, 2026) and the
+Nasdaq-100, each held through one tracked fund; the list here is for display and stands apart
 from the portfolio engine (``saa/``), which keeps its own.
 
 Prices are Webull's adjusted closes and, for a fund whose checks passed
@@ -38,6 +38,7 @@ ASSET_CLASSES: Tuple[AssetClass, ...] = (
     AssetClass("IWM", "US small cap", "stocks"),
     AssetClass("IWD", "US value", "stocks"),
     AssetClass("IWF", "US growth", "stocks"),
+    AssetClass("QQQ", "Nasdaq-100", "stocks"),
     AssetClass("EFA", "International developed", "stocks"),
     AssetClass("EEM", "Emerging markets", "stocks"),
     AssetClass("SHY", "Short-term Treasuries", "bonds"),

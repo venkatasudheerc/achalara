@@ -366,7 +366,7 @@ Each feature directory contains its page component(s). Implemented:
   against a typical one, next month's record), Months by year (`MonthsTab`, a 12-month bar chart over
   the year × month grid `MonthGrid`), Calendar days (`CalendarHeatmap`), Top performers, Sectors,
   Asset classes (`AssetClassesTab`, `useAssetClasses`: one line first, the stocks' average correlation,
-  with US large cap's against long-term Treasuries and gold beneath; a grid of the 18 classes' correlations,
+  with US large cap's against long-term Treasuries and gold beneath; a grid of the 19 classes' correlations (the paper's 18 and the Nasdaq-100),
   each pair once below the diagonal, grouped by family, blue for moved together and plum for opposite
   through a neutral middle, never gain or loss (`useSignalColours`); tickers only as row names on a
   phone; Since 2010 or Last 3 years; then each class's yearly return and volatility)

@@ -1184,7 +1184,7 @@ separate from client data in `public` and `perf`. Plan, design, operation and li
   across many stocks. A group's figures use today's members and say so (`survivorship`).
 - **How the asset classes moved together** (`md/asset_classes.py`, `GET /api/v1/research/asset-classes?period=all|3y`
   and `GET /api/v1/research/stocks-and-treasuries`, both in `insights.TOOLS`): the 18 classes of the paper's
-  policy, each through one tracked fund (`ASSET_CLASSES`, a display list that stands apart from the engine's
+  policy and the Nasdaq-100 (QQQ), each through one tracked fund (`ASSET_CLASSES`, a display list that stands apart from the engine's
   own), as the correlations of their monthly total returns over every month all have (from July 2010,
   PICB's first full month) or the last 36, with each class's yearly return and volatility and the
   average within and across families; and SPY against TLT over each rolling 36 months. Prices are
