@@ -163,6 +163,8 @@ test('Markets shows how the asset classes moved together, the answer first', asy
 
   // A short window reads daily returns and says how large a figure chance alone can give.
   await page.getByRole('button', { name: '1 month' }).click()
-  await expect(page.getByText(/With US large cap: long-term Treasuries −0\.60\. Correlations of daily total returns over 21 trading days, 25 Nov to 24 Dec 2026\. Over 21 trading days, a correlation between −0\.43 and \+0\.43 can arise by chance\./)).toBeVisible()
+  await expect(page.getByText(/With US large cap: long-term Treasuries −0\.60\. Correlations of daily total returns over 21 trading days, 25 Nov to 24 Dec 2026\. Over 21 trading days, a figure between −0\.43 and \+0\.43 could be chance alone; figures beyond it show a clear link\./)).toBeVisible()
+  await expect(page.getByLabel('Long-term Treasuries and International developed: −0.40, could be chance')).toBeVisible()
+  await expect(page.getByLabel('Long-term Treasuries and US large cap: −0.60', { exact: true })).toBeVisible()
   await expect(page.getByRole('columnheader', { name: 'Return', exact: true })).toBeVisible()
 })

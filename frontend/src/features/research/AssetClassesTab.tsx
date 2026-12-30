@@ -50,7 +50,7 @@ function measuredOver(data: RsAssetClasses): string {
   }
   const band = data.chance_band.toFixed(2)
   return `Correlations of daily total returns over ${data.observations} trading days, ${dayMonth(data.start)} to ${dayMonth(data.end, true)}. `
-    + `Over ${data.observations} trading days, a correlation between −${band} and +${band} can arise by chance.`
+    + `Over ${data.observations} trading days, a figure between −${band} and +${band} could be chance alone; figures beyond it show a clear link.`
 }
 
 /** The answer in one line, from the stocks' own average; the cross-class figures go beneath it. */
@@ -77,12 +77,17 @@ function against(data: RsAssetClasses): string {
 function CorrelationGrid({ data }: { data: RsAssetClasses }) {
   const c = useSignalColours()
   const [hover, setHover] = useState<string | null>(null)
+  const classes = data.classes
+  // In a short window a figure inside the chance band is faded: luck alone could give it.
+  // It is judged as shown (two places), so a square reading the band's own figure is not faded.
+  const band = data.frequency === 'daily' ? data.chance_band : null
+  const byChance = (v: number | null | undefined) =>
+    band != null && v != null && Math.round(Math.abs(v) * 100) < Math.round(band * 100)
   const fill = (v: number | null | undefined) => {
     if (v == null) return 'transparent'
-    const share = Math.round(Math.min(1, Math.abs(v)) * 100)
+    const share = Math.round(Math.min(1, Math.abs(v)) * (byChance(v) ? 25 : 100))
     return `color-mix(in oklab, ${v >= 0 ? c.plus : c.minus} ${share}%, ${c.zero})`
   }
-  const classes = data.classes
   const familyStart = (k: number) => k > 0 && classes[k].family !== classes[k - 1].family
   return (
     <div className="flex flex-col gap-[12px]">
@@ -113,14 +118,14 @@ function CorrelationGrid({ data }: { data: RsAssetClasses }) {
                 {classes.slice(0, -1).map((col, j) => {
                   const v = data.matrix[i][j]
                   const shown = j < i  // each pair once, below the diagonal
-                  const words = `${row.label} and ${col.label}: ${corr(v)}`
+                  const words = `${row.label} and ${col.label}: ${corr(v)}${byChance(v) ? ', could be chance' : ''}`
                   return (
                     <td key={col.symbol} className={`p-0 ${familyStart(j) ? 'pl-[6px]' : ''}`}>
                       {shown ? (
                         <div tabIndex={0} aria-label={words} onMouseEnter={() => setHover(words)} onFocus={() => setHover(words)}
                           onMouseLeave={() => setHover(null)} onBlur={() => setHover(null)}
                           className="h-[28px] w-[40px] rounded-[4px] flex items-center justify-center font-mono text-[11px] leading-none"
-                          style={{ background: fill(v), color: v != null && Math.abs(v) >= 0.55 ? c.on : c.ink }}>
+                          style={{ background: fill(v), color: v != null && Math.abs(v) >= 0.55 && !byChance(v) ? c.on : c.ink }}>
                           {corr(v)}
                         </div>
                       ) : <div className="h-[28px] w-[40px]" />}
@@ -137,6 +142,12 @@ function CorrelationGrid({ data }: { data: RsAssetClasses }) {
           <span className="h-[14px] w-[28px] rounded-[3px]" style={{ background: `linear-gradient(90deg, ${c.minus}, ${c.zero}, ${c.plus})` }} />
           −1 moved opposite · 0 unrelated · +1 moved together
         </span>
+        {band != null && (
+          <span className="inline-flex items-center gap-[6px]">
+            <span className="h-[14px] w-[14px] rounded-[3px]" style={{ background: `color-mix(in oklab, ${c.plus} 10%, ${c.zero})` }} />
+            Faded: between −{band.toFixed(2)} and +{band.toFixed(2)}, could be chance
+          </span>
+        )}
       </div>
     </div>
   )
