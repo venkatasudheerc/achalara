@@ -46,6 +46,20 @@ def test_every_method_gives_whole_long_only_weights_or_says_why():
     assert unavailable == {"market_cap"}
 
 
+
+def test_one_method_failing_leaves_the_others_running(monkeypatch):
+    def singular(ctx):
+        raise np.linalg.LinAlgError("Singular matrix")
+
+    broken = optimise.Method("inverse_volatility", "heuristic", singular, "invented failure")
+    methods = [broken if m.name == "inverse_volatility" else m for m in optimise.METHODS]
+    monkeypatch.setattr(optimise, "METHODS", methods)
+    candidates = {c.method.name: c for c in optimise.run_all(_context())}
+    assert len(candidates) == 19
+    assert candidates["inverse_volatility"].weights is None
+    assert candidates["inverse_volatility"].why_not == "failed: LinAlgError"
+    assert candidates["equal_weight"].weights is not None
+
 def test_the_simple_methods_follow_their_formulas():
     ctx = _context()
     vols = np.sqrt(np.diag(ctx.sigma))
