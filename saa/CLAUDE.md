@@ -21,6 +21,9 @@ first; a change of any of them is a new decision, never an edit of an accepted o
 | `2026-12-27-saa-runs-on-demand-in-production.md` | Nothing runs all the time; a container per run | Accepted |
 | `2026-12-27-saa-build-stops-at-the-macro-agent.md` | The build stops at the macro agent; what follows is brainstormed first | Accepted |
 | `2026-12-28-the-macro-page-is-the-engines.md` | The engine scores the macro data; Achalara only displays it | Accepted |
+| `2026-12-27-engine-reads-only-its-views.md` | Reads `md` only through the views made for it | Accepted, to be revisited |
+| `2026-12-28-black-litterman-from-the-policy-benchmark.md` | Equilibrium returns start from the policy's benchmark, on purpose | Accepted |
+| `2026-12-30-a-fix-never-in-production-is-a-correction.md` | When a fix to a rule needs no new version | Accepted |
 | `2026-12-27-saa-proposals-are-seen-by-the-admin.md` | Proposals seen by the admin only | Proposed: nothing builds on it |
 
 ## Boundaries
