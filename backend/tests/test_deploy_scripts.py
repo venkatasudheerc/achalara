@@ -58,3 +58,27 @@ def test_restore_starts_the_site_and_worker_again_and_shows_pg_restores_errors(t
     assert run.returncode == 1
     assert "pg_restore reported errors" in run.stdout
     assert 'role "xyz_login" does not exist' in run.stdout
+
+
+@pytest.mark.parametrize("script, setting", [
+    ("create-md-reader.sh", "MD_READER_PASSWORD"),
+    ("create-saa-login.sh", "SAA_ENGINE_PASSWORD"),
+])
+def test_a_login_scripts_password_goes_on_standard_input_never_the_command_line(tmp_path, script, setting):
+    deploy, log, env = _setup(tmp_path, [script], [f"{setting}={PASSWORD}"])
+    run = subprocess.run(["sh", str(deploy / script)], env=env, capture_output=True, text=True)
+    assert run.returncode == 0, run.stderr
+    calls = (log / "calls").read_text()
+    assert "psql" in calls and PASSWORD not in calls
+    assert (log / "stdin").read_text().splitlines()[0] == f"\\set pw '{PASSWORD}'"
+
+
+@pytest.mark.parametrize("script, setting", [
+    ("create-md-reader.sh", "MD_READER_PASSWORD"),
+    ("create-saa-login.sh", "SAA_ENGINE_PASSWORD"),
+])
+def test_a_password_with_other_characters_is_refused(tmp_path, script, setting):
+    deploy, log, env = _setup(tmp_path, [script], [f"{setting}=abc'def"])
+    run = subprocess.run(["sh", str(deploy / script)], env=env, capture_output=True, text=True)
+    assert run.returncode == 1 and "letters and digits only" in run.stderr
+    assert not (log / "calls").exists()
