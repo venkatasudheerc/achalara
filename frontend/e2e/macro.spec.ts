@@ -145,9 +145,9 @@ const ASSETS: RsAssetClasses = {
   first_month: '2010-07', last_month: '2026-11', months: 197, basis: 'total',
   families: [{ family: 'stocks', label: 'Stocks' }, { family: 'bonds', label: 'Bonds' }],
   classes: [
-    { symbol: 'SPY', label: 'US large cap', family: 'stocks', period_return: 1.2, annual_return: 0.1, volatility: 0.15, first_month: '1993-02' },
-    { symbol: 'EFA', label: 'International developed', family: 'stocks', period_return: 0.4, annual_return: 0.05, volatility: 0.16, first_month: '2001-09' },
-    { symbol: 'TLT', label: 'Long-term Treasuries', family: 'bonds', period_return: 0.2, annual_return: 0.03, volatility: 0.14, first_month: '2002-08' },
+    { symbol: 'SPY', label: 'US large cap', family: 'stocks', period_return: 1.2, annual_return: 0.1, volatility: 0.15, first_month: '1993-02', dividends_missed: [] },
+    { symbol: 'EFA', label: 'International developed', family: 'stocks', period_return: 0.4, annual_return: 0.05, volatility: 0.16, first_month: '2001-09', dividends_missed: [2023, 2024] },
+    { symbol: 'TLT', label: 'Long-term Treasuries', family: 'bonds', period_return: 0.2, annual_return: 0.03, volatility: 0.14, first_month: '2002-08', dividends_missed: [] },
   ],
   matrix: [[1, 0.8, -0.1], [0.8, 1, 0], [-0.1, 0, 1]],
   between: [{ a: 'stocks', b: 'stocks', average: 0.8 }, { a: 'stocks', b: 'bonds', average: -0.05 }],
@@ -158,7 +158,7 @@ const ASSETS: RsAssetClasses = {
 const ASSETS_MONTH: RsAssetClasses = {
   ...ASSETS, period: '1m', frequency: 'daily', observations: 21, start: '2026-11-25', end: '2026-12-24',
   chance_band: 0.43, first_month: '2026-11', last_month: '2026-12', months: 1,
-  classes: ASSETS.classes.map((c) => ({ ...c, period_return: 0.02, annual_return: null })),
+  classes: ASSETS.classes.map((c) => ({ ...c, period_return: 0.02, annual_return: null, dividends_missed: [] })),
   matrix: [[1, 0.9, -0.6], [0.9, 1, -0.4], [-0.6, -0.4, 1]],
   between: [{ a: 'stocks', b: 'stocks', average: 0.9 }, { a: 'stocks', b: 'bonds', average: -0.5 }],
 }
@@ -174,6 +174,10 @@ test('Markets shows how the asset classes moved together, the answer first', asy
   await expect(page.getByText('With US large cap: long-term Treasuries −0.10. Based on monthly returns, Jul 2010 to Nov 2026.', { exact: true })).toBeVisible()
   await expect(page.getByLabel('International developed and US large cap: 0.80')).toBeVisible()
   await expect(page.getByRole('cell', { name: 'Long-term Treasuries', exact: true })).toBeVisible()
+  // A fund whose closing prices miss dividends in the period is marked, and said under the table.
+  const low = "* Known to be low: the closing prices of EFA (2023 and 2024) miss some of the fund's dividends in those years, as the fund companies' own figures show. Their correlations use the same prices."
+  await expect(page.getByText(low, { exact: true })).toBeVisible()
+  await expect(page.getByLabel('known to be low, see the note below')).toHaveCount(1)
 
   // A short window reads daily returns and says how large a figure chance alone can give.
   await page.getByRole('button', { name: '1 month' }).click()
@@ -184,4 +188,5 @@ test('Markets shows how the asset classes moved together, the answer first', asy
   await expect(page.getByLabel('Long-term Treasuries and International developed: −0.40, could be chance')).toBeVisible()
   await expect(page.getByLabel('Long-term Treasuries and US large cap: −0.60', { exact: true })).toBeVisible()
   await expect(page.getByRole('columnheader', { name: 'Return', exact: true })).toBeVisible()
+  await expect(page.getByText(low, { exact: true })).toHaveCount(0)  // none of those years in the month
 })

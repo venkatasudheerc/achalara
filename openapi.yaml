@@ -10590,6 +10590,13 @@ components:
         first_month:
           type: string
           title: First Month
+        dividends_missed:
+          items:
+            type: integer
+          type: array
+          title: Dividends Missed
+          description: Years in the period whose closing prices miss some of the fund's dividends,
+            so its return runs low (the fund company's own figures show it). Empty when none is known.
       type: object
       required:
       - symbol
@@ -10599,6 +10606,7 @@ components:
       - annual_return
       - volatility
       - first_month
+      - dividends_missed
       title: RsAssetClass
     RsAssetFamily:
       properties:

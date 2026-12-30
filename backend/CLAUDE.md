@@ -1195,6 +1195,10 @@ separate from client data in `public` and `perf`. Plan, design, operation and li
   Webull's adjusted closes and, for a fund whose backfill check passed, Yahoo's older closes scaled to
   meet them on Webull's first day: the join `md.security_close` makes for the engine, done the same way
   in Python so tests run it (the engine's view is not read). The figures match the engine's own run.
+  **A fund whose closes miss dividends is said** (`dividends_missed` per class: the years of the period
+  in which the fund company shows Webull's adjusted closes missed some, from
+  `price_adj_backfill_check.webull_off_years`, as the Market data page names them), with a note, until
+  the closes are corrected; its return there runs low.
   Describes the past only; fewer than 12 common months (36 for the line), or 15 common days, is a 404.
 - **What moved an index** (`insights.index_contributors`, `GET /api/v1/research/index-contributors`):
   each member's weight at the start of the week times its return, for the indices whose fund's

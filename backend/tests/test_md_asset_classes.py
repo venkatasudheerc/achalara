@@ -185,3 +185,26 @@ def test_fewer_than_fifteen_common_days_is_not_answered(db):
     _fund(db, "TLT", _closes(days, _wave(len(days) - 1, size=0.02)))
     with pytest.raises(asset_classes.perf.UnknownSubject):
         asset_classes.correlations(db, period="1m", today=TODAY)
+
+
+def test_a_fund_whose_closes_miss_dividends_is_named_for_the_years_in_the_period(db):
+    days = _month_ends(2023, 1, 47)  # Jan 2023 to Nov 2026
+    stocks = _wave(46)
+    _fund(db, "SPY", _closes(days, stocks))
+    _fund(db, "TLT", _closes(days, [-r for r in stocks]))
+    _fund(db, "HYG", _closes(days, [r / 2 for r in stocks]))
+    hyg = db.query(SecuritySymbol).filter_by(symbol="HYG").one().security_id
+    db.add(PriceAdjBackfillCheck(
+        security_id=hyg, source="yahoo", checked_at=STAMP, joined=True, overlap_days=1,
+        impossible_days=0, issuer="agrees", webull_off_years="2021,2023,2024",
+    ))
+    db.flush()
+    everything = asset_classes.correlations(db, today=TODAY)
+    by_symbol = {c["symbol"]: c for c in everything["classes"]}
+    assert by_symbol["HYG"]["dividends_missed"] == [2023, 2024]  # 2021 is before the period
+    assert by_symbol["SPY"]["dividends_missed"] == []
+    assert any("Returns known to be low: HYG (2023, 2024)" in n for n in everything["notes"])
+    # Over the last month, none of those years is in the period: nothing is said.
+    recent = asset_classes._dividends_missed(db, "HYG", date(2026, 11, 1), date(2026, 11, 30))
+    assert recent == []
+    assert asset_classes._dividends_missed(db, "SPY", date(2023, 1, 1), date(2026, 11, 30)) == []

@@ -184,6 +184,20 @@ def _daily_window(db: Session, period: str, today: date):
     return shown, first, table, window[1], end, SHORT_MONTHS[period]
 
 
+def _dividends_missed(db: Session, symbol: str, start: date, end: date) -> List[int]:
+    """The years within the period in which the fund company shows Webull's adjusted closes
+    missed dividends, so the fund's return over them runs low (the Market data page names
+    these funds too)."""
+    security_id = perf._security_id(db, symbol)
+    if security_id is None:
+        return []
+    check = db.query(PriceAdjBackfillCheck).filter(PriceAdjBackfillCheck.security_id == security_id).first()
+    if check is None or not check.webull_off_years:
+        return []
+    years = sorted(int(y) for y in check.webull_off_years.split(",") if y.strip())
+    return [y for y in years if start.year <= y <= end.year]
+
+
 def correlations(db: Session, period: str = "all", today: Optional[date] = None) -> Dict:
     """The classes' correlations over the months every class has (``all``), the last three
     years of them (``3y``), or the daily returns of the last 6, 3 or 1 months, with each
@@ -210,6 +224,7 @@ def correlations(db: Session, period: str = "all", today: Optional[date] = None)
                 "annual_return": None if daily else round(growth ** (12 / observations) - 1, 6),
                 "volatility": round(float(np.std(row, ddof=1)) * per_year ** 0.5, 6),
                 "first_month": first[c.symbol],
+                "dividends_missed": _dividends_missed(db, c.symbol, start, end),
             }
         )
     index = {c.symbol: k for k, c in enumerate(shown)}
@@ -227,6 +242,14 @@ def correlations(db: Session, period: str = "all", today: Optional[date] = None)
     notes = list(NOTES)
     if daily:
         notes.insert(2, SHORT_NOTE)
+    low = [c for c in classes if c["dividends_missed"]]
+    if low:
+        notes.append(
+            "Returns known to be low: "
+            + "; ".join(f"{c['symbol']} ({', '.join(str(y) for y in c['dividends_missed'])})" for c in low)
+            + ". The closing prices miss some of their dividends in those years, as the fund "
+            "companies' own figures show; the engine reads the same prices."
+        )
     if missing:
         notes.append(f"Not on file, so left out: {', '.join(missing)}.")
     return {

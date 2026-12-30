@@ -381,7 +381,9 @@ Each feature directory contains its page component(s). Implemented:
   unrelated funds can show by chance) is faded, the legend says "Faded: too weak to tell from chance
   over this period"; the monthly windows fade nothing. "How to read this" is one plain sentence
   (`READING`), not the answer's notes; then each
-  class's yearly return, or its return over a short window, and volatility)
+  class's yearly return, or its return over a short window, and volatility; a return known to be low
+  carries a `*`, and a note under the table names the funds whose closing prices miss dividends in
+  years of the period, `dividends_missed`)
   and Stock/ETF look-up (`LookupTab`: matches drop down as you type, a ticker column and a name
   column, stocks and funds grouped, typed letters highlighted; typing changes only the list; the page changes on a decision: Enter, a click, or a name chosen
   elsewhere on the page, and the choice is kept across tabs; the last 12 months, the stock beside its

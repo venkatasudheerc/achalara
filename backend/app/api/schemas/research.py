@@ -415,6 +415,9 @@ class RsAssetClass(BaseModel):
     annual_return: Optional[float] = None
     volatility: float
     first_month: str
+    # Years in the period whose closing prices miss some of the fund's dividends, so its
+    # return runs low; empty when none is known.
+    dividends_missed: List[int]
 
 
 class RsAssetFamily(BaseModel):

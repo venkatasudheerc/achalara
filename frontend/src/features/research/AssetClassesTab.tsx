@@ -53,6 +53,16 @@ function basedOn(data: RsAssetClasses): string {
 /** "How to read this" on this tab: one plain sentence. The answer's own notes stay in the API. */
 const READING = ["Correlations change over time, and small differences between figures don't mean much, especially over short periods."]
 
+/** Funds whose closing prices miss some dividends in years of the period (`dividends_missed`):
+ *  their returns are known to be low, said under the table until the prices are corrected. */
+function lowReturns(data: RsAssetClasses): string | null {
+  const low = data.classes.filter((c) => c.dividends_missed.length > 0)
+  if (low.length === 0) return null
+  const list = (items: string[]) => items.length < 2 ? items.join('') : `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}`
+  const funds = low.map((c) => `${c.symbol} (${list(c.dividends_missed.map(String))})`)
+  return `* Known to be low: the closing prices of ${list(funds)} miss some of the ${low.length === 1 ? "fund's" : "funds'"} dividends in those years, as the fund companies' own figures show. Their correlations use the same prices.`
+}
+
 /** The answer in one line, from the stocks' own average; the cross-class figures go beneath it. */
 function headline(data: RsAssetClasses): string {
   const stocks = data.between.find((p) => p.a === 'stocks' && p.b === 'stocks')
@@ -207,7 +217,13 @@ export function AssetClassesTab() {
                       <tr key={c.symbol} className="border-t border-stone/10">
                         <td className={td}>{c.label}</td>
                         <td className={`${td} font-mono text-[14px] text-stone`}>{c.symbol}</td>
-                        <td className={tdNum}><Pct value={daily ? c.period_return : c.annual_return} decimals={1} /></td>
+                        <td className={tdNum}>
+                          <Pct value={daily ? c.period_return : c.annual_return} decimals={1} />
+                          {/* Every row keeps the slot, so the figures stay aligned. */}
+                          <span className="inline-block w-[8px] text-left text-stone">
+                            {c.dividends_missed.length > 0 && <span aria-label="known to be low, see the note below">*</span>}
+                          </span>
+                        </td>
                         <td className={tdNum}>{(c.volatility * 100).toFixed(1)}%</td>
                         <td className={`${tdNum} text-stone`}>{monthYear(c.first_month)}</td>
                       </tr>
@@ -215,6 +231,7 @@ export function AssetClassesTab() {
                   ])}
                 </tbody>
               </Box>
+              {lowReturns(data) && <p className="mt-[12px] text-[13px] leading-[20px] text-stone">{lowReturns(data)}</p>}
             </Section>
           </div>
         )}
