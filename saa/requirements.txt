@@ -11,6 +11,7 @@ pydantic-settings==2.16.4
 # Calculations (used from Phase 1)
 numpy==2.4.6
 pandas==3.1.2
+tzdata==2026.6  # New York's day on a container that has no zone files (saa/clock.py)
 scipy==1.17.1
 scikit-learn==1.9.1
 cvxpy==1.10.0

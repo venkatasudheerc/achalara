@@ -7,6 +7,9 @@ const ADMIN: MeResponse = { ...ME, id: 'user-admin', name: 'Admin', email: 'admi
 
 // Everything here is invented: figures, days and scores.
 
+// A viewer in New York: the engine's evening run at 00:45 UTC is still the day before there.
+test.use({ timezoneId: 'America/New_York' })
+
 /** Market patterns is not under test: its cards answer "unavailable", which the page shows calmly. */
 function marketsUnavailable(api: Api) {
   for (const path of ['this-week', 'this-month', 'outlook', 'indices', 'index-contributors', 'sectors', 'top-performers']) {
@@ -88,6 +91,7 @@ test('Macro view opens from the Research menu, the summary first and every figur
   await expect(page.getByRole('heading', { name: 'Macro scorecard' })).toBeVisible()
   await expect(page.getByText('NBER: no recession on record as of Nov 2026.')).toBeVisible()
   await expect(page.getByText(/under the engine's rules, version 2, in use since .*2026: an invented change of rule\. Every month shown is scored under it\./)).toBeVisible()
+  await expect(page.getByText(/Published Dec 28, 2026/)).toBeVisible()  // 00:45 UTC on the 29th
   const inflation = page.getByRole('link', { name: 'Inflation: +1.00, Hot' })
   await expect(inflation).toContainText('Unchanged since Nov 2026')
 

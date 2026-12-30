@@ -50,6 +50,8 @@ chatbot off, 2026-12-28). The engine publishes its macro scores for Achalara's M
   returns over the months every fund has (from July 2010 with the paper's policy, PICB's first full
   month); a year is 12 months; portfolios rebalanced monthly; cash is the cash class's fund. Every
   report carries its definitions. A calculation reads only a run's frozen rows (`frame.load`).
+- **The engine's day is New York's** (`clock.today`): its container runs on UTC, so an evening run at
+  00:45 UTC would otherwise be filed under the next day. Every default day comes from there.
 - **A run knows what was published by its `known_by` day** (today when frozen, unless a run for
   an earlier day names that day) and uses prices to its `as_of` day, the last close every fund has.
 - **Expected returns: a class gets only the methods that have inputs** (`returns.py`): historical
@@ -91,6 +93,10 @@ chatbot off, 2026-12-28). The engine publishes its macro scores for Achalara's M
   its 10-year median in its interquartile range / 1.349 (+1 at or above +1.25, −1 at or below −0.50, no
   signal under 520 weekly readings or with no spread;
   `smriti/decisions/2026-12-30-financial-conditions-against-its-norm.md`).
+  **A figure reads its series by date, never by row** (`Series.calendar`, `Series.change`): a year's change
+  is the latest period against the same period a year before, and an average needs each of its calendar
+  months or weeks. Where one was never published (the CPI and unemployment have no October 2025), there
+  is no figure and no signal; nothing is estimated.
 - **The macro agent judges and explains; code checks it** (`macro_agent.check`): its answer has a
   fixed shape (`SCHEMA`: regime, confidence, runner-up, each area's score and reading, the figures it
   relies on, a narrative). It is accepted only if each area's score is code's, each quoted figure is

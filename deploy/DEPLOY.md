@@ -276,9 +276,32 @@ sudo docker compose run --rm saa status      # fails if the login can read clien
 ```
 
 The engine's macro reading calls Claude with its own key, `SAA_ANTHROPIC_API_KEY` in `deploy/.env`,
-which `docker-compose.yml` hands the engine's container alone.
+which `docker-compose.yml` hands the engine's container alone. Nothing calls it yet, so it can stay
+empty.
 
-**The macro page (Research → Economy) is the engine's.** Each weekday evening, after market data
+**Turning the engine on, the first time, in this order.** The engine reads what market data has
+loaded, so the loads come first. Commands that start with `docker compose exec backend` run inside
+the running backend.
+
+1. Take a backup (`sudo sh backup.sh`).
+2. In `deploy/.env`: `FRED_API_KEY` (free, from fred.stlouisfed.org) and `SAA_ENGINE_PASSWORD` (above).
+3. Update to the latest code (below), including `docker compose build saa`.
+4. The funds the engine and the Asset classes tab read: `docker compose exec backend python -m app.cli
+   md-track-fund --file app/md/tracked_funds.txt` shows what it would track; run it again with
+   `--apply`.
+5. Their history: `md-adjusted-history`, then `md-backfill` (the older closes from Yahoo, checked
+   against Webull's and the fund companies' figures). Read which funds joined: a fund that did not
+   join keeps only Webull's five years, and "Since 2010" on the Asset classes tab then starts later.
+6. The macro series: `md-macro-series` and `md-shiller`. The first FRED load is about 1.5 million
+   rows (about 170 MB with its index): check `df -h /` first.
+7. The engine's login and tables: `create-saa-login.sh`, `run --rm saa migrate`, `run --rm saa status`
+   (above).
+8. The page: `run --rm saa publish-macro --since 2016-01-01`, open Macro view, then add the evening
+   line below.
+
+To go back, redeploy the earlier commit and leave the tables in place: the old code works with them.
+
+**Macro view (Research → Macro view) is the engine's.** Each weekday evening, after market data
 loads the macro series (7:00 PM Eastern), the engine scores them and publishes the result; Achalara
 only displays it. Once the engine's login is set up, add its line beside the backup's (the server's
 clock is UTC; 00:45 UTC Tuesday to Saturday is 7:45 PM Eastern in winter, 8:45 PM in summer), and
@@ -296,6 +319,7 @@ engine and score the past again under it, once; the older version's scores stay 
 page shows the new version, with its number, from the moment its first day is published:
 
 ```sh
+sudo docker compose build saa
 sudo docker compose run --rm saa migrate
 sudo docker compose run --rm saa publish-macro --since 2016-01-01
 ```
@@ -326,7 +350,12 @@ docker compose logs --tail 50 md-worker
 ```sh
 cd /srv/achalara && git pull
 cd deploy && docker compose up -d --build
+docker compose build saa
 ```
+
+`up` never builds the engine's container (it has a profile of its own, `saa`, and starts only for a
+run), and `run` builds it only when no image exists. Without `build saa` every later
+`run --rm saa …` runs the **old** migrations and the **old** rules, with no error.
 
 Database changes are applied by the backend as it starts. The site is unavailable for under a
 minute while the containers restart.

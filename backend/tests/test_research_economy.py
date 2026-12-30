@@ -93,3 +93,25 @@ def test_the_page_says_which_version_of_the_rules_it_shows(client, monkeypatch):
                                                                          published_at=datetime(2026, 12, 29, tzinfo=timezone.utc))])
     body = client.get("/api/v1/research/economy").json()
     assert body["rules_version"] == 1 and body["rules_since"] is None
+
+
+def test_the_percentile_counts_one_reading_a_month_when_daily_rows_join_monthly_ones(client, monkeypatch):
+    # 110 month ends at 2.0, then a year of weekday rows at 4.0 and a latest of 3.9. Ranked row by row
+    # the daily year outweighs nine years (the 31st); one reading a month puts it near the top.
+    rows, day = [], date(2016, 1, 31)
+    for n in range(110):
+        year, month = 2016 + n // 12, 1 + n % 12
+        day = date(year + (month == 12), month % 12 + 1, 1) - timedelta(days=1)
+        rows.append(SimpleNamespace(day=day, scores=_scores_at(2.0, 0), published_at=None))
+    start = day + timedelta(days=1)
+    weekdays = [start + timedelta(days=k) for k in range(400) if (start + timedelta(days=k)).weekday() < 5][:250]
+    for d in weekdays:
+        rows.append(SimpleNamespace(day=d, scores=_scores_at(4.0, 1), published_at=None))
+    rows.append(SimpleNamespace(day=weekdays[-1] + timedelta(days=1), scores=_scores_at(3.9, 1), published_at=None))
+    monkeypatch.setattr(engine_macro, "_rows", lambda: rows)
+    growth = next(a for a in client.get("/api/v1/research/economy").json()["areas"] if a["area"] == "growth")
+    months = {(r.day.year, r.day.month) for r in rows}
+    month_ends = len(months)
+    above = len({(d.year, d.month) for d in weekdays} - {(rows[-1].day.year, rows[-1].day.month)})
+    assert growth["indicators"][0]["percentile"] == round(100 * (month_ends - above) / month_ends)
+    assert growth["indicators"][0]["percentile"] > 85
