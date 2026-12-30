@@ -318,3 +318,46 @@ def test_a_bank_linked_after_the_day_is_not_said_to_miss_it(db):
     link.created_at = datetime(2026, 10, 1, 15, 0, tzinfo=timezone.utc)
     db.commit()
     assert StatusService(db).status(now=monday)["capture"]["missing"] == ["Brokerage"]
+
+
+ENGINE_LINE = "The portfolio engine last published its macro scores"
+
+
+def _engine_published(monkeypatch, day):
+    from types import SimpleNamespace
+
+    from app.services import engine_macro
+
+    rows = [] if day is None else [SimpleNamespace(day=day, scores="{}", published_at=None)]
+    monkeypatch.setattr(engine_macro, "_rows", lambda: rows)
+
+
+@pytest.mark.parametrize("latest, now, said", [
+    (date(2026, 10, 1), NOW, False),  # Thursday: four market days before Wednesday
+    (date(2026, 9, 30), NOW, True),  # five
+    # Thanksgiving is not a market day: Friday the 20th to Friday the 27th is four.
+    (date(2026, 11, 20), datetime(2026, 11, 27, 15, 0, tzinfo=timezone.utc), False),
+    (None, NOW, False),  # nothing published
+], ids=["four days", "five days", "a holiday between", "nothing published"])
+def test_the_engines_macro_scores_need_a_look_once_four_market_days_old(db, monkeypatch, latest, now, said):
+    _engine_published(monkeypatch, latest)
+    status = StatusService(db).status(now=now)
+    lines = [line for line in status["attention"] if line.startswith(ENGINE_LINE)]
+    assert bool(lines) is said
+    if said:
+        assert lines[0] == (
+            f"{ENGINE_LINE} for 2026-09-30, 5 market days ago: the Macro view is showing old figures. "
+            "See the engine's log, then run publish-macro."
+        )
+        assert lines[0] in status["alert_lines"]  # names no client or account
+
+
+def test_an_engine_that_is_not_set_up_is_not_a_line(db, monkeypatch):
+    from app.services import engine_macro
+
+    def missing():
+        raise RuntimeError("relation saa.macro_page does not exist")
+
+    monkeypatch.setattr(engine_macro, "_rows", missing)
+    status = StatusService(db).status(now=NOW)
+    assert not any(line.startswith(ENGINE_LINE) for line in status["attention"])

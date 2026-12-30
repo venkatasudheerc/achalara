@@ -1254,7 +1254,9 @@ must never change anything. Two independent layers hold this; keep both.
   before the latest day, its percentile among the last ten years' published figures, one a month (the last on file in each, so
   the evening run's daily rows never outweigh the monthly years before them; from 24 of them),
   and since when its signal and each area's score have been unchanged, with each area's count of
-  indicators at +1, 0 and −1. Tests never reach the view:
+  indicators at +1, 0 and −1. **A page that stops updating is a "needs a look" line** on System status
+  (`StatusService._engine_macro`, through `engine_macro.latest_day`): the latest published day more than
+  four market days old (`ENGINE_STALE_AFTER_MARKET_DAYS`); nothing when the engine is not set up. Tests never reach the view:
   the autouse `no_engine_page` fixture replaces `engine_macro._rows`. It is not in `insights.TOOLS` (the
   owner put the chatbot off).
 - **Access:** research is shared reference data (`_SHARED_READ_PREFIXES` in `deps.py`): any

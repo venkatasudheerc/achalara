@@ -8,7 +8,7 @@ or cannot be read, this answers "not published" and nothing else changes.
 """
 import json
 import logging
-from datetime import timedelta
+from datetime import date, timedelta
 from typing import Any, Dict, List, Optional
 
 from sqlalchemy import create_engine, text
@@ -84,6 +84,17 @@ def _compare(history: List[Dict[str, Any]], latest_day) -> Dict[str, Any]:
 def _counts(indicators: List[Dict[str, Any]]) -> Dict[str, int]:
     signals = [i["signal"] for i in indicators]
     return {"plus": signals.count(1), "zero": signals.count(0), "minus": signals.count(-1)}
+
+
+def latest_day() -> Optional[date]:
+    """The latest day the engine published, or None when nothing is published, the engine is
+    not set up, or its view cannot be read (System status says nothing then)."""
+    try:
+        rows = _rows()
+    except Exception as exc:  # noqa: BLE001
+        logger.info("The engine's macro page could not be read: %s", type(exc).__name__)
+        return None
+    return rows[-1].day if rows else None
 
 
 def published() -> Optional[Dict[str, Any]]:
