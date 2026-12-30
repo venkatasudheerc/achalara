@@ -34,7 +34,7 @@ class Figures:
     expected_volatility: float
     tracking_error: float
     max_drawdown: float
-    inflation: float
+    inflation: Optional[float]  # 10-year breakeven; None when none was known
     months: str  # the span the drawdown is measured over
     stress: Optional["object"] = None  # the 2008 test (stress.Stress), when run
 
@@ -50,7 +50,7 @@ def figures(
     mu: pd.Series,
     sigma_all: pd.DataFrame,
     months: pd.DataFrame,
-    inflation: float,
+    inflation: Optional[float],
     all_months: Optional[pd.DataFrame] = None,
 ) -> Figures:
     """``all_months``: every fund's monthly returns since launch, for the 2008 test."""
@@ -103,6 +103,8 @@ def _tracking_error(f: Figures, low, high) -> Tuple[bool, str]:
 
 
 def _real_return(f: Figures, low, high) -> Tuple[bool, str]:
+    if f.inflation is None:  # refused with its reason, never a crash
+        return False, "no 10-year breakeven inflation was known, so the real return cannot be checked"
     real = f.expected_return - f.inflation
     return _within(real, low, high), f"expected {f.expected_return:.2%} less inflation {f.inflation:.2%} = {real:.2%}"
 
@@ -154,7 +156,7 @@ class Verdict:
 # The figure each ranged limit is read against, to say which side a miss is on.
 VALUES: Dict[str, Callable[[Figures], float]] = {
     "tracking_error": lambda f: f.tracking_error,
-    "real_return": lambda f: f.expected_return - f.inflation,
+    "real_return": lambda f: None if f.inflation is None else f.expected_return - f.inflation,
     "volatility": lambda f: f.expected_volatility,
     "max_drawdown": lambda f: f.worst_fall,
 }

@@ -86,7 +86,7 @@ first; a change of any of them is a new decision, never an edit of an accepted o
   the checker does (`check.py`). A candidate that breaks a hard limit is kept on record, refused; a
   soft miss is flagged, with its side (above, below). Every limit in a policy needs a check in
   `check.CHECKS`, or checking fails. A method that cannot run (no data, no solver answer: Clarabel,
-  then SCS) says why and the others still run. Settings (target volatility, resamples and their
+  then SCS, or any other failure, recorded by its type) says why and the others still run. Settings (target volatility, resamples and their
   seed) are stated in `optimise.METHODS`.
 - **A run's results are stored once and never changed** (`pipeline.store`, `saa.run_estimate`,
   `run_portfolio`, `run_weight`, under the same trigger as its inputs). Ensembles combine only the

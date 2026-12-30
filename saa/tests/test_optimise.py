@@ -46,6 +46,20 @@ def test_every_method_gives_whole_long_only_weights_or_says_why():
     assert unavailable == {"market_cap"}
 
 
+
+def test_one_method_failing_leaves_the_others_running(monkeypatch):
+    def singular(ctx):
+        raise np.linalg.LinAlgError("Singular matrix")
+
+    broken = optimise.Method("inverse_volatility", "heuristic", singular, "invented failure")
+    methods = [broken if m.name == "inverse_volatility" else m for m in optimise.METHODS]
+    monkeypatch.setattr(optimise, "METHODS", methods)
+    candidates = {c.method.name: c for c in optimise.run_all(_context())}
+    assert len(candidates) == 19
+    assert candidates["inverse_volatility"].weights is None
+    assert candidates["inverse_volatility"].why_not == "failed: LinAlgError"
+    assert candidates["equal_weight"].weights is not None
+
 def test_the_simple_methods_follow_their_formulas():
     ctx = _context()
     vols = np.sqrt(np.diag(ctx.sigma))
@@ -137,3 +151,23 @@ def test_a_limit_with_no_check_is_an_error():
     f = check.figures(optimise.equal_weight(ctx), rules, ctx.mu, ctx.sigma, ctx.months, 0.02)
     with pytest.raises(KeyError, match="no check: leverage"):
         check.check(f, rules)
+
+
+def test_no_breakeven_inflation_refuses_the_real_return_check_with_its_reason():
+    ctx = _context()
+    soft = _rules([_limit("real_return", False, Decimal("0.03"), None)])
+    f = check.figures(optimise.equal_weight(ctx), soft, ctx.mu, ctx.sigma, ctx.months, inflation=None)
+    verdict = check.check(f, soft)
+    assert not verdict.refused and verdict.flags == ["real_return"]
+    assert "no 10-year breakeven inflation was known" in verdict.results[0][3]
+    hard = _rules([_limit("real_return", True, Decimal("0.03"), None)])
+    assert check.check(check.figures(optimise.equal_weight(ctx), hard, ctx.mu, ctx.sigma, ctx.months, None), hard).refused
+
+
+def test_a_long_reason_is_shortened_to_fit_its_column():
+    from saa import pipeline
+
+    long = "the solver said " + "x" * 400
+    short = pipeline.fit(long)
+    assert len(short) == pipeline.WORDS and short.endswith("…") and short.startswith("the solver said")
+    assert pipeline.fit("no data") == "no data" and pipeline.fit(None) is None
