@@ -17,6 +17,8 @@ read -r answer
 ERRORS=$(mktemp)
 # Whatever happens from here (an error, Ctrl-C), the site and the worker come back.
 trap 'docker compose start backend md-worker >/dev/null; rm -f "$ERRORS"' EXIT
+# A signal (the connection dropped, Ctrl-C, a kill) exits through the trap above.
+trap 'exit 129' HUP; trap 'exit 130' INT; trap 'exit 143' TERM
 docker compose stop backend md-worker
 
 # Grants are kept (no --no-privileges): md_reader's access to md, and the engine's to its
@@ -28,15 +30,28 @@ docker compose exec -T db sh -c 'pg_restore --clean --if-exists --no-owner -U "$
 
 docker compose start backend md-worker
 if [ "$STATUS" -ne 0 ]; then
+    # The data restored only if every error is a grant to a login this server lacks.
+    OTHER=$(grep -i 'error' "$ERRORS" | grep -v 'errors ignored on restore' \
+        | grep -v 'role ".*" does not exist' || true)
+    MISSING_ROLE=$(grep 'role ".*" does not exist' "$ERRORS" || true)
     echo
     echo "==================================================================="
-    echo "pg_restore reported errors (exit $STATUS). The site and the worker are running again."
-    echo "The data has restored; these parts did not:"
-    echo "-------------------------------------------------------------------"
-    grep -i "error" "$ERRORS" || cat "$ERRORS"
-    echo "-------------------------------------------------------------------"
-    echo "A grant to a login this server lacks (role \"...\" does not exist): create the login"
-    echo "(sudo sh create-md-reader.sh, sudo sh create-saa-login.sh), then run this restore again."
+    if [ -z "$OTHER" ] && [ -n "$MISSING_ROLE" ]; then
+        echo "pg_restore reported errors (exit $STATUS). The site and the worker are running again."
+        echo "The data has restored. Only grants to logins this server lacks did not:"
+        echo "-------------------------------------------------------------------"
+        echo "$MISSING_ROLE"
+        echo "-------------------------------------------------------------------"
+        echo "Create the login (sudo sh create-md-reader.sh, sudo sh create-saa-login.sh),"
+        echo "then run this restore again."
+    else
+        echo "THE RESTORE FAILED (pg_restore exit $STATUS). The site and the worker are running again,"
+        echo "but the database may be incomplete: do not rely on it."
+        echo "Restore another backup (an earlier dump) now. pg_restore said:"
+        echo "-------------------------------------------------------------------"
+        cat "$ERRORS"
+        echo "-------------------------------------------------------------------"
+    fi
     echo "==================================================================="
     exit "$STATUS"
 fi
