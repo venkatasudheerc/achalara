@@ -1,6 +1,6 @@
 import { apiClient } from '../client'
 import type {
-  RsCalendar, RsContributors, RsIndices, RsMonth, RsMonthGrid, RsOutlook, RsProfile, RsSearch, RsSectors, RsTopPerformers, RsWeek,
+  RsCalendar, RsContributors, RsEconomy, RsIndices, RsMonth, RsMonthGrid, RsOutlook, RsProfile, RsSearch, RsSectors, RsTopPerformers, RsWeek,
 } from '../types'
 
 /** Market insights: read-only, the same for every signed-in user. */
@@ -14,6 +14,7 @@ export const researchApi = {
   calendar: (params: { symbol: string; start_year?: number; end_year?: number; stat: 'mean' | 'median' }) =>
     apiClient.get<RsCalendar>('/api/v1/research/calendar', { params }).then((r) => r.data),
   indices: () => apiClient.get<RsIndices>('/api/v1/research/indices').then((r) => r.data),
+  economy: () => apiClient.get<RsEconomy>('/api/v1/research/economy').then((r) => r.data),
   monthGrid: (params: { symbol: string; start_year?: number; end_year?: number }) =>
     apiClient.get<RsMonthGrid>('/api/v1/research/month-grid', { params }).then((r) => r.data),
   topPerformers: (params: { month: number; universe: string }) =>

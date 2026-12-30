@@ -31,6 +31,11 @@ export function useCalendarGrid(params: { symbol: string; start_year?: number; e
 }
 
 /** Every index on file, US and Indian; it changes only when an index is added. */
+/** The engine's published macro scores; it publishes each weekday evening. */
+export function useEconomy() {
+  return useQuery({ queryKey: ['research', 'economy'], queryFn: researchApi.economy, staleTime: 60 * 60_000 })
+}
+
 export function useIndices() {
   return useQuery({ queryKey: ['research', 'indices'], queryFn: researchApi.indices, staleTime: 24 * 60 * 60_000 })
 }

@@ -1,5 +1,5 @@
 """Research (market insights) response schemas."""
-from datetime import date
+from datetime import date, datetime
 from typing import Any, Dict, List, Optional, Union
 
 from pydantic import BaseModel
@@ -343,3 +343,62 @@ class RsTool(BaseModel):
     name: str
     description: str
     parameters: Dict[str, Any]
+
+
+class RsEconomyPoint(BaseModel):
+    day: date
+    value: Optional[float] = None
+    signal: Optional[int] = None
+
+
+class RsEconomyIndicator(BaseModel):
+    indicator: str
+    describes: str
+    value: Optional[float] = None
+    unit: str
+    observed: Optional[date] = None
+    how: Optional[str] = None
+    signal: Optional[int] = None  # +1, 0, -1; empty when there was no figure
+    rule: str
+    plus_at: Optional[float] = None  # the rule's +1 threshold (empty: never +1)
+    minus_at: Optional[float] = None  # its -1 threshold (empty: never -1)
+    up: bool = True  # +1 on the high side
+    # Display figures from the engine's published days (Achalara works out no score).
+    month_ago: Optional[float] = None
+    year_ago: Optional[float] = None
+    percentile: Optional[int] = None  # where the latest figure sits in its last 10 years, 0-100
+    signal_since: Optional[date] = None  # the first published day of the current signal
+    history: List[RsEconomyPoint]
+
+
+class RsEconomyArea(BaseModel):
+    area: str  # growth | inflation | policy | conditions
+    score: Optional[float] = None
+    word: Optional[str] = None
+    score_since: Optional[date] = None  # the first published day of the current score
+    plus: int = 0  # indicators at +1
+    zero: int = 0
+    minus: int = 0
+    indicators: List[RsEconomyIndicator]
+
+
+class RsEconomyDay(BaseModel):
+    day: date
+    growth: Optional[float] = None
+    inflation: Optional[float] = None
+    policy: Optional[float] = None
+    conditions: Optional[float] = None
+
+
+class RsEconomyResponse(BaseModel):
+    """The engine's macro scores as it published them; Achalara only displays them."""
+
+    published: bool
+    day: Optional[date] = None
+    published_at: Optional[datetime] = None
+    known_by: Optional[date] = None
+    areas: List[RsEconomyArea]
+    recession_month: Optional[date] = None
+    in_recession: Optional[bool] = None
+    history: List[RsEconomyDay]
+    notes: List[str]

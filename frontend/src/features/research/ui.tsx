@@ -157,7 +157,7 @@ export function HowToRead({ notes }: { notes: (string | null | undefined | false
 }
 
 /** The views of the page: underlined, so they never look like a setting. */
-export function Tabs<T extends string>({ tabs, value, onChange, label = 'Market patterns views' }: {
+export function Tabs<T extends string>({ tabs, value, onChange, label = 'Markets views' }: {
   tabs: readonly { value: T; label: string }[]; value: T; onChange: (v: T) => void; label?: string
 }) {
   // On a phone the strip scrolls sideways: keep the open view's tab in sight.

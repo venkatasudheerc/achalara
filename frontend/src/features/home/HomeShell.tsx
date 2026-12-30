@@ -9,8 +9,55 @@ import { isStaff, staffTitle } from '@/lib/roles'
 const PLACES = [
   { to: '/home/plan', label: 'Plan' },
   { to: '/home/tax', label: 'Tax' },
-  { to: '/home/research', label: 'Research' },
 ]
+
+/** Research's pages: stocks and indices, and the economy. Research opens a menu of them. */
+const RESEARCH = [
+  { to: '/home/research', label: 'Markets', about: 'This week, historical and seasonal' },
+  { to: '/home/research/macro', label: 'Macro view', about: 'Growth, inflation, policy and conditions' },
+]
+
+/** A small menu that closes on Escape, a click elsewhere or a change of page. */
+function useMenu() {
+  const { pathname } = useLocation()
+  const [open, setOpen] = useState(false)
+  const box = useRef<HTMLDivElement>(null)
+  useEffect(() => setOpen(false), [pathname])
+  useEffect(() => {
+    if (!open) return
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false) }
+    const onClick = (e: MouseEvent) => { if (box.current && !box.current.contains(e.target as Node)) setOpen(false) }
+    document.addEventListener('keydown', onKey)
+    document.addEventListener('mousedown', onClick)
+    return () => {
+      document.removeEventListener('keydown', onKey)
+      document.removeEventListener('mousedown', onClick)
+    }
+  }, [open])
+  return { open, setOpen, box }
+}
+
+/** Research's two pages as links, for the menu bar and the phone's bar alike. */
+function ResearchLinks({ withPreview }: { withPreview: (to: string) => string }) {
+  return (
+    <ul className="flex flex-col gap-[2px]">
+      {RESEARCH.map((r) => (
+        <li key={r.to}>
+          <NavLink to={withPreview(r.to)} end
+            className={({ isActive }) => `block rounded-[10px] px-[12px] py-[10px] no-underline hover:bg-accent-soft ${
+              isActive ? 'bg-accent-soft' : ''}`}>
+            {({ isActive }) => (
+              <>
+                <span className={`block text-[15px] ${isActive ? 'font-semibold text-pine' : 'font-medium text-summit-ink'}`}>{r.label}</span>
+                <span className="block text-[13px] text-stone">{r.about}</span>
+              </>
+            )}
+          </NavLink>
+        </li>
+      ))}
+    </ul>
+  )
+}
 
 /** Keeps a staff preview's `?as=` on every link, so the preview carries on. */
 function useWithPreview() {
@@ -95,7 +142,8 @@ function PersonMenu({ name, subtitle, onSignOut }: { name: string; subtitle: str
 }
 
 /**
- * The new app's frame: a menu bar (the wordmark is home; Plan, Tax, Research),
+ * The new app's frame: a menu bar (the wordmark is home; Plan, Tax, and Research, which opens a
+ * menu of its two pages: Markets and Macro view),
  * the person menu with Appearance, and on a phone a bar of five at the foot.
  */
 export function HomeShell() {
@@ -111,6 +159,8 @@ export function HomeShell() {
   const name = portal?.viewer.name ?? me?.name ?? ''
   const subtitle = preview ? `${staffTitle(me?.role)} preview` : isStaff(me?.role) ? staffTitle(me?.role) : 'Your accounts'
 
+  const research = useMenu()
+  const phoneResearch = useMenu()
   const [open, setOpen] = useState(false)
   const menu = useRef<HTMLDivElement>(null)
   useEffect(() => setOpen(false), [pathname])
@@ -127,6 +177,7 @@ export function HomeShell() {
   }, [open])
 
   const atHome = pathname === '/home'
+  const inResearch = pathname.startsWith('/home/research')
   const initial = (name.trim()[0] ?? '?').toUpperCase()
 
   return (
@@ -154,6 +205,22 @@ export function HomeShell() {
                 {p.label}
               </NavLink>
             ))}
+            <div ref={research.box} className="relative">
+              <button type="button" onClick={() => research.setOpen((o) => !o)} aria-expanded={research.open}
+                aria-controls="research-menu"
+                className={`py-[20px] border-b-[3px] inline-flex items-center gap-[6px] ${
+                  inResearch ? 'border-pine text-summit-ink font-semibold' : 'border-transparent text-stone hover:text-summit-ink'
+                }`}>
+                Research
+                <svg aria-hidden="true" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.8"
+                  className={`transition-transform ${research.open ? 'rotate-180' : ''}`}><path d="M2.5 4.5 6 8l3.5-3.5" /></svg>
+              </button>
+              {research.open && (
+                <div id="research-menu" className="absolute left-[-12px] top-[60px] w-[300px] p-[8px] bg-paper border border-stone/30 rounded-[14px] shadow-[0_16px_40px_rgba(0,0,0,0.18)] z-30">
+                  <ResearchLinks withPreview={withPreview} />
+                </div>
+              )}
+            </div>
           </nav>
           <div ref={menu} className="ml-auto relative">
             <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-controls="person-menu"
@@ -175,25 +242,39 @@ export function HomeShell() {
         <Outlet />
       </div>
 
-      <nav aria-label="Site" className="md:hidden fixed bottom-0 inset-x-0 h-[68px] border-t border-line bg-paper grid grid-cols-5 z-20">
-        {[
-          { to: '/home', label: 'Home', icon: ICONS.home, end: true },
-          { to: '/home/plan', label: 'Plan', icon: ICONS.plan },
-          { to: '/home/tax', label: 'Tax', icon: ICONS.tax },
-          { to: '/home/research', label: 'Research', icon: ICONS.research },
-          { to: '/home/more', label: 'More', icon: ICONS.more },
-        ].map((t) => (
-          <NavLink key={t.to} to={withPreview(t.to)} end={t.end}
-            className={({ isActive }) => `flex flex-col items-center justify-center gap-[4px] text-[11px] no-underline ${
-              isActive ? 'text-pine font-bold' : 'text-stone font-medium'
-            }`}>
-            <Icon d={t.icon} />{t.label}
+      <div ref={phoneResearch.box} className="md:hidden">
+        {phoneResearch.open && (
+          <div id="research-sheet" className="fixed inset-x-[12px] bottom-[80px] p-[8px] bg-paper border border-stone/30 rounded-[16px] shadow-[0_16px_40px_rgba(0,0,0,0.22)] z-30">
+            <ResearchLinks withPreview={withPreview} />
+          </div>
+        )}
+        <nav aria-label="Site" className="fixed bottom-0 inset-x-0 h-[68px] border-t border-line bg-paper grid grid-cols-5 z-20">
+          {[
+            { to: '/home', label: 'Home', icon: ICONS.home, end: true },
+            { to: '/home/plan', label: 'Plan', icon: ICONS.plan },
+            { to: '/home/tax', label: 'Tax', icon: ICONS.tax },
+          ].map((t) => (
+            <NavLink key={t.to} to={withPreview(t.to)} end={t.end} className={phoneTab}>
+              <Icon d={t.icon} />{t.label}
+            </NavLink>
+          ))}
+          <button type="button" onClick={() => phoneResearch.setOpen((o) => !o)} aria-expanded={phoneResearch.open}
+            aria-controls="research-sheet" className={phoneTab({ isActive: inResearch })}>
+            <Icon d={ICONS.research} />Research
+          </button>
+          <NavLink to={withPreview('/home/more')} className={phoneTab}>
+            <Icon d={ICONS.more} />More
           </NavLink>
-        ))}
-      </nav>
+        </nav>
+      </div>
     </div>
   )
 }
+
+const phoneTab = ({ isActive }: { isActive: boolean }) =>
+  `flex flex-col items-center justify-center gap-[4px] text-[11px] no-underline ${
+    isActive ? 'text-pine font-bold' : 'text-stone font-medium'
+  }`
 
 /** The phone's More page: the person menu as a page. */
 export function MorePage() {

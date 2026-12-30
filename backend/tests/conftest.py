@@ -60,6 +60,15 @@ def no_live_quotes(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def no_engine_page(monkeypatch):
+    """The engine's published macro page is never read from a real database in tests:
+    nothing is published unless a test hands rows in through ``engine_macro._rows``."""
+    from app.services import engine_macro
+
+    monkeypatch.setattr(engine_macro, "_rows", lambda: [])
+
+
+@pytest.fixture(autouse=True)
 def no_dns(monkeypatch):
     """Email domains are not looked up in tests: every one receives mail unless
     a test says otherwise through ``email_domains.receives_mail``."""

@@ -212,3 +212,58 @@ class RunWeight(SaaModel):
     name = Column(String(40), primary_key=True)
     symbol = Column(String(30), primary_key=True)
     weight = Column(Numeric(12, 10), nullable=False)
+
+
+class Prompt(SaaModel):
+    """An agent's instructions, kept here rather than in the repository (the owner's
+    choice while it is public). A version is never changed or removed: a change is a
+    new version, approved by a named person, and each call names the version it used."""
+
+    __tablename__ = "prompt"
+
+    name = Column(String(40), primary_key=True)  # macro, …
+    version = Column(Integer, primary_key=True)
+    text = Column(Text, nullable=False)
+    approved_by = Column(String(200), nullable=False)
+    created_at = Column(DateTime(timezone=True), nullable=False, default=_now)
+    note = Column(Text)
+
+
+class AgentCall(SaaModel):
+    """One call to Claude for a run: what was sent, what came back, and whether code
+    accepted it. Never changed afterwards."""
+
+    __tablename__ = "agent_call"
+    __table_args__ = (
+        ForeignKeyConstraint(["prompt_name", "prompt_version"], [f"{SCHEMA}.prompt.name", f"{SCHEMA}.prompt.version"]),
+    )
+
+    id = Column(String(36), primary_key=True, default=_uuid)
+    run_id = Column(String(36), ForeignKey(f"{SCHEMA}.run.id", ondelete="CASCADE"), nullable=False)
+    agent = Column(String(40), nullable=False)  # macro
+    prompt_name = Column(String(40), nullable=False)
+    prompt_version = Column(Integer, nullable=False)
+    model_asked = Column(String(60), nullable=False)
+    model_served = Column(String(60))  # differs when a fallback answered
+    effort = Column(String(10), nullable=False)
+    sent = Column(Text, nullable=False)  # the figures given, as JSON
+    answer = Column(Text)  # the reply's text as it came
+    stop_reason = Column(String(30))
+    input_tokens = Column(Integer)
+    output_tokens = Column(Integer)
+    request_id = Column(String(80))
+    accepted = Column(Boolean, nullable=False)  # code checked the answer against what it was given
+    problem = Column(Text)  # why not accepted
+    called_at = Column(DateTime(timezone=True), nullable=False, default=_now)
+
+
+class MacroPublished(SaaModel):
+    """The engine's macro scores for one day, as known that day, published for
+    Achalara's Research page (through the view saa.macro_page). One row a day:
+    publishing again the same day replaces it."""
+
+    __tablename__ = "macro_published"
+
+    day = Column(Date, primary_key=True)
+    scores = Column(Text, nullable=False)  # macro_scores.Scores.as_dict(), as JSON
+    published_at = Column(DateTime(timezone=True), nullable=False, default=_now)

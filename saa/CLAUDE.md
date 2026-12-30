@@ -6,6 +6,11 @@ login, migrations, container and CI; the policy; freezing a run's inputs) and Ph
 figures (`frame.py`, `risk.py`), return methods (`returns.py`), the 19 optimisers (`optimise.py`) and
 the policy checker (`check.py`), the ensembles (`ensemble.py`) and one command for a whole run
 (`pipeline.py`, `python -m saa report`), with the 2008 stress test (`stress.py`). **Phase 1 is done.**
+Phase 2 so far: the Claude client (`claude.py`), prompts and calls (`prompts.py`, `saa.prompt`,
+`saa.agent_call`), the macro scores (`macro_scores.py`, rules approved by the owner on 2026-12-28)
+and the macro agent (`macro_agent.py`, built but not used: the owner put the AI agent and the
+chatbot off, 2026-12-28). The engine publishes its macro scores for Achalara's Macro view page
+(`publish.py`).
 
 ## Decisions
 
@@ -67,6 +72,8 @@ first; a change of any of them is a new decision, never an edit of an accepted o
   returns over the months every fund has (from July 2010 with the paper's policy, PICB's first full
   month); a year is 12 months; portfolios rebalanced monthly; cash is the cash class's fund. Every
   report carries its definitions. A calculation reads only a run's frozen rows (`frame.load`).
+- **The engine's day is New York's** (`clock.today`): its container runs on UTC, so an evening run at
+  00:45 UTC would otherwise be filed under the next day. Every default day comes from there.
 - **A run knows what was published by its `known_by` day** (today when frozen, unless a run for
   an earlier day names that day) and uses prices to its `as_of` day, the last close every fund has.
 - **Expected returns: a class gets only the methods that have inputs** (`returns.py`): historical
@@ -93,6 +100,31 @@ first; a change of any of them is a new decision, never an edit of an accepted o
   late 2007) has its weight spread across the others in proportion that month, and the result says
   which and for how long. The drawdown limit reads the deeper of that fall and the fall over the
   months on file.
+- **Claude is asked through `claude.ask` only**: Claude Opus 5.5 at effort `high`, an answer
+  constrained to a JSON schema, a server-side fallback on refusal (the answer records which model
+  served it). Only market and macro figures are sent, never anything about clients. Every call is
+  stored in `saa.agent_call` (prompt version, figures sent, raw answer, model, tokens, request id,
+  and whether code accepted it), never changed.
+- **Prompts live in `saa.prompt`, never in the repository** (the owner's choice while it is public):
+  `python -m saa prompt add NAME --file PATH --approved-by NAME`, a new version each time; keep the
+  file under the local `docs/`, never in a committed path.
+- **The macro scores are rules in code** (`macro_scores.RULES`): each indicator's figure, its two
+  thresholds and which side is +1 (`up`). An agent reads them and computes nothing. **A figure reads its
+  series by date, never by row** (`Series.calendar`, `Series.change`): a year's change is the latest
+  period against the same period a year before, and an average needs each of its calendar months or
+  weeks. Where one was never published (the CPI and unemployment have no October 2025), there is no
+  figure and no signal; nothing is estimated.
+- **The macro agent judges and explains; code checks it** (`macro_agent.check`): its answer has a
+  fixed shape (`SCHEMA`: regime, confidence, runner-up, each area's score and reading, the figures it
+  relies on, a narrative). It is accepted only if each area's score is code's, each quoted figure is
+  one it was given at the value given, and every number in its words is one it was given (dates,
+  years and quarter labels aside). A refused answer is kept, with why. Nothing uses the regime yet.
+- **The macro page is the engine's; Achalara only displays it** (`publish.py`, the owner's choice of
+  2026-12-28): `python -m saa publish-macro` scores market data's macro values as known that day with
+  the engine's own rules, and keeps one row a day in `saa.macro_published` (the same day again
+  replaces it). Achalara reads the view `saa.macro_page`, read-only; that view's columns are the
+  contract. A short run each weekday evening (a cron line, `deploy/DEPLOY.md`); `--since` fills in
+  past month ends from what was known at each. The rules are never copied into the backend.
 - **Nothing runs all the time.** The container starts for a run and exits
   (`docker compose run --rm saa <command>`); it gets only its own login, never `deploy/.env`.
 
@@ -129,6 +161,9 @@ export SAA_DATABASE_URL=postgresql://saa_engine:<password>@localhost:5432/saa_te
 .venv/bin/python -m saa risk <run id>     # risk figures of the benchmark and of equal weights
 .venv/bin/python -m saa returns <run id>  # each class's expected return by every method
 .venv/bin/python -m saa report <run id> [--store]  # the whole run: estimates, 19 candidates, ensembles, checked
+.venv/bin/python -m saa macro <run id> [--ask]  # the macro scores; --ask: the agent's reading (calls Claude)
+.venv/bin/python -m saa prompt show macro # a stored prompt
+.venv/bin/python -m saa publish-macro [--day D] [--since 2016-01-01]  # publish the macro page's scores
 
 # Tests: the Postgres ones also need the owner's address, on a database made for tests
 SAA_TEST_ADMIN_URL=postgresql://postgres:<password>@localhost:5432/saa_test .venv/bin/pytest

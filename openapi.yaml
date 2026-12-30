@@ -2033,6 +2033,32 @@ paths:
         '503':
           description: Market data could not be read
           content: *id001
+  /api/v1/research/economy:
+    get:
+      tags:
+      - research
+      summary: Research Economy
+      description: 'The engine''s macro scores: growth, inflation, policy and financial conditions
+        (not published: empty).'
+      operationId: research_economy_api_v1_research_economy_get
+      parameters:
+      - name: achalara_session
+        in: cookie
+        required: false
+        schema:
+          type: string
+          title: Achalara Session
+          nullable: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RsEconomyResponse'
+        '401':
+          description: Not signed in
+          content: *id001
   /api/v1/research/indices:
     get:
       tags:
@@ -10285,6 +10311,243 @@ components:
       - basis
       - record
       title: RsIndexRecord
+    RsEconomyArea:
+      properties:
+        area:
+          type: string
+          title: Area
+        score:
+          type: number
+          title: Score
+          nullable: true
+        word:
+          type: string
+          title: Word
+          nullable: true
+        score_since:
+          type: string
+          format: date
+          title: Score Since
+          nullable: true
+        plus:
+          type: integer
+          title: Plus
+          default: 0
+        zero:
+          type: integer
+          title: Zero
+          default: 0
+        minus:
+          type: integer
+          title: Minus
+          default: 0
+        indicators:
+          items:
+            $ref: '#/components/schemas/RsEconomyIndicator'
+          type: array
+          title: Indicators
+      type: object
+      required:
+      - area
+      - score
+      - word
+      - indicators
+      - score_since
+      - plus
+      - zero
+      - minus
+      title: RsEconomyArea
+    RsEconomyDay:
+      properties:
+        day:
+          type: string
+          format: date
+          title: Day
+        growth:
+          type: number
+          title: Growth
+          nullable: true
+        inflation:
+          type: number
+          title: Inflation
+          nullable: true
+        policy:
+          type: number
+          title: Policy
+          nullable: true
+        conditions:
+          type: number
+          title: Conditions
+          nullable: true
+      type: object
+      required:
+      - day
+      - growth
+      - inflation
+      - policy
+      - conditions
+      title: RsEconomyDay
+    RsEconomyIndicator:
+      properties:
+        indicator:
+          type: string
+          title: Indicator
+        describes:
+          type: string
+          title: Describes
+        value:
+          type: number
+          title: Value
+          nullable: true
+        unit:
+          type: string
+          title: Unit
+        observed:
+          type: string
+          format: date
+          title: Observed
+          nullable: true
+        how:
+          type: string
+          title: How
+          nullable: true
+        signal:
+          type: integer
+          title: Signal
+          nullable: true
+        rule:
+          type: string
+          title: Rule
+        plus_at:
+          type: number
+          title: Plus At
+          nullable: true
+        minus_at:
+          type: number
+          title: Minus At
+          nullable: true
+        up:
+          type: boolean
+          title: Up
+          default: true
+        month_ago:
+          type: number
+          title: Month Ago
+          nullable: true
+        year_ago:
+          type: number
+          title: Year Ago
+          nullable: true
+        percentile:
+          type: integer
+          title: Percentile
+          nullable: true
+        signal_since:
+          type: string
+          format: date
+          title: Signal Since
+          nullable: true
+        history:
+          items:
+            $ref: '#/components/schemas/RsEconomyPoint'
+          type: array
+          title: History
+      type: object
+      required:
+      - indicator
+      - describes
+      - value
+      - unit
+      - observed
+      - how
+      - signal
+      - rule
+      - plus_at
+      - minus_at
+      - up
+      - history
+      - month_ago
+      - year_ago
+      - percentile
+      - signal_since
+      title: RsEconomyIndicator
+    RsEconomyPoint:
+      properties:
+        day:
+          type: string
+          format: date
+          title: Day
+        value:
+          type: number
+          title: Value
+          nullable: true
+        signal:
+          type: integer
+          title: Signal
+          nullable: true
+      type: object
+      required:
+      - day
+      - value
+      - signal
+      title: RsEconomyPoint
+    RsEconomyResponse:
+      properties:
+        published:
+          type: boolean
+          title: Published
+        day:
+          type: string
+          format: date
+          title: Day
+          nullable: true
+        published_at:
+          type: string
+          format: date-time
+          title: Published At
+          nullable: true
+        known_by:
+          type: string
+          format: date
+          title: Known By
+          nullable: true
+        areas:
+          items:
+            $ref: '#/components/schemas/RsEconomyArea'
+          type: array
+          title: Areas
+        recession_month:
+          type: string
+          format: date
+          title: Recession Month
+          nullable: true
+        in_recession:
+          type: boolean
+          title: In Recession
+          nullable: true
+        history:
+          items:
+            $ref: '#/components/schemas/RsEconomyDay'
+          type: array
+          title: History
+        notes:
+          items:
+            type: string
+          type: array
+          title: Notes
+      type: object
+      required:
+      - published
+      - day
+      - published_at
+      - known_by
+      - areas
+      - recession_month
+      - in_recession
+      - history
+      - notes
+      title: RsEconomyResponse
+      description: The engine's macro scores as it published them; Achalara only displays them.
     RsGridYear:
       properties:
         year:

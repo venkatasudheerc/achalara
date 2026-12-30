@@ -64,7 +64,7 @@ def session(engine_login, admin):
     # them as the owner, with the guard set aside for that alone.
     with admin.begin() as conn:
         conn.execute(text("set session_replication_role = replica"))
-        for table in ("run_weight", "run_portfolio", "run_estimate", "run_macro", "run_return", "run", "policy_limit", "policy_benchmark", "policy_asset", "policy_version", "policy"):
+        for table in ("macro_published", "agent_call", "prompt", "run_weight", "run_portfolio", "run_estimate", "run_macro", "run_return", "run", "policy_limit", "policy_benchmark", "policy_asset", "policy_version", "policy"):
             conn.execute(text(f"delete from saa.{table}"))
 
 
@@ -154,3 +154,85 @@ def test_a_runs_results_are_stored_once_and_never_changed(market, session):
     with pytest.raises(DBAPIError, match="never changed"):
         session.flush()
     session.rollback()
+
+
+def test_a_prompt_only_gains_versions(session):
+    from saa import prompts
+    from saa.models import Prompt
+
+    assert prompts.add(session, "zzagent", "First instructions.", "someone") == 1
+    with pytest.raises(prompts.PromptError, match="already has this text"):
+        prompts.add(session, "zzagent", "First instructions.", "someone")
+    assert prompts.add(session, "zzagent", "Second instructions.", "someone") == 2
+    assert prompts.get(session, "zzagent").version == 2 and prompts.get(session, "zzagent", 1).text == "First instructions."
+    session.commit()
+    found = session.get(Prompt, ("zzagent", 1))
+    found.text = "rewritten"
+    with pytest.raises(DBAPIError, match="a change is a new version"):
+        session.flush()
+    session.rollback()
+
+
+def test_a_macro_reading_is_kept_whether_accepted_or_not(market, session):
+    import json
+    from types import SimpleNamespace
+
+    from saa import frame, macro_agent, prompts
+    from saa.models import AgentCall
+
+    add_paper(session, "someone")
+    prompts.add(session, "macro", "Invented instructions.", "someone")
+    found = rules(session, "paper")
+    run = freeze(session, found, known_by=LAST).run
+    inputs = frame.load(session, run, found)
+    sent = {}
+
+    def reply(body):
+        def create(**kwargs):
+            sent.update(json.loads(kwargs["messages"][0]["content"]))
+            return SimpleNamespace(
+                content=[SimpleNamespace(type="text", text=json.dumps(body(sent)))],
+                stop_reason="end_turn", model="claude-opus-5-5",
+                usage=SimpleNamespace(input_tokens=900, output_tokens=200), _request_id="req_invented",
+            )
+        return SimpleNamespace(beta=SimpleNamespace(messages=SimpleNamespace(create=create)))
+
+    def faithful(given):
+        return {
+            "regime": "expansion", "confidence": "low", "runner_up": None,
+            "areas": {a: {"score": v["score"], "reading": "Invented."} for a, v in given["areas"].items()},
+            "figures_relied_on": [], "narrative": "Invented, with no numbers.",
+        }
+
+    accepted = macro_agent.read(session, inputs, reply(faithful))
+    assert accepted.accepted and accepted.answer["regime"] == "expansion"
+
+    def unfaithful(given):
+        body = faithful(given)
+        body["narrative"] = "Growth will be 9.9% next year."
+        return body
+
+    refused = macro_agent.read(session, inputs, reply(unfaithful))
+    session.commit()
+    assert not refused.accepted and "says 9.9" in refused.call.problem
+    calls = session.query(AgentCall).filter_by(run_id=run.id).order_by(AgentCall.called_at).all()
+    assert [c.accepted for c in calls] == [True, False]
+    assert calls[0].prompt_version == 1 and calls[0].request_id == "req_invented"
+    assert set(json.loads(calls[0].sent)) == {"known_by", "areas", "facts"}
+
+
+def test_publishing_keeps_one_row_a_day_and_the_view_reads_it(market, session):
+    import json
+
+    from saa import publish
+
+    publish.publish(session, LAST)
+    row = publish.publish(session, LAST)  # again the same day: replaced, not added
+    session.commit()
+    rows = session.execute(text("select day, scores from saa.macro_page")).all()
+    assert [r.day for r in rows] == [LAST]
+    scores = json.loads(rows[0].scores)
+    assert scores["known_by"] == LAST.isoformat() and set(scores["areas"]) == {"growth", "inflation", "policy", "conditions"}
+    assert row.day == LAST
+    session.execute(text("delete from saa.macro_published"))
+    session.commit()

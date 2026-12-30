@@ -26,6 +26,7 @@ from typing import Dict, List, Optional, Tuple
 from sqlalchemy import insert, text
 from sqlalchemy.orm import Session
 
+from saa import clock
 from saa.models import Run, RunMacro, RunReturn
 from saa.policy import Rules
 
@@ -166,7 +167,7 @@ def freeze(
     """Freeze a run's inputs for a policy version; refused with reasons if incomplete.
 
     ``known_by`` is today unless a run for an earlier day names that day."""
-    known_by = known_by or date.today()
+    known_by = known_by or clock.today()
     day, returns, macro = _work_out(db, rules, as_of, known_by)
     run = Run(
         policy_id=rules.policy_id,

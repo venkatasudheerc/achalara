@@ -7,6 +7,11 @@
                               store the paper's policy as a new version of "paper"
   freeze [--policy ID] [--as-of DATE] [--known-by DATE] [--note TEXT]
                               freeze a run's inputs (refused, with every reason, if incomplete)
+  prompt show NAME | prompt add NAME --file PATH --approved-by NAME
+                              an agent's stored instructions (kept in saa.prompt, never in the repository)
+  macro RUN [--ask]           the macro scores from a run's frozen macro values; --ask: the macro agent's reading
+  publish-macro [--day D] [--since D]
+                              the macro scores as known on a day, published for Achalara's Research page
   runs                        the runs frozen so far
   verify RUN                  whether today's data still gives a run's frozen inputs
   returns RUN                 each asset class's expected return by every method, from a run's inputs
@@ -193,6 +198,86 @@ def _report(args) -> int:
     return 0
 
 
+def _prompt(args) -> int:
+    from saa import prompts
+
+    with db.session() as session:
+        try:
+            if args.action == "add":
+                if not args.file or not args.approved_by:
+                    print("Give the text's file and who approved it: --file PATH --approved-by NAME", file=sys.stderr)
+                    return 2
+                text = Path(args.file).read_text(encoding="utf-8")
+                version = prompts.add(session, args.name, text, args.approved_by, args.note)
+                session.commit()
+                print(f"Stored version {version} of {args.name}.")
+                return 0
+            found = prompts.get(session, args.name, args.version)
+        except prompts.PromptError as exc:
+            print(exc, file=sys.stderr)
+            return 1
+        print(f"{found.name} version {found.version}, approved by {found.approved_by} on {found.created_at:%Y-%m-%d}:\n")
+        print(found.text)
+    return 0
+
+
+def _macro(args) -> int:
+    from saa import frame, macro_scores
+    from saa.models import Run
+    from saa.policy import rules
+
+    with db.session() as session:
+        run = session.get(Run, args.run_id)
+        if run is None:
+            print(f"No run {args.run_id}", file=sys.stderr)
+            return 1
+        inputs = frame.load(session, run, rules(session, run.policy_id, run.version))
+        if args.ask:
+            from saa import macro_agent, prompts
+
+            try:
+                reading = macro_agent.read(session, inputs)
+            except prompts.PromptError as exc:
+                print(exc, file=sys.stderr)
+                return 1
+            session.commit()
+            print("\n".join(macro_agent.lines(reading)))
+            return 0 if reading.accepted else 1
+    scores = macro_scores.score(inputs)
+    print(f"Macro scores from run {run.id}, as known on {scores.known_by}:")
+    for area in macro_scores.AREAS:
+        print(f"\n{area}: {scores.area(area)}")
+        for s in scores.signals:
+            if s.rule.area != area:
+                continue
+            if s.figure is None:
+                print(f"  {s.rule.code:22} no figure on file")
+                continue
+            print(f"  {s.rule.code:22} {s.figure.value:>9.2f} {s.rule.unit:5} {s.signal:+d}  ({s.figure.observed}; {s.rule.said})")
+    for name, fact in scores.facts.items():
+        print(f"\n{name}: {fact}")
+    return 0
+
+
+def _publish_macro(args) -> int:
+    import time
+
+    from saa import clock, publish
+
+    started = time.monotonic()
+    days = publish.month_ends(args.since, clock.today()) if args.since else []
+    days.append(args.day or clock.today())
+    with db.session() as session:
+        for day in days:
+            row = publish.publish(session, day)
+        session.commit()
+        print("\n".join(publish.lines(row)))
+    if len(days) > 1:
+        print(f"({len(days)} days published, the month ends since {args.since} and {days[-1]})")
+    print(f"In {time.monotonic() - started:.1f} s.")
+    return 0
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(prog="python -m saa", description="The portfolio engine.")
     commands = parser.add_subparsers(dest="command", required=True)
@@ -222,6 +307,22 @@ def main(argv=None) -> int:
     report_cmd.add_argument("run_id", metavar="RUN")
     report_cmd.add_argument("--store", action="store_true", help="keep the results with the run (once)")
     report_cmd.set_defaults(run=_report)
+    prompt_cmd = commands.add_parser("prompt")
+    prompt_cmd.add_argument("action", choices=["show", "add"])
+    prompt_cmd.add_argument("name")
+    prompt_cmd.add_argument("--file")
+    prompt_cmd.add_argument("--approved-by")
+    prompt_cmd.add_argument("--note")
+    prompt_cmd.add_argument("--version", type=int)
+    prompt_cmd.set_defaults(run=_prompt)
+    macro_cmd = commands.add_parser("macro")
+    macro_cmd.add_argument("run_id", metavar="RUN")
+    macro_cmd.add_argument("--ask", action="store_true", help="ask the macro agent for the regime (calls Claude; kept in saa.agent_call)")
+    macro_cmd.set_defaults(run=_macro)
+    publish_cmd = commands.add_parser("publish-macro")
+    publish_cmd.add_argument("--day", type=date.fromisoformat, help="the day to score, as known then (default today)")
+    publish_cmd.add_argument("--since", type=date.fromisoformat, help="also every month end since this day")
+    publish_cmd.set_defaults(run=_publish_macro)
     verify = commands.add_parser("verify")
     verify.add_argument("run_id", metavar="RUN")
     verify.set_defaults(run=_verify)

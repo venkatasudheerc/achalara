@@ -104,3 +104,15 @@ def test_one_file_failing_leaves_the_others(db, monkeypatch):
 
     lines = FundFigures(db, fetch).run(NOW)
     assert lines[0].startswith("HYG: yield") and lines[-1] == "BlackRock: not read (OSError)"
+
+
+def test_a_run_at_two_utc_is_known_from_new_yorks_day(db, monkeypatch):
+    # 02:00 UTC on 29 December is 9:00 PM on the 28th in New York: the figures are known from the 28th.
+    monkeypatch.setattr(fund_figures, "ISHARES_BOND_FUNDS", ("HYG",))
+    monkeypatch.setattr(fund_figures, "SSGA_BOND_FUNDS", ())
+    answers = {fund_figures.BLACKROCK_URL: BLACKROCK}
+    FundFigures(db, lambda url: answers.get(url) or _ishares([("A", "Fixed Income", "100", "8.0")])).run(
+        datetime(2026, 12, 29, 2, 0, tzinfo=timezone.utc))
+    row = db.query(MacroValueHist).filter_by(code="FUND_YTM_HYG").one()
+    assert row.known_from == date(2026, 12, 28)
+    assert {f.as_of for f in db.query(SourceFile)} == {date(2026, 12, 28)}

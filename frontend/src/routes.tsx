@@ -39,6 +39,7 @@ const SettingsPage = page(() => import('@/features/SettingsPage').then((m) => m.
 const StatusPage = page(() => import('@/features/status/StatusPage').then((m) => m.StatusPage))
 const MarketDataPage = page(() => import('@/features/marketdata/MarketDataPage').then((m) => m.MarketDataPage))
 const ResearchPage = page(() => import('@/features/research/ResearchPage').then((m) => m.ResearchPage))
+const MacroViewPage = page(() => import('@/features/macro/MacroViewPage').then((m) => m.MacroViewPage))
 const RequestsPage = page(() => import('@/features/invitations/RequestsPage').then((m) => m.RequestsPage))
 const HomePage = page(() => import('@/features/HomePage').then((m) => m.HomePage))
 const RequestInvitationPage = page(() => import('@/features/invitations/RequestInvitationPage').then((m) => m.RequestInvitationPage))
@@ -64,11 +65,11 @@ function OldPortalRedirect() {
   return <Navigate to={as ? `${to}${to.includes('?') ? '&' : '?'}as=${as}` : to} replace />
 }
 
-/** Research (Market patterns, as built) inside the new app's frame. */
-function HomeResearch() {
+/** Research's pages inside the new app's frame; the menu bar's Research opens either. */
+function HomeResearch({ macro = false }: { macro?: boolean }) {
   return (
-    <main className="w-full px-[20px] md:px-[40px] pt-[32px] pb-[64px]">
-      <ResearchPage />
+    <main className="w-full px-[20px] md:px-[40px] pt-[32px] pb-[64px] flex flex-col">
+      {macro ? <MacroViewPage /> : <ResearchPage />}
     </main>
   )
 }
@@ -97,6 +98,7 @@ export function AppRoutes() {
           <Route path="clients/:clientId/accounts/:accountId/sleeves/:sleeveId" element={<SleeveDetailPage />} />
           <Route path="strategies" element={<StrategiesPage />} />
           <Route path="markets" element={<ResearchPage forAdvisor />} />
+          <Route path="macro" element={<MacroViewPage />} />
           <Route path="research" element={<Navigate to="/app/markets" replace />} />
           {/* The Imports page is retired: files go through each account's "Update from a file". */}
           <Route path="imports" element={<Navigate to="/app" replace />} />
@@ -119,6 +121,7 @@ export function AppRoutes() {
           <Route path="plan" element={<PlanPage />} />
           <Route path="tax" element={<TaxPage />} />
           <Route path="research" element={<HomeResearch />} />
+          <Route path="research/macro" element={<HomeResearch macro />} />
           <Route path="access" element={<AccessPage />} />
           <Route path="people" element={<Navigate to="/home/access" replace />} />
           <Route path="family" element={<Navigate to="/home/access" replace />} />
