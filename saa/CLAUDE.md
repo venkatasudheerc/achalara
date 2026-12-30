@@ -87,7 +87,11 @@ chatbot off, 2026-12-28). The engine publishes its macro scores for Achalara's M
   `python -m saa prompt add NAME --file PATH --approved-by NAME`, a new version each time; keep the
   file under the local `docs/`, never in a committed path.
 - **The macro scores are rules in code** (`macro_scores.RULES`): each indicator's figure, its two
-  thresholds and which side is +1 (`up`). An agent reads them and computes nothing.
+  thresholds and which side is +1 (`up`). An agent reads them and computes nothing. **A figure reads its
+  series by date, never by row** (`Series.calendar`, `Series.change`): a year's change is the latest
+  period against the same period a year before, and an average needs each of its calendar months or
+  weeks. Where one was never published (the CPI and unemployment have no October 2025), there is no
+  figure and no signal; nothing is estimated.
 - **The macro agent judges and explains; code checks it** (`macro_agent.check`): its answer has a
   fixed shape (`SCHEMA`: regime, confidence, runner-up, each area's score and reading, the figures it
   relies on, a narrative). It is accepted only if each area's score is code's, each quoted figure is

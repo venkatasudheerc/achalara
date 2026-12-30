@@ -125,12 +125,26 @@ class Series:
         s = self[code]
         return (s.index[-1].date(), float(s.iloc[-1])) if len(s) else None
 
-    def change(self, code: str, periods: int) -> Optional[Tuple[date, float]]:
-        """Growth over ``periods`` observations (12 months, 4 quarters, …), in percent."""
+    def calendar(self, code: str, freq: str) -> pd.Series:
+        """The series on its own calendar (``MS`` months, ``QS`` quarters, ``7D`` weeks), a period
+        never published left empty: counting rows would compare with the wrong period whenever one
+        is missing (the CPI has no October 2025)."""
         s = self[code]
-        if len(s) <= periods:
+        if not len(s):
+            return s
+        return s.reindex(pd.date_range(s.index[0], s.index[-1], freq=freq))
+
+    def change(self, code: str, freq: str) -> Optional[Tuple[date, float]]:
+        """Growth over a year, in percent: the latest period against the same period a year
+        before, by date. None when that period was never published: nothing is estimated."""
+        s = self.calendar(code, freq)
+        if not len(s):
             return None
-        return s.index[-1].date(), (float(s.iloc[-1]) / float(s.iloc[-1 - periods]) - 1) * 100
+        latest = s.index[-1]
+        before = s.get(latest - pd.DateOffset(years=1))
+        if before is None or pd.isna(before):
+            return None
+        return latest.date(), (float(s.iloc[-1]) / float(before) - 1) * 100
 
     def ago(self, code: str, days: int) -> Optional[float]:
         """The value on the last observation at least ``days`` before the latest."""
@@ -141,9 +155,9 @@ class Series:
         return float(before.iloc[-1]) if len(before) else None
 
 
-def _yoy(code: str, periods: int, name: str):
+def _yoy(code: str, freq: str, name: str):
     def figure(series: Series) -> Optional[Figure]:
-        found = series.change(code, periods)
+        found = series.change(code, freq)
         return None if found is None else Figure(found[1], found[0], f"{name}, change over a year ({code})")
 
     return figure
@@ -158,8 +172,8 @@ def _level(code: str, name: str):
 
 
 def _payrolls(series: Series) -> Optional[Figure]:
-    s = series["PAYEMS"]
-    if len(s) < 4:
+    s = series.calendar("PAYEMS", "MS")
+    if len(s) < 4 or pd.isna(s.iloc[-4]):  # the month three before, by date
         return None
     change = float(s.iloc[-1] - s.iloc[-4]) / 3
     return Figure(change, s.index[-1].date(), "nonfarm payrolls, average monthly change over 3 months, thousands (PAYEMS)")
@@ -167,25 +181,31 @@ def _payrolls(series: Series) -> Optional[Figure]:
 
 def _unemployment_rise(series: Series) -> Optional[Figure]:
     """Sahm's rule: the 3-month average jobless rate less its low of the 12 months before."""
-    s = series["UNRATE"]
+    s = series.calendar("UNRATE", "MS")
     if len(s) < 15:
         return None
-    avg = s.rolling(3).mean()
-    rise = float(avg.iloc[-1] - avg.iloc[-13:-1].min())
+    avg = s.rolling(3).mean()  # empty where any of its three calendar months is missing
+    low = avg.iloc[-13:-1].min()  # among the averages that have all three months
+    if pd.isna(avg.iloc[-1]) or pd.isna(low):
+        return None
+    rise = float(avg.iloc[-1] - low)
     return Figure(rise, s.index[-1].date(), "unemployment, 3-month average less its low of the year before, points (UNRATE)")
 
 
 def _claims(series: Series) -> Optional[Figure]:
-    s = series["ICSA"]
+    s = series.calendar("ICSA", "7D")
     if len(s) < 56:
         return None
-    four = s.rolling(4).mean()
-    low = float(four.iloc[-52:].min())
+    four = s.rolling(4).mean()  # empty where any of its four weeks is missing
+    low = four.iloc[-52:].min()
+    if pd.isna(four.iloc[-1]) or pd.isna(low):
+        return None
+    low = float(low)
     return Figure((float(four.iloc[-1]) / low - 1) * 100, s.index[-1].date(), "jobless claims, 4-week average above its low of the last year, percent (ICSA)")
 
 
 def _real_policy_rate(series: Series) -> Optional[Figure]:
-    funds, core = series.latest("DFF"), series.change("PCEPILFE", 12)
+    funds, core = series.latest("DFF"), series.change("PCEPILFE", "MS")
     if funds is None or core is None:
         return None
     return Figure(funds[1] - core[1], funds[0], f"fed funds {funds[1]:.2f}% less core PCE inflation {core[1]:.2f}%, points")
@@ -213,14 +233,14 @@ def _credit_spread(series: Series) -> Optional[Figure]:
 
 RULES: List[Rule] = [
     # growth: +1 strong, -1 weak
-    Rule("real_gdp", "growth", "real GDP growth over a year", _yoy("GDPC1", 4, "real GDP"), 2.5, 1.0, "pct"),
+    Rule("real_gdp", "growth", "real GDP growth over a year", _yoy("GDPC1", "QS", "real GDP"), 2.5, 1.0, "pct"),
     Rule("payrolls", "growth", "jobs added a month, last 3 months", _payrolls, 150, 50, "k"),
     Rule("unemployment_rise", "growth", "rise in unemployment from its low (Sahm's rule)", _unemployment_rise, 0.1, 0.5, "pp", up=False),
     Rule("jobless_claims", "growth", "jobless claims above their low of the year", _claims, 5, 20, "pct", up=False),
-    Rule("industrial_production", "growth", "industrial production over a year", _yoy("INDPRO", 12, "industrial production"), 2.0, 0.0, "pct"),
+    Rule("industrial_production", "growth", "industrial production over a year", _yoy("INDPRO", "MS", "industrial production"), 2.0, 0.0, "pct"),
     # inflation: +1 hot, -1 cool
-    Rule("core_pce", "inflation", "core PCE inflation over a year (the Fed's measure)", _yoy("PCEPILFE", 12, "core PCE prices"), 3.0, 2.0, "pct"),
-    Rule("cpi", "inflation", "CPI inflation over a year", _yoy("CPIAUCSL", 12, "consumer prices"), 3.5, 2.0, "pct"),
+    Rule("core_pce", "inflation", "core PCE inflation over a year (the Fed's measure)", _yoy("PCEPILFE", "MS", "core PCE prices"), 3.0, 2.0, "pct"),
+    Rule("cpi", "inflation", "CPI inflation over a year", _yoy("CPIAUCSL", "MS", "consumer prices"), 3.5, 2.0, "pct"),
     Rule("breakeven_10y", "inflation", "10-year breakeven inflation", _level("T10YIE", "10-year breakeven"), 2.6, 1.8, "pct"),
     # monetary policy: +1 tight, -1 easy
     Rule("real_policy_rate", "policy", "fed funds less core inflation", _real_policy_rate, 1.5, 0.0, "pp"),
