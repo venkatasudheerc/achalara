@@ -66,3 +66,12 @@ def test_the_worker_runs_it_monthly():
     assert job.id in JOBS
     fire = job.trigger().get_next_fire_time(None, datetime(2026, 12, 28, 12, 0, tzinfo=timezone.utc))
     assert fire.day == 6 and fire.month == 1
+
+
+def test_a_run_at_two_utc_is_known_from_new_yorks_day(db, monkeypatch):
+    # 02:00 UTC on 29 December is 9:00 PM on the 28th in New York: the figures are known from the 28th.
+    monkeypatch.setattr(shiller, "read", lambda content: _values("38.33"))
+    shiller.run_shiller(db, lambda url: PAGE if url == shiller.PAGE else b"file bytes", datetime(2026, 12, 29, 2, 0, tzinfo=timezone.utc))
+    row = db.query(MacroValueHist).filter_by(code="SHILLER_CAPE").one()
+    assert row.known_from == date(2026, 12, 28)
+    assert db.query(SourceFile).filter_by(source="shiller", name="ie_data").one().as_of == date(2026, 12, 28)

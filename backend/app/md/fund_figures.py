@@ -27,6 +27,7 @@ from typing import Callable, Dict, List, Optional, Tuple
 from sqlalchemy.orm import Session
 
 from app.md import issuer
+from app.md.closes import MARKET_ZONE
 from app.md.jobs import tracked_run
 from app.md.macro import apply
 from app.md.models import MacroSeries, SourceFile
@@ -153,7 +154,7 @@ class FundFigures:
 
     def run(self, now: Optional[datetime] = None) -> List[str]:
         now = now or datetime.now(timezone.utc)
-        today = now.date()
+        today = now.astimezone(MARKET_ZONE).date()  # New York's day: an evening run at 02:00 UTC is still the day before
         lines: List[str] = []
         with tracked_run(self.db, JOB) as run:
             written = 0

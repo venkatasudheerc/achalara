@@ -26,6 +26,7 @@ from urllib.parse import urljoin
 from sqlalchemy.orm import Session
 
 from app.md import sources
+from app.md.closes import MARKET_ZONE
 from app.md.jobs import tracked_run
 from app.md.macro import apply
 from app.md.models import MacroSeries, SourceFile
@@ -92,7 +93,7 @@ def read(content: bytes) -> Dict[str, Dict[date, Decimal]]:
 def run_shiller(db: Session, fetch: Optional[Callable[[str], bytes]] = None, now: Optional[datetime] = None) -> str:
     fetch = fetch or sources.fetch
     now = now or datetime.now(timezone.utc)
-    today = now.date()
+    today = now.astimezone(MARKET_ZONE).date()  # New York's day: an evening run at 02:00 UTC is still the day before
     with tracked_run(db, JOB) as run:
         page = fetch(PAGE)
         run.requests += 1
