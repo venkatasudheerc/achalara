@@ -704,7 +704,8 @@ login may read; each comment starts "For the portfolio engine":
 - `md.macro_value_hist`: a value for one period (`observed`) as it was known from `known_from` to
   `known_to` (empty while it is the latest). A revision starts a new row the day it was published
   and ends the one before. The first run reads FRED's whole history of revisions; each later run
-  reads them again from a week before the last, so repeating it changes nothing.
+  reads them again from a week before the last, so repeating it changes nothing. FRED's answers
+  are kept in `md.source_file`: each series' first whole read for good, a nightly read for 90 days.
 - Shiller's S&P data (`md/shiller.py`) is kept in the same two tables, `source` `shiller` and `area`
   `valuation`, each value known from the day it was fetched.
 - So are the figures `md-fund-figures` fetches by hand: bond funds' yields (`FUND_YTM_<fund>`, area

@@ -8,7 +8,8 @@ Each value is kept with the days it was known (``macro_value_hist``): a revised
 figure is a new row from the day it was published. A series' first run reads
 its whole history of revisions (FRED's real-time periods, as ALFRED keeps them);
 each run after reads the revisions published since a week before the last run,
-so running it again changes nothing. Every answer is kept in ``source_file``.
+so running it again changes nothing. Every answer is kept in ``source_file``: a
+series' first whole read for good, a nightly read for ``KEEP_ANSWERS_DAYS``.
 
 FRED needs a key (``FRED_API_KEY``), sent in each request's address, so an
 address is never logged. Without a key the job is skipped.
@@ -27,6 +28,7 @@ from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal, InvalidOperation
 from typing import Callable, Dict, List, NamedTuple, Optional, Tuple
 
+from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
 from app.md.config import settings
@@ -48,6 +50,8 @@ PAGE = 100000  # FRED's most observations per answer
 VINTAGES = 1900
 VINTAGE_PAGE = 10000  # FRED's most vintage dates in one answer
 REREAD_DAYS = 7  # each run reads revisions again from a week before the last
+# A nightly read's answers are kept this long; a series' first whole read is kept for good.
+KEEP_ANSWERS_DAYS = 90
 PACE_SECONDS = 0.6  # FRED allows 120 requests a minute; this stays near half
 
 
@@ -317,12 +321,36 @@ class MacroService:
                     outcomes.append(Outcome(entry.code, problem=f"could not be fetched ({kind})"))
             run.rows_written = sum(o.rows_written for o in outcomes)
             failed = [o.code for o in outcomes if o.problem]
+            removed = self._forget_old_answers(today, [o.code for o in outcomes if not o.problem])
             run.note = (
                 f"{len(outcomes) - len(failed)} of {len(outcomes)} series up to date; "
                 f"{run.rows_written} values or revisions written"
                 + (f"; not read: {', '.join(failed)}" if failed else "")
+                + (f"; {removed} answers older than {KEEP_ANSWERS_DAYS} days removed" if removed else "")
             )
             return run.note
+
+    def _forget_old_answers(self, today: date, read: List[str]) -> int:
+        """Remove the nightly answers older than KEEP_ANSWERS_DAYS of the series read in this
+        run. A daily series' week-long read holds its whole history (every date has a value
+        valid that week), so kept for ever they would add hundreds of MB a year for a few new
+        values a night. A series' first whole read (``from 1776-07-04``) is never removed:
+        with it and the last 90 days a reader can be fixed and read again, and FRED can always
+        be asked again. A series that failed keeps every file until it is read again."""
+        if not read:
+            return 0
+        removed = (
+            self.db.query(SourceFile)
+            .filter(
+                SourceFile.source == SOURCE,
+                SourceFile.as_of < today - timedelta(days=KEEP_ANSWERS_DAYS),
+                or_(*[SourceFile.name.like(f"{code} from %") for code in read]),
+                SourceFile.name.notlike(f"% from {_FIRST}"),
+            )
+            .delete(synchronize_session=False)
+        )
+        self.db.commit()
+        return removed
 
 
 # Past this many market days with no successful read, a series is named on System status.

@@ -1068,7 +1068,14 @@ separate from client data in `public` and `perf`. Plan, design, operation and li
   `md.jobs.tracked_run` (a Postgres advisory lock and a `md.job_run` row) and is listed in
   `md.schedule.MD_JOBS`, which System status reads. The worker never runs migrations.
 - **Keep every fetched file** in `md.source_file` before reading it, so a reader can be fixed and
-  the files read again.
+  the files read again. **One exception, FRED's nightly answers:** each macro run deletes the
+  `fred` files more than 90 days old (`macro.KEEP_ANSWERS_DAYS`) of the series it read
+  successfully, and keeps every first whole read (`<code> from 1776-07-04`) for good. A daily
+  series' week-long read holds its whole history, so kept for ever they would add about 300 MB a
+  year, in the database and every backup, for a few new values a night; the first read and the
+  last 90 days are enough to fix a reader, and FRED can be asked again
+  (`smriti/decisions/2026-12-31-fred-nightly-answers-kept-90-days.md`). A series that failed keeps
+  its files; no other source and no macro table is touched.
 - **Never apply a file that looks wrong**: outside the index's member range, or older than what is
   on file. Report it and leave membership as it was.
 - **Nothing in `perf` reads `md`, now or later**; returns and valuations are untouched by market
@@ -1128,7 +1135,8 @@ separate from client data in `public` and `perf`. Plan, design, operation and li
   is sent in each request's address, so **never log a request's address or an HTTP error's text**:
   log the error's type and status code only. Without a key the job is skipped. Every answer is kept in
   `md.source_file`, named by series and the day its read starts (`GDPC1 from 1776-07-04`), so a later
-  read never replaces a whole history. **FRED's limits shape the reads:** at most 2,000 vintage dates in
+  read never replaces a whole history; a nightly read's answers are kept 90 days, the first whole
+  read for good (above). **FRED's limits shape the reads:** at most 2,000 vintage dates in
   one request's real-time period, counting the one in force on its first day, so a series is read in
   windows of `VINTAGES` (1,900) vintages, each ending the day before the next begins so a value carried
   across joins up into one row (a daily series has a vintage nearly every day); and its vintage list is
