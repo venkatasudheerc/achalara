@@ -157,6 +157,77 @@ def test_a_long_history_is_read_in_pages(db, monkeypatch):
     assert offsets == ["0", "2", "4"] and len(_rows(db, "ZZGDP")) == 5
 
 
+def _answer(db, source, name, as_of):
+    db.add(SourceFile(source=source, name=name, as_of=as_of, content=gzip.compress(b"[]"), sha256="0" * 64, rows=0, fetched_at=FIRST_RUN))
+    db.commit()
+
+
+def _kept(db):
+    return {(f.source, f.name) for f in db.query(SourceFile)}
+
+
+SPRING_RUN = datetime(2027, 3, 31, 23, 0, tzinfo=timezone.utc)  # 31 March: day 90 is 31 December
+
+
+def test_a_first_whole_read_is_kept_for_good(db):
+    fake = FakeFred({"ZZGDP": GDP, "ZZRATE": RATE})
+    _service(db, fake).run(FIRST_RUN)  # 1 December, so 120 days before the run below
+    _service(db, fake).run(SPRING_RUN)
+    assert {("fred", "ZZGDP from 1776-07-04"), ("fred", "ZZRATE from 1776-07-04")} <= _kept(db)
+
+
+def test_a_nightly_answer_is_removed_after_90_days_and_kept_until_then(db):
+    fake = FakeFred({"ZZGDP": GDP, "ZZRATE": RATE})
+    _service(db, fake).run(FIRST_RUN)
+    _answer(db, "fred", "ZZGDP from 2026-12-23", date(2026, 12, 30))  # 91 days before: removed
+    _answer(db, "fred", "ZZRATE from 2026-12-23", date(2026, 12, 30))  # removed
+    _answer(db, "fred", "ZZGDP from 2026-12-24", date(2026, 12, 31))  # 90 days before: kept
+    note = _service(db, fake).run(SPRING_RUN)
+    assert note.endswith("; 2 answers older than 90 days removed")
+    kept = _kept(db)
+    assert ("fred", "ZZGDP from 2026-12-23") not in kept and ("fred", "ZZRATE from 2026-12-23") not in kept
+    assert ("fred", "ZZGDP from 2026-12-24") in kept
+    assert ("fred", "ZZGDP from 2026-11-24") in kept  # the run's own answers
+    # A second run the same day removes nothing more, and says nothing about it.
+    assert "removed" not in _service(db, fake).run(SPRING_RUN)
+
+
+def test_a_series_that_failed_keeps_its_files(db):
+    _service(db, FakeFred({"ZZGDP": GDP, "ZZRATE": RATE})).run(FIRST_RUN)
+    _answer(db, "fred", "ZZGDP from 2026-12-23", date(2026, 12, 30))
+    _answer(db, "fred", "ZZRATE from 2026-12-23", date(2026, 12, 30))
+    note = _service(db, FakeFred({"ZZRATE": RATE}, fail=("ZZGDP",))).run(SPRING_RUN)
+    assert "not read: ZZGDP" in note and note.endswith("; 1 answers older than 90 days removed")
+    kept = _kept(db)
+    assert ("fred", "ZZGDP from 2026-12-23") in kept  # failed: every file stays
+    assert ("fred", "ZZRATE from 2026-12-23") not in kept  # read: its old answer goes
+
+
+def test_other_sources_and_the_series_themselves_are_untouched(db):
+    fake = FakeFred({"ZZGDP": GDP, "ZZRATE": RATE})
+    _service(db, fake).run(FIRST_RUN)
+    _answer(db, "shiller", "ie_data", date(2026, 6, 1))
+    _answer(db, "yahoo", "XYZ", date(2026, 6, 1))
+    values = _rows(db, "ZZGDP") + _rows(db, "ZZRATE")
+    _answer(db, "fred", "ZZGDP from 2026-12-23", date(2026, 12, 30))
+    _service(db, fake).run(SPRING_RUN)
+    assert {("shiller", "ie_data"), ("yahoo", "XYZ")} <= _kept(db)
+    assert _rows(db, "ZZGDP") + _rows(db, "ZZRATE") == values
+    assert {s.code for s in db.query(MacroSeries)} == {"ZZGDP", "ZZRATE"}
+
+
+def test_system_status_keeps_the_day_each_series_was_read(db):
+    fake = FakeFred({"ZZGDP": GDP, "ZZRATE": RATE})
+    _service(db, fake).run(FIRST_RUN)
+    _answer(db, "fred", "ZZGDP from 2026-12-23", date(2026, 12, 30))
+    _service(db, fake).run(SPRING_RUN)
+    assert all(s.revisions_through == date(2027, 3, 31) for s in db.query(MacroSeries))
+    assert macro.stale_series(db, SPRING_RUN) == []
+    # Five market days on (Good Friday, 26 March, is before), both series are named with that day.
+    later = datetime(2027, 4, 7, 23, 0, tzinfo=timezone.utc)
+    assert macro.stale_series(db, later) == [("ZZGDP", date(2027, 3, 31)), ("ZZRATE", date(2027, 3, 31))]
+
+
 def test_the_worker_runs_the_job_on_its_schedule():
     job = next(j for j in MD_JOBS if j.id == macro.JOB)
     assert job.id in JOBS

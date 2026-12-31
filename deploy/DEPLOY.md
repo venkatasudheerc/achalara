@@ -304,11 +304,12 @@ To go back, redeploy the earlier commit and leave the tables in place: the old c
 **Macro view (Research → Macro view) is the engine's.** Each weekday evening, after market data
 loads the macro series (7:00 PM Eastern), the engine scores them and publishes the result; Achalara
 only displays it. Once the engine's login is set up, add its line beside the backup's (the server's
-clock is UTC; 00:45 UTC Tuesday to Saturday is 7:45 PM Eastern in winter, 8:45 PM in summer), and
+clock is US Eastern, so it runs at 7:45 PM Eastern, Monday to Friday, 45 minutes after the load, at
+the same hour all year; after midnight the engine would file a day's scores under the next day), and
 fill in past months once:
 
 ```sh
-echo "45 0 * * 2-6 root cd /srv/achalara/deploy && docker compose run --rm saa publish-macro >> /srv/achalara-backups/saa-publish.log 2>&1" | sudo tee /etc/cron.d/achalara-saa > /dev/null
+echo "45 19 * * 1-5 root cd /srv/achalara/deploy && docker compose run --rm saa publish-macro >> /srv/achalara-backups/saa-publish.log 2>&1" | sudo tee /etc/cron.d/achalara-saa > /dev/null
 sudo docker compose run --rm saa publish-macro --since 2016-01-01
 ```
 
